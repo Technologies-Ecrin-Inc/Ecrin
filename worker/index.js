@@ -48,6 +48,7 @@ const worker = {
       return Response.json({
         email: ok(env.SUPPORT_EMAIL, /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i),
         telegram: ok(env.TELEGRAM_GROUP_URL, /^https:\/\/t\.me\/[\w+/-]+$/),
+        telegramChannel: ok(env.TELEGRAM_CHANNEL_URL, /^https:\/\/t\.me\/[\w+/-]+$/),
         x: ok(env.X_URL, /^https:\/\/(x|twitter)\.com\/\w+\/?$/),
       }, { headers: { "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
     }

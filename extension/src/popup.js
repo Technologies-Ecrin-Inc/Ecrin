@@ -3408,6 +3408,7 @@ function helpView() {
       <button class="srow" data-act="panel" data-p="bug" data-k="support"><span>${I.msg}Message support</span><span class="sv">${I.arrow}</span></button>
       ${L.email ? `<a class="srow sr-2" href="mailto:${esc(L.email)}"><span>${I.mail}<span class="sr-t">Email<small>${esc(L.email)}</small></span></span><span class="sv">${I.ext}</span></a>` : ""}
       ${L.telegram ? `<a class="srow" href="${esc(L.telegram)}" target="_blank" rel="noopener"><span>${I.link}Telegram community</span><span class="sv">${I.ext}</span></a>` : ""}
+      ${L.telegramChannel ? `<a class="srow" href="${esc(L.telegramChannel)}" target="_blank" rel="noopener"><span>${I.bell}Ecrin announcements</span><span class="sv">${I.ext}</span></a>` : ""}
       <a class="srow" href="${SITE_URL}/${S.lang === "fr" ? "fr/assistance" : "support"}/" target="_blank" rel="noopener"><span>${I.globe}All answers</span><span class="sv">${I.ext}</span></a>
     </div>
     <div class="note">${I.shield}<span>We never ask for your recovery phrase or private key, and never message you first.</span></div>

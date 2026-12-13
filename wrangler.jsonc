@@ -20,7 +20,8 @@
   "vars": {
     "X_URL": "https://x.com/ecrinprotocol",
     "SUPPORT_EMAIL": "support@ecrinprotocol.app",
-    "TELEGRAM_GROUP_URL": "https://t.me/ecrinprotocolcommunity"
+    "TELEGRAM_GROUP_URL": "https://t.me/ecrinprotocolcommunity",
+    "TELEGRAM_CHANNEL_URL": "https://t.me/ecrinprotocol"
   },
   // Plain variables added in the Cloudflare dashboard survive deploys too. Anything private (REPORT_EMAIL,
   // keys, tokens) belongs in Secrets, never in this file: the repository is public.

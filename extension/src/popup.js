@@ -282,7 +282,8 @@ async function boot() {
   if (["1", "7", "30", "365"].includes(st.range)) S.range = st.range;
   S.mock = !!st.dev?.mockPrices;
   applyNums();
-  S.net = NETS[st.net] && netKeys().includes(st.net) ? st.net : netKeys()[0];
+  // a new wallet on Testnet starts on Ethereum Sepolia (Safe v2 and the rescue relay run there), not the first network listed
+  S.net = NETS[st.net] && netKeys().includes(st.net) ? st.net : !isMain() && netKeys().includes("eth") ? "eth" : netKeys()[0];
   S.theme = ["auto", "ecrin", "dark", "light"].includes(st.theme) ? st.theme : "ecrin"; // Ecrin is the default look
   S.autolock = st.autolock ?? 15;
   try { chrome.runtime.connect?.({ name: "popup" }); } catch (_) {}
@@ -608,12 +609,23 @@ document.addEventListener("scroll", (ev) => {
 // Test coins straight from Ecrin's faucet on Solana devnet; other networks link to their public faucet.
 const FAUCET_URL = "https://ecrinprotocol.app/api/faucet";
 const faucetBtn = (N, cls = "link", label = `Get free test ${N.unit}`) => N.real || !N.faucet && N.key !== "sol" ? "" : N.key === "sol" ? `<button class="${cls} fau-b" data-act="faucet">${label}</button>` : `<a class="${cls}" href="${N.faucet}" target="_blank">${label} ${I.ext}</a>`;
+/** Testnet: where to get free test coins, Ethereum Sepolia first (Safe v2 and the rescue relay run there). */
+function testcoinsView() {
+  const ks = netKeys().filter((k) => !NETS[k].real && (NETS[k].faucet || k === "sol"));
+  const order = (k) => (k === "eth" ? 0 : NETS[k].fam === "evm" ? 1 : 2);
+  ks.sort((a, b) => order(a) - order(b));
+  return `${phead("Get free test coins")}<div class="pad-x">
+    <p class="p-intro">Test coins are free and have no value. Pick a network: Ecrin copies your address, then opens its faucet, where you paste it.</p>
+    <div class="sets">${ks.map((k) => { const N = NETS[k], v2 = !!(N.E?.safeV2?.address || S.devEvm?.[k]?.safeV2?.address);
+      return `<button class="srow" data-act="tc-go" data-k="${k}"><span>${coin(k)}<span class="ar-t"><b>${esc(N.net ? `${N.name} ${N.net}` : N.name)}</b><small>${esc(N.unit)}${k === "sol" ? " · sent straight to your Wallet" : ""}</small></span>${v2 ? `<i class="qr-badge">Safe v2</i>` : ""}</span><span class="sv">${I.ext}</span></button>`; }).join("")}</div>
+    <p class="fine">When the coins arrive, Protect opens your Safe on that network.</p></div>`;
+}
 /** Nothing in the wallet yet (balances loaded, every one zero): home leads with one clear way in. */
 const isEmpty = (w) => !!w.ready && !w.total && !(w.items || []).length && !(S.extra || []).length;
 function addMoney() {
   const test = !isMain(), canBuy = buyOpen();
   const art = `<svg class="am-art" viewBox="0 0 64 64" aria-hidden="true"><rect class="am-o" x="14" y="14" width="36" height="36" rx="9" transform="rotate(45 32 32)"/><rect class="am-i" x="25" y="25" width="14" height="14" rx="3.5" transform="rotate(45 32 32)"/><path class="am-p" d="M32 26v12M26 32h12"/></svg>`;
-  const a = test ? [S.net === "sol" ? ["Free test coins", I.spark, 'data-act="faucet"', true] : ["Get test coins", I.recv, 'data-act="panel" data-p="receive"', true], ["Receive", I.qr || I.recv, 'data-act="panel" data-p="receive"']]
+  const a = test ? [["Get free test coins", I.spark, 'data-act="panel" data-p="testcoins"', true], ["Receive", I.qr || I.recv, 'data-act="panel" data-p="receive"']]
     : [...(canBuy ? [["Buy", I.card, 'data-act="panel" data-p="buy"', true]] : []), ["Receive", I.recv, 'data-act="panel" data-p="receive"', !canBuy]];
   return `<section class="addm">${art}<b>${test ? "Get some test coins" : "Add money to get started"}</b>
     <span>${test ? "Test coins are free and have no value. Use them to try sending and the Safe." : canBuy ? "Buy crypto with a card, or move coins in from an exchange or another wallet." : "Move coins in from an exchange or another wallet: share your address."}</span>
@@ -622,7 +634,7 @@ function addMoney() {
 function startCard(w) {
   if (S.obHide || !w.ready || isMain()) return ""; // the guide walks through the Safe, which is on Testnet for now
   const acts = S.activity || [], did = (t) => acts.some((e) => t.includes(e.t));
-  const steps = [["Get free test coins", w.total > 0, S.net === "sol" ? 'data-act="faucet"' : 'data-act="panel" data-p="receive"'], ["Protect some in your Safe", w.sav > 0 || did(["protect"]), 'data-act="panel" data-p="protect"'],
+  const steps = [["Get free test coins", w.total > 0, 'data-act="panel" data-p="testcoins"'], ["Protect some in your Safe", w.sav > 0 || did(["protect"]), 'data-act="panel" data-p="protect"'],
     ["Start a withdrawal, then cancel it", did(["cancel", "withdraw", "release"]), 'data-act="panel" data-p="vault"']];
   const n = steps.filter((x) => x[1]).length; if (n === 3) return "";
   // Only the next step: one line, the count as a small ring, a way to hide it.
@@ -2401,7 +2413,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -4370,6 +4382,8 @@ const actions = {
       toast("One moment: loading your Safe");
       for (let i = 0; i < 60 && notLive(); i++) await new Promise((r) => setTimeout(r, 250));
     }
+    // Testnet, nothing in the wallet yet: Protect starts with getting free test coins, not with a random network's Safe.
+    if (p === "protect" && !isMain() && isEmpty(worth()) && !(S.all || []).some((r) => r.v)) { el = { dataset: { p: "testcoins" } }; return actions.panel(el); }
     if (["send", "protect", "withdraw"].includes(p) && !S.panel) {
       // Protect and Withdraw only make sense where a Safe can live (on mainnet: Base, in early access).
       const ok = (k) => p === "send" || canSafe(k), w = worth(), here = ok(S.net) ? w.items.filter((i) => i.k === S.net && (p === "withdraw" ? i.sav : i.chq) > 0) : [];
@@ -4481,6 +4495,13 @@ const actions = {
       haptic(P.err ? "error" : "success");
     } catch (x) { P.err = x.message; haptic("error"); }
     P.busy = false; if (S.panel === P) renderPanel();
+  },
+  "tc-go": async (el) => {
+    const k = el.dataset.k; await useNet(k);
+    if (k === "sol") return actions.faucet(el);
+    const N = NETS[k], addr = ENG?.address ? String(ENG.address) : ACCT?.evm?.address;
+    try { await navigator.clipboard.writeText(addr); toast(`Your ${N.name} address is copied: paste it on the faucet page.`); } catch (_) { toast(`Your address: ${short(addr)}. Paste it on the faucet page.`); }
+    window.open(N.faucet, "_blank");
   },
   faucet: async (el) => {
     const N = NETS[S.net]; if (N.key !== "sol" || !ENG?.address) return window.open(N.faucet, "_blank");

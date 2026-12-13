@@ -5826,7 +5826,8 @@ html:root[data-skin="ecrin"] .tk-netb { background: rgba(255, 255, 255, .08); bo
 .txpill { background: rgba(18, 30, 102, .82) !important; border-radius: 20px !important; box-shadow: 0 0 0 1px rgba(190, 205, 255, .22), 0 18px 44px -14px rgba(0, 4, 40, .65) !important; -webkit-backdrop-filter: blur(22px) saturate(160%) !important; backdrop-filter: blur(22px) saturate(160%) !important; }
 :root[data-theme="light"] .txpill { background: rgba(255, 255, 255, .86) !important; box-shadow: 0 0 0 1px rgba(20, 40, 120, .1), 0 18px 44px -14px rgba(20, 30, 80, .3) !important; }
 :root[data-theme="dark"]:not([data-skin="ecrin"]) .txpill { background: rgba(28, 29, 36, .88) !important; }
-.device #ntf { position: absolute; } .device #ntf .ntf { top: 10px; }
+/* inside the wallet's frame too, a notification starts below the phone's status bar and Dynamic Island (0 on a computer) */
+.device #ntf { position: absolute; } .device #ntf .ntf { top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .ntf-ic { width: 32px; height: 32px; } .ntf-ic svg { width: 20px; height: 20px; stroke-width: 2.7; }
 #ntf .ntf.k-info .ntf-ic, #ntf .ntf.k-busy .ntf-ic { color: #dfe6ff; background: rgba(130, 160, 255, .3); }
 #ntf .ntf.k-err .ntf-ic { color: #ffb0a4; background: rgba(255, 112, 92, .24); }

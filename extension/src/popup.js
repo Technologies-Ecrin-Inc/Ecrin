@@ -2309,7 +2309,9 @@ function openPanel(p, opts = {}) {
 function goBack() {
   const P = S.panel; if (!P) return;
   if (P.step === "sending" && P.p === "bridge" && bxSent(P)) { closePanel(); return txPill("run", `Swapping ${P.amount} ${brSym(P.fa)}`, brK(P.fa) !== brK(P.ta) ? `Arriving on ${NETS[brK(P.ta)].name}` : "Confirming"); }
-  if (P.step === "sending") return; // a transaction is on its way: its sheet stays until it's done
+  // A transaction on its way: its X (and Android's back) closes the sheet, as it promises. It keeps going in the
+  // background and Activity shows it when it lands. Sheets without an X (a step that must finish here) stay.
+  if (P.step === "sending") { if (!P.mo) return; closePanel(); toast("It keeps going. Activity shows when it lands."); return; }
   if (P.p === "earn" && P.step === "done") { P.step = "form"; P.mo = null; P.mode = "home"; P.st = undefined; return renderPanel(); }
   if (P.p === "earn" && (P.mode === "stake" || P.mode === "unstake")) { P.mode = "home"; P.amount = ""; P.pct = null; return renderPanel(); }
   if (P.p === "bridge" && P.pick) return actions["br-pick-close"]();

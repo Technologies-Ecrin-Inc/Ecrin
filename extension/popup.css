@@ -5850,3 +5850,6 @@ html:root[data-theme] #panel .pane > .mv2 > .pfoot.mv-foot:not(#z):not(#y):not(#
 .w-acts { display: flex; gap: 10px; } .w-acts .btn { flex: 1; } .pad-s { padding: 4px 6px 10px; } .rs-card { display: grid; gap: 6px; }
 .rs-card.warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, #ffb547 45%, transparent); }
 .rs-empty { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; } .rs-empty svg { width: 16px; height: 16px; }
+
+/* coin and network logos inside a settings row keep their own colours (the row's outline-icon style is for line icons only) */
+.srow .coin svg { width: 100%; height: 100%; fill: initial; stroke: none; stroke-width: initial; }

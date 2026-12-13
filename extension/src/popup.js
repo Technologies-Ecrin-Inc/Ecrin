@@ -625,7 +625,7 @@ const isEmpty = (w) => !!w.ready && !w.total && !(w.items || []).length && !(S.e
 function addMoney() {
   const test = !isMain(), canBuy = buyOpen();
   const art = `<svg class="am-art" viewBox="0 0 64 64" aria-hidden="true"><rect class="am-o" x="14" y="14" width="36" height="36" rx="9" transform="rotate(45 32 32)"/><rect class="am-i" x="25" y="25" width="14" height="14" rx="3.5" transform="rotate(45 32 32)"/><path class="am-p" d="M32 26v12M26 32h12"/></svg>`;
-  const a = test ? [["Get free test coins", I.spark, 'data-act="panel" data-p="testcoins"', true], ["Receive", I.qr || I.recv, 'data-act="panel" data-p="receive"']]
+  const a = test ? [["Free test coins", I.spark, 'data-act="panel" data-p="testcoins"', true], ["Receive", I.qr || I.recv, 'data-act="panel" data-p="receive"']]
     : [...(canBuy ? [["Buy", I.card, 'data-act="panel" data-p="buy"', true]] : []), ["Receive", I.recv, 'data-act="panel" data-p="receive"', !canBuy]];
   return `<section class="addm">${art}<b>${test ? "Get some test coins" : "Add money to get started"}</b>
     <span>${test ? "Test coins are free and have no value. Use them to try sending and the Safe." : canBuy ? "Buy crypto with a card, or move coins in from an exchange or another wallet." : "Move coins in from an exchange or another wallet: share your address."}</span>

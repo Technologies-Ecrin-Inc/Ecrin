@@ -2,7 +2,7 @@
 // French version: exact phrases first, then patterns for phrases with numbers or names in them. Anything not
 // listed stays in English rather than being guessed.
 const FR = {
-  "Find accounts with activity": "Trouver les comptes utilisés", "Looking for accounts with activity…": "Recherche des comptes utilisés…", "No other accounts with activity on this phrase.": "Aucun autre compte utilisé avec cette phrase.", "Couldn't check right now. Try again in a minute.": "Vérification impossible pour l'instant. Réessayez dans une minute.",
+  "Find accounts with activity": "Trouver les comptes utilisés", "Couldn't check every network. Tap Find accounts with activity in Settings → Accounts to try again.": "Impossible de vérifier tous les réseaux. Touchez Trouver les comptes utilisés dans Réglages → Comptes pour réessayer.", "Looking for accounts with activity…": "Recherche des comptes utilisés…", "No other accounts with activity on this phrase.": "Aucun autre compte utilisé avec cette phrase.", "Couldn't check right now. Try again in a minute.": "Vérification impossible pour l'instant. Réessayez dans une minute.",
   "Hide balances of $1 or less": "Masquer les soldes de 1\u00a0$ ou moins",
   "Use the Safe": "Utiliser le Safe", "Safe on mainnet · early access": "Safe sur mainnet · accès anticipé",
   "Other Solana tokens →": "Autres jetons Solana →", "Solana tokens": "Jetons Solana", "Swaps open soon": "Les échanges ouvrent bientôt", "Review": "Vérifier",

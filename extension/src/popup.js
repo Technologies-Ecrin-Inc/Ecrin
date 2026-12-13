@@ -3648,8 +3648,9 @@ async function discoverMain(manual = false) {
     if (add.length) {
       const n = (S.accts || DEF_ACCTS).length;
       S.accts = [...(S.accts || DEF_ACCTS), ...add.map((k, j) => ({ id: "hd" + k, kind: "hd", i: k, name: `Account ${k + 1}`, c: (n + j) % COLORS.length }))];
-      await saveAccts(); toast(`Found ${add.length} more account${add.length > 1 ? "s" : ""} with activity`, "win");
-    } else if (manual) toast("No other accounts with activity on this phrase.");
+      await saveAccts(); toast(`Found ${add.length} more account${add.length > 1 ? "s" : ""} with activity${found.incomplete ? ". Some networks didn't answer: tap Find accounts with activity in Settings → Accounts to check again." : ""}`, "win");
+    } else if (found.incomplete) toast("Couldn't check every network. Tap Find accounts with activity in Settings → Accounts to try again.", "err");
+    else if (manual) toast("No other accounts with activity on this phrase.");
   } catch (_) { if (manual) toast("Couldn't check right now. Try again in a minute.", "err"); }
   S.discovering = false; S.discoverAt = 0; if (S.panel?.p === "accts") renderPanel(); else render();
 }

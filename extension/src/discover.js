@@ -30,27 +30,44 @@ async function btcUsed(api, addr) {
   return !!a && ((a.chain_stats?.tx_count || 0) + (a.mempool_stats?.tx_count || 0)) > 0;
 }
 
-/** Was the account at this index used anywhere? Errors on one network don't count as "unused" elsewhere. */
+/**
+ * Was the account at this index used? true: activity somewhere. false: the networks answered, and nothing.
+ * null: too few networks answered to say (slow or unreachable), so it mustn't count as unused.
+ */
 export async function accountUsed(acct, { main = true } = {}) {
   const evm = acct.evm.address, sol = acct.sol.publicKey.toBase58(), btcN = main ? BTC_MAIN : BTC, btc = btcAddress(acct, btcN);
   const evmNets = Object.values(NETS).filter((N) => N.fam === "evm" && !!N.real === !!main && N.rpc);
   const checks = [...evmNets.map((N) => evmUsed(N.rpc, evm)), solUsed(main ? SOL_RPC.main : SOL_RPC.test, sol), btcUsed(btcN.apis[0], btc)];
   const res = await Promise.allSettled(checks);
-  return res.some((x) => x.status === "fulfilled" && x.value === true);
+  if (res.some((x) => x.status === "fulfilled" && x.value === true)) return true;
+  // "Unused" only when most networks really answered (one network down for the day doesn't block the search).
+  const answered = res.filter((x) => x.status === "fulfilled").length;
+  return answered >= Math.ceil(res.length * 0.75) ? false : null;
 }
 
 /**
  * The used account indexes from `start` on, stopping after `gap` unused ones in a row (and never past `max`).
  * onStep(i) reports progress.
  */
-export async function usedIndexes(phrase, { web3, ethers, main = true, start = 1, gap = 2, max = 20, onStep } = {}) {
-  const found = []; let empty = 0;
+export async function usedIndexes(phrase, { web3, ethers, main = true, start = 1, gap = 2, max = 20, onStep, pause = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const found = []; let empty = 0, unsure = 0;
+  const once = async (acct) => {
+    // "both": activity on Mainnet or Testnet counts (a restored wallet may have been used in either).
+    if (main !== "both") return accountUsed(acct, { main }).catch(() => null);
+    const a = await accountUsed(acct, { main: true }).catch(() => null); if (a) return true;
+    const b = await accountUsed(acct, { main: false }).catch(() => null); if (b) return true;
+    return a === false && b === false ? false : null;
+  };
   for (let i = start; i < max && empty < gap; i++) {
     onStep?.(i);
     const acct = deriveAccount(phrase, { web3, ethers }, i);
-    // "both": activity on Mainnet or Testnet counts (a restored wallet may have been used in either).
-    const used = main === "both" ? (await accountUsed(acct, { main: true }).catch(() => false)) || (await accountUsed(acct, { main: false }).catch(() => false)) : await accountUsed(acct, { main }).catch(() => false);
-    if (used) { found.push(i); empty = 0; } else empty++;
+    let used = await once(acct);
+    if (used === null) { await pause(3000); used = await once(acct); } // the networks were slow: ask again
+    if (used) { found.push(i); empty = 0; unsure = 0; }
+    else if (used === false) empty++;
+    // Still no clear answer: it doesn't count towards stopping, but after 3 in a row the search ends and says so.
+    else if (++unsure >= 3) { found.incomplete = true; break; }
+    else found.incomplete = true;
   }
   return found;
 }

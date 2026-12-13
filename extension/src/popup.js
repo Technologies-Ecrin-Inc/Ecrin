@@ -21,6 +21,7 @@ import { newRecoveryWords, isRecoveryWords, normWords, recoveryPub } from "./cos
 import * as btcLib from "@scure/btc-signer";
 import { suiAddress } from "./sui.js";
 import { createRescueKey } from "../../app/rescuekey.js";
+import { startOrbits, watchMoving } from "./orbits.js";
 import { ed25519 } from "@noble/curves/ed25519";
 import { bech32 } from "@scure/base";
 import { LOGOS } from "./logos.js";
@@ -291,6 +292,7 @@ async function boot() {
   S.hide = !!st.hide;
   applyTheme();
   // Crash reports (private: see crash.js), loaded after the wallet has drawn; never in the demo.
+  startOrbits(); watchMoving(); // the lights around the diamonds, drawn so they never break up; glass paused while pages slide
   if (!globalThis.ECRIN_DEMO) setTimeout(() => startCrashReports({ version: VERSION, platform: globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor.getPlatform() : IS_EXT ? "extension" : "web", mode: () => S.mode, screen: () => S.panel?.p || "", allowed: () => !S.noCrash }), 2500);
   if (!st.box) { if (AP.id) { S.req = { gone: true, nowallet: true }; return go("approve"); } if (!(await local.get("toured")).toured && !globalThis.ECRIN_DEMO) S.tour = 0; return go("welcome"); }
   const ses = await session.get(["phrase", "until"]);

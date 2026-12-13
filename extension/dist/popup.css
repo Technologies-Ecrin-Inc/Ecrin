@@ -5850,3 +5850,25 @@ html:root[data-theme] #panel .pane > .mv2 > .pfoot.mv-foot:not(#z):not(#y):not(#
 .w-acts { display: flex; gap: 10px; } .w-acts .btn { flex: 1; } .pad-s { padding: 4px 6px 10px; } .rs-card { display: grid; gap: 6px; }
 .rs-card.warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, #ffb547 45%, transparent); }
 .rs-empty { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; } .rs-empty svg { width: 16px; height: 16px; }
+
+/* coin and network logos inside a settings row keep their own colours (the row's outline-icon style is for line icons only) */
+.srow .coin svg { width: 100%; height: 100%; fill: initial; stroke: none; stroke-width: initial; }
+
+/* Orbiting lights (src/orbits.js): the old dash stays in the page only for its state rules; the turning light shows instead */
+html:root svg .orb-off.orb-off.orb-off { visibility: hidden !important; animation: none !important; }
+html:root svg g.orb-on.orb-on.orb-on.orb-on { stroke: none !important; fill: none; filter: none !important; animation: none !important; stroke-dasharray: none !important; }
+@keyframes orb-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { svg .orb-turn { animation: none !important; } }
+
+/* Motion, one style everywhere: three speeds and the iPhone's own curve */
+:root { --m-quick: .18s; --m-base: .34s; --m-slow: .6s; --m-ease: cubic-bezier(.32, .72, 0, 1); }
+#ntf .ntf.in { transition: transform var(--m-slow) cubic-bezier(.2, 1.25, .35, 1), opacity var(--m-quick) ease; }
+#ntf .ntf.out { transition: transform var(--m-base) var(--m-ease), opacity var(--m-quick) ease; }
+.btn, .srow, .sx-card, .preset, .chip { transition-duration: var(--m-quick); transition-timing-function: var(--m-ease); }
+/* While a page or sheet slides, its frosted glass is paused (iPhone recomputes the blur on every frame of the slide),
+   and comes back the moment it stops. The glass stays tinted meanwhile, so nothing visibly jumps. */
+html.moving #panel .phead, html.moving #tabbar#tabbar, html.moving #ntf .ntf, html.moving .txpill { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* Reduce Motion (iPhone settings): everything becomes a short fade, nothing travels or spins */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .2s !important; transition-property: opacity, background-color, color !important; scroll-behavior: auto !important; }
+}

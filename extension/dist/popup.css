@@ -5894,3 +5894,5 @@ html:root[data-theme] #panel .mo.ok > .mo-hero::after { box-shadow: 0 0 0 1.5px 
 html:root[data-theme] #panel .mo.ok .lk-ok path { stroke: #fff !important; }
 :root[data-theme="light"] #panel .mo.ok > .mo-hero::after { box-shadow: 0 0 0 1.5px rgba(47, 91, 255, .55), 0 0 26px rgba(47, 91, 255, .25) !important; }
 :root[data-theme="light"] #panel .mo.ok .lk-ok path { stroke: #2f5bff !important; }
+
+.acc-find { margin-top: 10px; } .acc-find .ar-t { display: grid; } .acc-find small { font-weight: 500; opacity: .75; }

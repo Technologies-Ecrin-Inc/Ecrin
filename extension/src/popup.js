@@ -639,7 +639,7 @@ function addMoney() {
 function startCard(w) {
   if (S.obHide || !w.ready || isMain()) return ""; // the guide walks through the Safe, which is on Testnet for now
   const acts = S.activity || [], did = (t) => acts.some((e) => t.includes(e.t));
-  const steps = [["Get free test coins", w.total > 0, 'data-act="panel" data-p="testcoins"'], ["Protect some in your Safe", w.sav > 0 || did(["protect"]), 'data-act="panel" data-p="protect"'],
+  const steps = [["Get free test coins", w.total > 0 || (w.items || []).some((i) => (i.chq || 0) + (i.sav || 0) > 0), 'data-act="panel" data-p="testcoins"'], ["Protect some in your Safe", w.sav > 0 || did(["protect"]), 'data-act="panel" data-p="protect"'],
     ["Start a withdrawal, then cancel it", did(["cancel", "withdraw", "release"]), 'data-act="panel" data-p="vault"']];
   const n = steps.filter((x) => x[1]).length; if (n === 3) return "";
   // Only the next step: one line, the count as a small ring, a way to hide it.
@@ -2291,7 +2291,7 @@ function pkeyView() {
 
 // ---- Pending transactions (Ethereum-style networks): followed until they land, with Speed up and Cancel like MetaMask.
 /** The newest transaction for each nonce that is still waiting (a sped-up copy hides the one it replaced). */
-const pendingNow = () => { const by = new Map(); for (const r of S.pendingTx || []) { if (r.from && ACCT?.evm && r.from !== ACCT.evm.address) continue; const k = `${r.k}:${r.nonce}`; if (!by.has(k) || by.get(k).at < r.at) by.set(k, r); } return [...by.values()].filter((r) => r.state !== "done"); };
+const pendingNow = () => { const by = new Map(); for (const r of S.pendingTx || []) { if (!r.from || !ACCT?.evm || r.from.toLowerCase() !== ACCT.evm.address.toLowerCase()) continue; const k = `${r.k}:${r.nonce}`; if (!by.has(k) || by.get(k).at < r.at) by.set(k, r); } return [...by.values()].filter((r) => r.state !== "done"); };
 async function checkPending() {
   const list = S.pendingTx || []; if (!list.length || !ACCT?.evm) return;
   const { dev } = await local.get("dev"); let changed = false;
@@ -2873,7 +2873,10 @@ function ownAccts() {
   }
   return out;
 }
-const acctAddr = (a) => a.kind === "key" ? a.pub : a.kind === "phrase" ? a.solPub || a.pub : a.id === S.sel ? (ACCT.sol?.publicKey.toBase58() || ACCT.evm?.address) : deriveAccount(PHRASE, { web3, ethers }, a.i).sol.publicKey.toBase58();
+const acctAddr = (a) => { const evm = NETS[S.net]?.fam !== "sol";
+  if (a.kind === "key") return a.pub; if (a.kind === "phrase") return (evm ? a.evmPub : a.solPub) || a.pub;
+  if (a.id === S.sel) return evm ? ACCT.evm?.address || ACCT.sol?.publicKey.toBase58() : ACCT.sol?.publicKey.toBase58() || ACCT.evm?.address;
+  const d = deriveAccount(PHRASE, { web3, ethers }, a.i); return evm ? d.evm.address : d.sol.publicKey.toBase58(); };
 
 /** Every account in this wallet. Tap one to switch; add another from the phrase, or import a private key. */
 function acctsView() {
@@ -2889,6 +2892,7 @@ function acctsView() {
         <span class="acc-move"><button class="ib sm" data-act="acct-move" data-id="${a.id}" data-d="-1" aria-label="Move up" ${list.indexOf(a) === 0 ? "disabled" : ""}>${I.arrow}</button><button class="ib sm dn" data-act="acct-move" data-id="${a.id}" data-d="1" aria-label="Move down" ${list.indexOf(a) === list.length - 1 ? "disabled" : ""}>${I.arrow}</button></span>${logoPick(a)}
         ${a.id !== "hd0" ? `<button class="btn sm ghost danger" data-act="acct-remove" data-id="${a.id}">${a.kind === "key" || a.kind === "phrase" ? "Remove" : "Hide"}</button>` : ""}</div>` : ""}`).join("")}</section>
     <div class="acc-acts one"><button class="btn primary" data-act="panel" data-p="acctAdd">${I.plus}Add a wallet</button></div>
+    ${PHRASE ? `<button class="srow acc-find" data-act="acct-discover" ${S.discovering ? "disabled" : ""}><span>${I.search}<span class="ar-t"><b>${S.discovering ? `Checking account ${(S.discoverAt || 1) + 1}…` : "Find accounts with activity"}</b><small>${S.discIncomplete && !S.discovering ? "Some networks didn't answer last time: search again" : "Accounts used before on your recovery phrase"}</small></span></span>${S.discovering ? `<i class="spin"></i>` : `<span class="sv">${I.arrow}</span>`}</button>` : ""}
     <button class="srow" data-act="panel" data-p="addrs"><span>${I.qr}Addresses of ${esc(curAcct().name)}</span><span class="sv">${I.arrow}</span></button>
 `;
 }
@@ -3697,9 +3701,11 @@ async function discoverMain(manual = false) {
     if (add.length) {
       const n = (S.accts || DEF_ACCTS).length;
       S.accts = [...(S.accts || DEF_ACCTS), ...add.map((k, j) => ({ id: "hd" + k, kind: "hd", i: k, name: `Account ${k + 1}`, c: (n + j) % COLORS.length }))];
-      await saveAccts(); toast(`Found ${add.length} more account${add.length > 1 ? "s" : ""} with activity${found.incomplete ? ". Some networks didn't answer: tap Find accounts with activity in Settings → Accounts to check again." : ""}`, "win");
-    } else if (found.incomplete) toast("Couldn't check every network. Tap Find accounts with activity in Settings → Accounts to try again.", "err");
+      await saveAccts(); toast(`Found ${add.length} more account${add.length > 1 ? "s" : ""} with activity${found.incomplete ? ". Some networks didn't answer: you can search again in Settings → Accounts." : ""}`, "win");
+    } else if (found.incomplete && manual) toast("Couldn't check every network. Try again in a minute.", "err");
     else if (manual) toast("No other accounts with activity on this phrase.");
+    // after an import (automatic), no red error: Settings → Accounts shows a quiet note and the button to search again
+    S.discIncomplete = !!found.incomplete;
   } catch (_) { if (manual) toast("Couldn't check right now. Try again in a minute.", "err"); }
   S.discovering = false; S.discoverAt = 0; if (S.panel?.p === "accts") renderPanel(); else render();
 }
@@ -4546,7 +4552,10 @@ const actions = {
   },
   "do-protect": () => { const P = S.panel, units = parseAmt(P.amount, P.asset); if (!units) return; if (isCo(S.net) && !S.vault) return openPanel("protect", { a: P.asset }); P.sent = units;
     txRun(async () => { const e = await eng(); if (!S.vault) { await e.createVault(safeKind() || "strong"); S.vault = await e.vault().catch(() => null) || S.vault; await syncRulesTo(S.net, e); } return e.protect(P.asset, units); }, null, { t: "protect", a: P.asset, n: units }); },
-  "safe-pick": (el) => { openPanel("pick", { back: el.dataset.p }); },
+  "safe-pick": async (el) => {
+    // Withdraw with a single coin in the Safe: straight to its amount, no "which coin?" with one answer
+    if (el.dataset.p === "withdraw") { const one = worth().items.filter((i) => i.sav > 0); if (one.length === 1) { await useNet(one[0].k); openPanel("withdraw", { a: one[0].a }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); return renderPanel(); } }
+    openPanel("pick", { back: el.dataset.p }); },
   // Opening a Bitcoin or XRP Safe, and its recovery key
   "co-step": (el) => { const P = S.panel, to = el.dataset.s; P.err = null;
     if (to === "words") P.words ||= newRecoveryWords();

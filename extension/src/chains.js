@@ -353,7 +353,7 @@ function evmEngine({ ethers, acct, N, dev }) {
     const go = async () => {
       if (tx.nonce == null) { const n = await provider.getTransactionCount(wallet.address, "pending"); tx = { ...tx, nonce: Math.max(n, lastNonce + 1) }; }
       const t = await raw(tx); lastNonce = Math.max(lastNonce, t.nonce);
-      onPending?.({ k: N.key, hash: t.hash, nonce: t.nonce, to: t.to, value: String(t.value), data: t.data, gasLimit: String(t.gasLimit), maxFee: String(t.maxFeePerGas ?? t.gasPrice ?? 0), tip: String(t.maxPriorityFeePerGas ?? 0), legacy: t.maxFeePerGas == null, at: Date.now() });
+      onPending?.({ k: N.key, from: wallet.address, hash: t.hash, nonce: t.nonce, to: t.to, value: String(t.value), data: t.data, gasLimit: String(t.gasLimit), maxFee: String(t.maxFeePerGas ?? t.gasPrice ?? 0), tip: String(t.maxPriorityFeePerGas ?? 0), legacy: t.maxFeePerGas == null, at: Date.now() });
       return t;
     };
     const p = queue.then(go, go); queue = p.catch(() => {}); return p;

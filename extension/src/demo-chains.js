@@ -78,3 +78,6 @@ export function engine({ acct, net }) {
     } } : {}),
   };
 }
+
+/** The demo sends nothing real: nothing to follow. */
+export const setPendingHook = () => {};

@@ -5883,3 +5883,14 @@ html.moving #panel .phead, html.moving #tabbar#tabbar, html.moving #ntf .ntf, ht
 .co-words.k-rescue, .phrase.k-rescue { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #6fb6ff 55%, transparent); border-radius: 18px; }
 .co-words.k-cosafe { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #ffb547 55%, transparent); border-radius: 18px; }
 :root[data-theme="light"] .wtag { --wt: #1d2a66; } :root[data-theme="light"] .wtag.wt-rescue { --wt: #1f6fd1; } :root[data-theme="light"] .wtag.wt-cosafe { --wt: #b06d00; }
+
+/* Sending: the fee at the chosen speed, and Speed up / Cancel when a send is slow */
+.fee-q { display: block; margin-top: 6px; font-size: 13.5px; opacity: .8; text-align: right; }
+.mo-acts { display: flex; gap: 10px; width: 100%; } .mo-acts .btn { flex: 1; }
+.pend-l { margin-bottom: 10px; } .pend-r { align-items: center; } .pend-sp { flex: none; width: 34px; height: 34px; display: grid; place-items: center; }
+.pend-b { display: flex; gap: 6px; flex: none; } .pend-b .btn { min-height: 32px; padding: 0 10px; font-size: 14px; }
+/* The done pulse: a soft diamond in Ecrin blue, the same for every coin (it used to take the coin's colour: red for AVAX) */
+html:root[data-theme] #panel .mo.ok > .mo-hero::after { box-shadow: 0 0 0 1.5px rgba(160, 185, 255, .75), 0 0 30px rgba(91, 132, 255, .4) !important; border-radius: 30px !important; }
+html:root[data-theme] #panel .mo.ok .lk-ok path { stroke: #fff !important; }
+:root[data-theme="light"] #panel .mo.ok > .mo-hero::after { box-shadow: 0 0 0 1.5px rgba(47, 91, 255, .55), 0 0 26px rgba(47, 91, 255, .25) !important; }
+:root[data-theme="light"] #panel .mo.ok .lk-ok path { stroke: #2f5bff !important; }

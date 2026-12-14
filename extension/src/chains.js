@@ -45,12 +45,49 @@ export function evmProvider(ethers, E, rpcOverride) {
     // (blocked by the wallet's security rules, and down at times), so every Polygon send and swap failed. The network's own
     // node gives the fee and the tip it needs (eth_maxPriorityFeePerGas), like every other network.
     constructor() { super(urls[0], new ethers.Network(`ecrin-${E.chainId}`, E.chainId), { staticNetwork: true }); this.at = 0; }
-    async _send(payload) {
+    async _post(i, payload) {
+      const req = new ethers.FetchRequest(urls[i]);
+      req.body = JSON.stringify(payload); req.setHeader("content-type", "application/json"); req.timeout = 12_000; req.setThrottleParams({ maxAttempts: 1 });
+      const res = await req.send(); res.assertOk(); const out = res.bodyJson; return Array.isArray(out) ? out : [out];
+    }
+    /** Is this transaction already known to a node (in its pending pool or mined)? */
+    async _known(hash) {
+      for (let k = 0; k < urls.length; k++) {
+        try { const [r] = await this._post((this.at + k) % urls.length, { jsonrpc: "2.0", id: 1, method: "eth_getTransactionByHash", params: [hash] }); if (r?.result) return true; } catch (_) { /* next node */ }
+      }
+      return false;
+    }
+    /**
+     * A signed transaction is broadcast once. If the node is slow or answers with an error, Ecrin first asks whether the
+     * network already has it (it usually does: the node broadcast it before timing out) and only then tries another node.
+     * "already known" or "nonce too low" for a transaction the network has means it was sent: success, not a failure.
+     */
+    async _sendRaw(p) {
+      const hash = ethers.keccak256(p.params[0]), ok = { jsonrpc: "2.0", id: p.id, result: hash };
       let last;
       for (let k = 0; k < urls.length; k++) {
-        const i = (this.at + k) % urls.length, req = new ethers.FetchRequest(urls[i]);
-        req.body = JSON.stringify(payload); req.setHeader("content-type", "application/json"); req.timeout = 12_000; req.setThrottleParams({ maxAttempts: 1 });
-        try { const res = await req.send(); res.assertOk(); this.at = i; const out = res.bodyJson; return Array.isArray(out) ? out : [out]; } catch (e) { last = e; }
+        const i = (this.at + k) % urls.length;
+        try {
+          const [r] = await this._post(i, p);
+          if (!r?.error) { this.at = i; return r; }
+          if (/already known|known transaction|alreadyknown|nonce too low|replacement transaction underpriced/i.test(r.error.message || "") && (await this._known(hash))) return ok;
+          return r; // a real refusal (not enough for the fee, bad nonce…): the wallet says why
+        } catch (e) { last = e; if (await this._known(hash)) return ok; }
+      }
+      throw last;
+    }
+    async _send(payload) {
+      const list = Array.isArray(payload) ? payload : [payload], raws = list.filter((p) => p.method === "eth_sendRawTransaction");
+      if (raws.length) { // sent on their own, in order; anything batched with them goes the usual way
+        const rest = list.filter((p) => p.method !== "eth_sendRawTransaction"), out = [];
+        for (const p of raws) out.push(await this._sendRaw(p));
+        if (rest.length) out.push(...(await this._send(rest.length === 1 ? rest[0] : rest)));
+        return list.map((p) => out.find((r) => r.id === p.id));
+      }
+      let last;
+      for (let k = 0; k < urls.length; k++) {
+        const i = (this.at + k) % urls.length;
+        try { const out = await this._post(i, payload); this.at = i; return out; } catch (e) { last = e; }
       }
       throw last;
     }
@@ -301,30 +338,70 @@ function solEngine({ web3, acct, N, dev }) {
   };
 }
 
+/** The wallet hears about every transaction it sends (for Speed up / Cancel and Activity). */
+let onPending = null;
+export const setPendingHook = (f) => { onPending = f; };
+
 function evmEngine({ ethers, acct, N, dev }) {
   const E = { ...N.E, ...(dev.evm?.[N.key] || {}) };
   const provider = evmProvider(ethers, E, dev.evm?.[N.key]?.rpc);
   const wallet = acct.evm.connect(provider);
+  // ---- Sending like MetaMask: one at a time, each with the next nonce, remembered until it lands (for Speed up / Cancel)
+  const raw = wallet.sendTransaction.bind(wallet);
+  let queue = Promise.resolve(), lastNonce = -1;
+  wallet.sendTransaction = (tx) => {
+    const go = async () => {
+      if (tx.nonce == null) { const n = await provider.getTransactionCount(wallet.address, "pending"); tx = { ...tx, nonce: Math.max(n, lastNonce + 1) }; }
+      const t = await raw(tx); lastNonce = Math.max(lastNonce, t.nonce);
+      onPending?.({ k: N.key, hash: t.hash, nonce: t.nonce, to: t.to, value: String(t.value), data: t.data, gasLimit: String(t.gasLimit), maxFee: String(t.maxFeePerGas ?? t.gasPrice ?? 0), tip: String(t.maxPriorityFeePerGas ?? 0), legacy: t.maxFeePerGas == null, at: Date.now() });
+      return t;
+    };
+    const p = queue.then(go, go); queue = p.catch(() => {}); return p;
+  };
   const mk = (EVM) => createEvmClient({ ethers, EVM, readProvider: provider, getSigner: async () => wallet });
   // Safe v2 (test networks only for now): new Safes open on it; a Safe already on the v1 contract stays there.
   const c1 = E.address ? mk(E) : null, c2 = !E.real && E.safeV2?.address ? mk({ ...E, ...E.safeV2, v2: true }) : null;
   let client = c1 || c2, picked = !(c1 && c2);
   const usdc = E.usdc && new ethers.Contract(E.usdc, ["function balanceOf(address) view returns (uint256)", "function transfer(address,uint256) returns (bool)"], wallet);
   const GWEI = 1_000_000_000n;
-  const done = async (t) => { emitSent(t.hash); const r = await t.wait(); if (!r || r.status !== 1) throw new Error("The transaction failed on-chain."); return t.hash; };
+  // Waits for the transaction; if it was sped up, the faster copy counts; if it was cancelled, it says so.
+  const done = async (t) => {
+    emitSent(t.hash);
+    let r; try { r = await t.wait(); } catch (e) {
+      if (e?.code === "TRANSACTION_REPLACED") { if (e.cancelled || e.reason === "cancelled") throw new Error("Cancelled: nothing was sent, only a small network fee."); r = e.receipt; return r?.hash || t.hash; }
+      throw e;
+    }
+    if (!r || r.status !== 1) throw new Error("The transaction failed on-chain."); return t.hash;
+  };
   let vt = client && E.usdc ? client.token(E.usdc) : null;
   const use = (c) => { client = c; vt = c && E.usdc ? c.token(E.usdc) : null; picked = true; };
-  async function feeFor(speed) {
-    if (!speed || speed === "normal") return {};
-    const f = await provider.getFeeData(), m = speed === "fast" ? 150n : 85n;
-    if (f.maxFeePerGas) return { maxFeePerGas: (f.maxFeePerGas * m) / 100n, maxPriorityFeePerGas: ((f.maxPriorityFeePerGas || 0n) * m) / 100n };
-    return f.gasPrice ? { gasPrice: (f.gasPrice * m) / 100n } : {};
+  /**
+   * The fee you offer, MetaMask style: the tip is what changes with Slow / Normal / Fast; the ceiling (max fee) always
+   * covers the network's base fee doubling, so even a Slow send doesn't get stuck. `expect` is the per-gas price you
+   * will most likely pay (base fee + tip), `max` the most it can cost.
+   */
+  async function feeParams(speed = "normal") {
+    const [f, b] = await Promise.all([provider.getFeeData(), provider.getBlock("latest").catch(() => null)]);
+    if (f.maxFeePerGas != null && b?.baseFeePerGas != null) {
+      const base = b.baseFeePerGas, tip0 = f.maxPriorityFeePerGas ?? 1_000_000n;
+      const tip = speed === "fast" ? (tip0 * 2n > tip0 + 1_000_000_000n ? tip0 + 1_000_000_000n : tip0 * 2n) : speed === "slow" ? (tip0 * 8n) / 10n : tip0;
+      const maxFee = base * 2n + tip + (speed === "fast" ? base / 4n : 0n);
+      return { tx: { maxFeePerGas: maxFee, maxPriorityFeePerGas: tip }, expect: base + tip, max: maxFee };
+    }
+    const gp = f.gasPrice ?? 0n, g = speed === "fast" ? (gp * 13n) / 10n : gp;
+    return { tx: { gasPrice: g }, expect: g, max: g };
   }
-  async function gasUnits(limit) {
-    const f = await provider.getFeeData();
-    const price = f.maxFeePerGas || f.gasPrice || 0n;
-    // Layer-2 networks add a small fee for posting to Ethereum; keep a margin for it.
-    return Number((BigInt(limit) * price * 13n) / 10n / GWEI) + (E.key === "eth" || E.key === "pol" ? 0 : 20_000);
+  async function feeFor(speed) { return (await feeParams(speed)).tx; }
+  // OP-style networks (Base, Optimism) also charge for posting the transaction to Ethereum: their GasPriceOracle says how much.
+  const OPSTACK = new Set([8453, 84532, 10, 11155420]);
+  async function l1Fee(bytes = 140) {
+    if (!OPSTACK.has(Number(E.chainId))) return 0n;
+    try { const o = new ethers.Contract("0x420000000000000000000000000000000000000F", ["function getL1FeeUpperBound(uint256) view returns (uint256)"], provider); return await o.getL1FeeUpperBound(bytes); } catch (_) { return 0n; }
+  }
+  /** What to keep aside for a transaction's fee (in gwei): its gas at the max fee, plus the posting fee, plus 5%. */
+  async function gasUnits(limit, speed) {
+    const [p, l1] = await Promise.all([feeParams(speed), l1Fee()]);
+    return Number(((BigInt(limit) * p.max + l1) * 105n) / 100n / GWEI) + 1;
   }
   return {
     N, address: wallet.address, key: (s) => { try { return ethers.getAddress(String(s).trim()); } catch (_) { return null; } },
@@ -349,10 +426,35 @@ function evmEngine({ ethers, acct, N, dev }) {
     useV2() { if (c2) use(c2); return !!c2; },
     /** The v2 contract's roles whichever contract this wallet's own Safe is on: for rescuing another wallet's Safe here. */
     get v2() { return c2?.roles || null; },
-    reserve: async (asset) => (asset === "native" ? gasUnits(21_000) : 0),
+    reserve: async (asset, speed) => (asset === "native" ? gasUnits(21_000, speed) : 0),
     feeText: () => "a little " + N.unit + " for gas",
     /** Today's fee for a plain send, in the network's coin: the current gas price times a transfer's gas (a token: about 65,000). */
-    async feeEstimate(asset) { const f = await provider.getFeeData(), gp = f.maxFeePerGas ?? f.gasPrice ?? 0n; return Number(gp * (asset === "native" ? 21_000n : 65_000n)) / 1e18; },
+    async feeEstimate(asset, speed) { return (await this.feeQuote(asset, speed)).expect; },
+    /** A send's fee in the coin: what it will most likely cost, and the most it can (both with the posting fee). */
+    async feeQuote(asset, speed = "normal") {
+      const gas = asset === "native" ? 21_000n : 65_000n, [p, l1] = await Promise.all([feeParams(speed), l1Fee()]);
+      return { expect: Number(gas * p.expect + l1) / 1e18, max: Number(gas * p.max + l1) / 1e18 };
+    },
+    /**
+     * Speed up (same transaction, higher fee) or Cancel (an empty send to yourself, same nonce, higher fee) a pending
+     * transaction, as MetaMask does. Each raises both fees at least 10% over the old ones (what nodes require) and to at
+     * least today's Fast. Returns the new hash.
+     */
+    async replace(rec, mode) {
+      const now = await feeParams("fast"), up = (old, cur) => { const b = (BigInt(old) * 115n) / 100n + 1n; return b > cur ? b : cur; };
+      const fee = rec.legacy ? { gasPrice: up(rec.maxFee, now.tx.gasPrice ?? now.max) } : { maxFeePerGas: up(rec.maxFee, now.max), maxPriorityFeePerGas: up(rec.tip, now.tx.maxPriorityFeePerGas ?? 0n) };
+      const tx = mode === "cancel" ? { to: wallet.address, value: 0n, data: "0x", gasLimit: 21_000n } : { to: rec.to, value: BigInt(rec.value), data: rec.data, gasLimit: BigInt(rec.gasLimit) };
+      const t = await raw({ ...tx, ...fee, nonce: rec.nonce, chainId: E.chainId });
+      onPending?.({ ...rec, hash: t.hash, replaces: rec.hash, mode, maxFee: String(t.maxFeePerGas ?? t.gasPrice ?? 0), tip: String(t.maxPriorityFeePerGas ?? 0), at: Date.now() });
+      return t.hash;
+    },
+    /** Where a transaction stands: "pending", "ok", "failed", or "gone" (replaced by another with the same nonce). */
+    async txState(hash, nonce) {
+      const r = await provider.getTransactionReceipt(hash).catch(() => null);
+      if (r) return r.status === 1 ? "ok" : "failed";
+      if (nonce != null && Number(await provider.send("eth_getTransactionCount", [wallet.address, "latest"]).catch(() => "0x0")) > nonce) return "gone";
+      return "pending";
+    },
     /**
      * Bridges (LI.FI): checks the transaction before sending. The coin must go to the same contract the quote names,
      * an ETH bridge sends exactly the amount you chose, a USDC bridge sends no ETH and only approves that contract for

@@ -7,7 +7,7 @@ import * as web3 from "@solana/web3.js";
 import { ethers } from "ethers";
 import qrcode from "qrcode-generator";
 import { newPhrase, isPhrase, normalize, seal, open, deriveAccount, strength, WORDS } from "./keyring.js";
-import { NETS, BASE, USDC_BASE, engine, modeNets } from "./chains.js";
+import { NETS, BASE, USDC_BASE, engine, modeNets, setPendingHook } from "./chains.js";
 import { txEvents, setPrivate, PROXY } from "./netmode.js";
 import { makeApprovals } from "./approve.js";
 import { mountVault3d } from "./vault3d.js";
@@ -268,9 +268,11 @@ async function eng() {
 
 async function boot() {
   const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp"]); S.noCrash = !!pr.noCrash; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
-  const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode", "rescues", "upgrades"]);
+  const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode", "rescues", "upgrades", "pendingTx"]);
   S.devEvm = st.dev?.evm || null; S.rescues = Array.isArray(st.rescues) ? st.rescues : [];
   S.upgrades = Array.isArray(st.upgrades) ? st.upgrades : [];
+  S.pendingTx = Array.isArray(st.pendingTx) ? st.pendingTx : [];
+  setPendingHook((r) => { S.pendingTx = [...(S.pendingTx || []).filter((x) => x.hash !== r.hash), r].slice(-20); local.set({ pendingTx: S.pendingTx }); });
   S.mode = st.netMode === "main" || st.netMode === "test" ? st.netMode : DEFAULT_MODE;
   // Which mainnet networks have a private server at Ecrin: the last known list now, a fresh one in the background (hourly).
   local.get("privRpc").then(({ privRpc }) => { setPrivate(privRpc?.list); if (privRpc && Date.now() - privRpc.at < 3600_000) return;
@@ -2287,12 +2289,39 @@ function pkeyView() {
     <p class="fine pad">Your Safe can't be emptied with this key alone in a hurry: its delay still applies.</p>`;
 }
 
+// ---- Pending transactions (Ethereum-style networks): followed until they land, with Speed up and Cancel like MetaMask.
+/** The newest transaction for each nonce that is still waiting (a sped-up copy hides the one it replaced). */
+const pendingNow = () => { const by = new Map(); for (const r of S.pendingTx || []) { if (r.from && ACCT?.evm && r.from !== ACCT.evm.address) continue; const k = `${r.k}:${r.nonce}`; if (!by.has(k) || by.get(k).at < r.at) by.set(k, r); } return [...by.values()].filter((r) => r.state !== "done"); };
+async function checkPending() {
+  const list = S.pendingTx || []; if (!list.length || !ACCT?.evm) return;
+  const { dev } = await local.get("dev"); let changed = false;
+  for (const r of pendingNow()) {
+    try {
+      const e = engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }), st = await e.txState(r.hash, r.nonce);
+      if (st === "pending") continue;
+      // landed (or another copy with the same nonce did): this nonce is finished
+      S.pendingTx = (S.pendingTx || []).filter((x) => !(x.k === r.k && x.nonce === r.nonce)); changed = true;
+      if (st === "failed") toast(`A transaction failed on ${NETS[r.k]?.name || "the network"}. Nothing was sent but its fee.`, "err");
+    } catch (_) { /* try again next time */ }
+  }
+  if (changed) { local.set({ pendingTx: S.pendingTx }); refresh(); loadActivity(); }
+}
+setInterval(() => { const P = S.panel; if (P?.step === "sending" && P.mo?.t0 && !P.moSlow && performance.now() - P.mo.t0 > 20500) { P.moSlow = true; patchPanel(); } }, 1000);
+setInterval(() => { if (!document.hidden && pendingNow().length) checkPending().then(() => { if (S.tab === "activity" && S.screen === "home" && !S.panel) render(); }); }, 6000);
+function pendingRows() {
+  const list = pendingNow(); if (!list.length) return "";
+  const t = Date.now();
+  return `<section class="list pend-l">${list.map((r) => { const N = NETS[r.k] || {}, v = BigInt(r.value || "0"), mins = Math.max(0, Math.round((t - r.at) / 60000));
+    const what = r.mode === "cancel" ? "Cancelling" : v > 0n && (!r.data || r.data === "0x") ? `Sending ${amt(Number(v / 1_000_000_000n), "native")} ${N.unit}` : "Transaction";
+    return `<div class="arow pend-r"><span class="pend-sp"><i class="spin"></i></span><span class="ar-t"><b>${esc(what)}</b><small>Pending · ${esc(N.name || "")} · ${mins ? `${mins} min` : "just now"}${r.mode === "speed" ? " · sped up" : ""}</small></span>
+      ${r.mode === "cancel" ? "" : `<span class="pend-b"><button class="btn sm" data-act="tx-speed" data-h="${r.hash}">Speed up</button><button class="btn sm" data-act="tx-cancel" data-h="${r.hash}">Cancel</button></span>`}</div>`; }).join("")}</section>`;
+}
 function activityList() {
   // not loaded yet: shimmering rows, never "Nothing here yet" for someone who has history
-  if (S.activity == null) return `<div class="sk-list">${[0, 1, 2, 3].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div>`;
+  if (S.activity == null) return `${pendingRows()}<div class="sk-list">${[0, 1, 2, 3].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div>`;
   const list = S.activity || [];
-  if (!list.length) return `${actLive() ? `<section class="list">${actLive()}</section>` : ""}<section class="list"><div class="empty art">${emptyArt("act")}<b>Nothing here yet</b><span>Sends, receives, Safe moves and website approvals show up here.</span><button class="btn sm primary" data-act="panel" data-p="receive">Receive your first coins</button></div></section>`;
-  return `<button class="rp-open" data-act="report">${I.spark || I.clock}<span><b>Monthly report</b><small>${new Date().toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "long" })} so far</small></span>${I.arrow}</button><label class="act-q">${I.search}<input data-actq placeholder="Search names, addresses, sites" value="${esc(S.actQ || "")}" autocomplete="off" spellcheck="false"/></label><section class="list" id="actl">${actRows()}</section>`;
+  if (!list.length) return `${pendingRows()}${actLive() ? `<section class="list">${actLive()}</section>` : ""}<section class="list"><div class="empty art">${emptyArt("act")}<b>Nothing here yet</b><span>Sends, receives, Safe moves and website approvals show up here.</span><button class="btn sm primary" data-act="panel" data-p="receive">Receive your first coins</button></div></section>`;
+  return `${pendingRows()}<button class="rp-open" data-act="report">${I.spark || I.clock}<span><b>Monthly report</b><small>${new Date().toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "long" })} so far</small></span>${I.arrow}</button><label class="act-q">${I.search}<input data-actq placeholder="Search names, addresses, sites" value="${esc(S.actQ || "")}" autocomplete="off" spellcheck="false"/></label><section class="list" id="actl">${actRows()}</section>`;
 }
 function paintActivity() { const el = $("#actl"); if (el) { el.innerHTML = actRows(); translate(el, S.lang); } else if (S.screen === "home" && !S.panel) render(); }
 
@@ -2488,11 +2517,13 @@ function sendMax() { const a = S.panel.asset; return a === "native" ? Math.max(0
 const addrGroups = (a) => `<b>${esc(a.slice(0, 4))}</b>${esc(a.slice(4, -4))}<b>${esc(a.slice(-4))}</b>`;
 /** The network fee for a send, in the coin and in your currency; EVM networks ask the network for today's price. */
 function sendFee(a) {
-  const N = NETS[S.net], k = `${S.net}:${a}`, c = (S.feeEst ||= {})[k];
+  const N = NETS[S.net], sp = S.panel?.speed || "normal", k = `${S.net}:${a}:${sp}`, c = (S.feeEst ||= {})[k];
   if (N.fam === "evm") {
-    if ((!c || Date.now() - c.at > 60_000) && ENG?.feeEstimate && !c?.busy) { (S.feeEst[k] = { ...(c || {}), busy: true }); ENG.feeEstimate(a).then((v) => { S.feeEst[k] = { v, at: Date.now() }; if (S.panel?.p === "send") patchPanel(); }).catch(() => { S.feeEst[k] = { at: Date.now() }; }); }
+    // what it will most likely cost at this speed (posting fee included on Base and Optimism), and the most it can
+    const q = ENG?.feeQuote ? (x) => ENG.feeQuote(a, sp).then((v) => x(v)) : (x) => ENG.feeEstimate(a).then((v) => x({ expect: v, max: v }));
+    if ((!c || Date.now() - c.at > 30_000) && ENG && !c?.busy) { (S.feeEst[k] = { ...(c || {}), busy: true }); q((v) => { S.feeEst[k] = { v: v.expect, max: v.max, at: Date.now() }; if (S.panel?.p === "send") patchPanel(); }).catch(() => { S.feeEst[k] = { at: Date.now() }; }); }
     if (c?.v == null) return null;
-    const px = S.prices[N.cg]?.usd; return { coin: `≈ ${bxNum(c.v, `${S.net}:native`)} ${N.unit}`, usd: px != null ? c.v * px : null };
+    const px = S.prices[N.cg]?.usd; return { coin: `≈ ${bxNum(c.v, `${S.net}:native`)} ${N.unit}`, usd: px != null ? c.v * px : null, max: c.max, maxUsd: px != null && c.max != null ? c.max * px : null };
   }
   const m = /([\d.]+)\s*([A-Z]+)/.exec(ENG?.feeText?.() || ""), px = S.prices[N.cg]?.usd;
   return m ? { coin: `≈ ${m[1]} ${m[2]}`, usd: px != null && m[2] === N.unit ? Number(m[1]) * px : null } : { coin: ENG?.feeText?.() || "", usd: null };
@@ -2532,7 +2563,7 @@ function sendView() {
           ${P.tag ? `<div><dt>Destination tag</dt><dd class="mono">${esc(P.tag)}</dd></div>` : ""}
           <div><dt>Network</dt><dd>${NETS[S.net].name} ${NETS[S.net].net}<small class="rev-eta">Arrives ${arrives()}</small></dd></div>
           ${(() => { const u = usdOf(units, a), f = sendFee(a); return u != null ? `<div class="rev-tot"><dt>Total</dt><dd>${money(u + (f?.usd || 0))}<small>${fig(amt(units, a))} ${A(a).unit} + network fee</small></dd></div>` : ""; })()}
-          <div><dt>Network fee</dt><dd>${NETS[S.net].fam === "evm" ? `<span class="seg fee-seg">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => `<button data-act="speed" data-v="${k}" aria-pressed="${(P.speed || "normal") === k}">${l}</button>`).join("")}</span>` : e.feeText()}</dd></div>
+          <div><dt>Network fee</dt><dd>${NETS[S.net].fam === "evm" ? `<span class="seg fee-seg">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => `<button data-act="speed" data-v="${k}" aria-pressed="${(P.speed || "normal") === k}">${l}</button>`).join("")}</span>${(() => { const f = sendFee(a); return f ? `<small class="fee-q">${f.coin}${f.usd != null ? ` · ${f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)}` : ""}${f.max != null && f.max > f.v * 1.15 ? ` · at most ${bxNum(f.max, `${S.net}:native`)} ${NETS[S.net].unit}` : ""}</small>` : ""; })()}` : e.feeText()}</dd></div>
         </dl>
         ${self ? `<p class="warn-n">That's your own address.</p>` : P.lookalike ? lookalikeNote(P) : P.newTo ? `<p class="warn-n">${I.shield}<span>You've never sent to this address from Ecrin. Check the first and last characters against where you copied it.</span></p>` : ""}
       </div>
@@ -2736,7 +2767,8 @@ function motionView(P, o) {
     <ol class="mo-steps">${steps}</ol>
     ${done && o.note ? `<div class="mo-note">${I.shield}<span>${o.note}</span></div>` : ""}
     ${done ? `<div class="mo-rc">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>${o.extra || ""}` : ""}
-    <div class="pfoot${done ? "" : " mo-foot-wait"}">${done ? `<button class="btn primary xl" data-act="close">Done</button>` : o.closable ? `<p class="mo-wait">It keeps going after you close this, and Activity shows when it lands.</p><button class="btn xl mo-close" data-act="close">Close</button>` : `<p class="mo-wait">You can close this. It keeps going, and Activity shows when it lands.</p>`}</div>
+    <div class="pfoot${done ? "" : " mo-foot-wait"}">${!done && m.t0 && performance.now() - m.t0 > 20000 && pendingNow().some((r) => r.k === o.N?.key && r.mode !== "cancel") ? (() => { const r = pendingNow().filter((x) => x.k === o.N.key).sort((a, b) => b.at - a.at)[0];
+        return `<p class="mo-wait">Taking longer than usual. You can offer a higher fee, or cancel it.</p><div class="mo-acts"><button class="btn xl" data-act="tx-cancel" data-h="${r.hash}">Cancel</button><button class="btn primary xl" data-act="tx-speed" data-h="${r.hash}">Speed up</button></div>`; })() : ""}${done ? `<button class="btn primary xl" data-act="close">Done</button>` : o.closable ? `<p class="mo-wait">It keeps going after you close this, and Activity shows when it lands.</p><button class="btn xl mo-close" data-act="close">Close</button>` : `<p class="mo-wait">You can close this. It keeps going, and Activity shows when it lands.</p>`}</div>
   </div>`;
 }
 function doneView(title, text, extra = "") {
@@ -3709,7 +3741,7 @@ const actions = {
   "tb-home": () => { if (S.panel) return closePanel(); $("#root").scrollTo({ top: 0, behavior: "smooth" }); },
   "bx-more": () => { const P = S.panel; if (!P) return; P.qOpen = !P.qOpen; renderPanel(); },
   "tb-go": (el) => { if (S.panel?.p === el.dataset.p) return; if (S.panel) { S.panel = null; $("#panel").innerHTML = ""; } openPanel(el.dataset.p); },
-  speed: (el) => { S.panel.speed = el.dataset.v; renderPanel(); },
+  speed: async (el) => { const P = S.panel; P.speed = el.dataset.v; renderPanel(); try { const e = await eng(); P.reserve = await e.reserve(P.asset, P.speed); renderPanel(); } catch (_) {} },
   palert: async (el) => { S.palerts = { ...(S.palerts || {}), [el.dataset.cg]: Number(el.dataset.v) }; await local.set({ palerts: S.palerts }); paSyncMove(el.dataset.cg, Number(el.dataset.v)); renderPanel(); checkPriceAlerts(); },
   "palert-notify": async () => {
     try { await Notification.requestPermission(); } catch (_) {}
@@ -4020,6 +4052,8 @@ const actions = {
     toast(fails[0] || "Your Safe is upgraded. Set up your rescue key in Safe settings → People and keys.", fails.length ? "err" : "win");
     S.all = null; await refresh(); await loadAll(); render();
   },
+  "tx-speed": (el) => pendingAct(el.dataset.h, "speed"),
+  "tx-cancel": (el) => pendingAct(el.dataset.h, "cancel"),
   "own-ping": async (el) => {
     el.disabled = true; let n = 0; const fails = [];
     for (const r of openVaults().filter((x) => x.v?.v2)) { try { const e = await v2Eng(r.k); await e.v2.ops.ping(); n++; } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); } }
@@ -6694,6 +6728,13 @@ async function alertCall(path, extra) {
 }
 
 let rk_; const RK = () => (rk_ ||= createRescueKey(ethers));
+async function pendingAct(hash, mode) {
+  const r = (S.pendingTx || []).find((x) => x.hash === hash); if (!r) return;
+  if (mode === "cancel" && !confirm("Cancel this transaction?\n\nEcrin sends an empty transaction to yourself in its place, with a higher fee. If it lands first, nothing is sent; you only pay that small fee. If the original has already gone through, it can't be cancelled.")) return;
+  try { const { dev } = await local.get("dev"); const e = engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }); await e.replace(r, mode); toast(mode === "cancel" ? "Cancelling: it's replaced as soon as the network picks it up." : "Sped up: it should land shortly.", "win"); }
+  catch (e) { toast(/nonce too low|already known|nonce has already/i.test(String(e?.message)) ? "Too late: it has already gone through." : errText(e), "err"); checkPending(); }
+  render(); if (S.panel) renderPanel();
+}
 /** Ecrin shows three kinds of 12 words. Each card says which one it is and what those words can and can't do. */
 function wordsTag(kind, extra = "") {
   const T = {

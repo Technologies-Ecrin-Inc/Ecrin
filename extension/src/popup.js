@@ -268,8 +268,9 @@ async function eng() {
 
 async function boot() {
   const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp"]); S.noCrash = !!pr.noCrash; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
-  const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode", "rescues"]);
+  const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode", "rescues", "upgrades"]);
   S.devEvm = st.dev?.evm || null; S.rescues = Array.isArray(st.rescues) ? st.rescues : [];
+  S.upgrades = Array.isArray(st.upgrades) ? st.upgrades : [];
   S.mode = st.netMode === "main" || st.netMode === "test" ? st.netMode : DEFAULT_MODE;
   // Which mainnet networks have a private server at Ecrin: the last known list now, a fresh one in the background (hourly).
   local.get("privRpc").then(({ privRpc }) => { setPrivate(privRpc?.list); if (privRpc && Date.now() - privRpc.at < 3600_000) return;
@@ -3249,7 +3250,7 @@ function vaultView() {
     <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button>` : ""}</div>
     ${leaving}
     ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${coins.length > 1 ? `<div class="zd-alloc">${coins.slice(0, 5).map((c, i) => `<i style="flex:${Math.max(1, Math.round((c.val / cv) * 100))};background:${PAL[i]}"></i>`).join("")}</div>` : ""}${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
-    ${ownerCards()}${rescueCards()}${peopleCards()}
+    ${upgradeCard()}${ownerCards()}${rescueCards()}${peopleCards()}
     <button class="sx-card sx-set" data-act="panel" data-p="rules"><span class="sx-ic">${I.gear}</span><span class="t"><b>Safe settings</b><small>${sum}</small></span><span class="sx-chev">${I.arrow}</span></button>
     ${rescueNets().length ? `<button class="sx-card sx-set" data-act="panel" data-p="rescue"><span class="sx-ic">${I.key}</span><span class="t"><b>Rescue a Safe</b><small>With your rescue key, move a Safe to this wallet</small></span><span class="sx-chev">${I.arrow}</span></button>` : ""}
     ${hist ? `<div class="sx-h"><span class="sx-k">History</span></div><ol class="sx-tl">${hist}</ol>` : ""}
@@ -3964,6 +3965,60 @@ const actions = {
       if (op === "finishClaim") { S.people = null; S.all = null; closePanel(); await refresh(); await loadAll(); return render(); }
     } catch (e) { toast(errText(e), "err"); }
     P.busy = false; P.data = null; renderPanel();
+  },
+  "up-start": async () => {
+    const nets = upNets(); if (!nets.length) return;
+    if (!confirm(`Upgrade your Safe to Safe v2?\n\nEverything in your Safe on ${andList(nets.map((r) => NETS[r.k].name))} starts coming back to your Wallet. It waits your usual delay, and you can cancel the whole time. Then one tap moves it into the new Safe, with your rules.`)) return;
+    const me = ACCT.evm.address, done = [], fails = [];
+    for (const r of nets) {
+      try {
+        const e = await v2Eng(r.k), m = r.v.main, rules = { withdrawDelay: m.withdrawDelay, ruleDelay: m.ruleDelay, dailyLimit: m.dailyLimit, trusted: (m.trusted || []).map(String) };
+        if (m.available > 0) await e.request("native", me, m.available);
+        if (r.v.usdc?.available > 0) await e.request("usdc", me, r.v.usdc.available);
+        const v = await e.vault(), mine = (x) => String(x.dest).toLowerCase() === me.toLowerCase();
+        const items = [...(v?.main?.withdrawals || []).filter(mine).map((w) => ({ a: "native", id: w.id, n: w.amount, at: w.readyAt })), ...(v?.usdc?.withdrawals || []).filter(mine).map((w) => ({ a: "usdc", id: w.id, n: w.amount, at: w.readyAt }))];
+        if (!items.length) throw new Error("Nothing to move.");
+        done.push({ k: r.k, owner: me, items, readyAt: Math.max(...items.map((x) => x.at)), rules });
+      } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
+    }
+    if (done.length) { S.upgrades = [...(S.upgrades || []).filter((u) => !done.some((d) => d.k === u.k && d.owner === u.owner)), ...done]; await local.set({ upgrades: S.upgrades }); toast("Upgrade started. Your coins wait your usual delay, then move to your new Safe.", "win"); }
+    if (fails.length) toast(fails[0], "err");
+    S.all = null; await refresh(); await loadAll(); renderPanel();
+  },
+  "up-cancel": async () => {
+    if (!confirm("Cancel the upgrade?\n\nEverything stays in your current Safe.")) return;
+    const fails = [];
+    for (const u of upsHere()) { try { const e = await v2Eng(u.k); for (const x of u.items) await e.cancel(x.a, x.id); } catch (e) { fails.push(`${NETS[u.k].name}: ${errText(e)}`); } }
+    S.upgrades = (S.upgrades || []).filter((u) => !upsHere().includes(u)); await local.set({ upgrades: S.upgrades });
+    toast(fails[0] || "Upgrade cancelled. Everything stays in your Safe.", fails.length ? "err" : "win");
+    S.all = null; await refresh(); await loadAll(); renderPanel();
+  },
+  "up-finish": async (el) => {
+    el.disabled = true; const fails = [], moved = [];
+    for (const u of upsHere()) {
+      try {
+        const e = await v2Eng(u.k);
+        // 1. out of the v1 Safe, into your Wallet (skipping any you already released with the withdrawal card's Release)
+        const v1 = await e.vault(), left = (a) => new Set(((a === "usdc" ? v1?.usdc : v1?.main)?.withdrawals || []).map((w) => w.id));
+        for (const x of u.items) if (left(x.a).has(x.id)) await e.execute(x.a, x.id);
+        e.useV2();                                                        // 2. from here on: the v2 contract
+        if (!(await e.vault())) await e.createVault(u.rules.withdrawDelay > 86400 ? "strong" : "gentle");
+        const nat = u.items.filter((x) => x.a === "native").reduce((s, x) => s + x.n, 0), usd = u.items.filter((x) => x.a === "usdc").reduce((s, x) => s + x.n, 0);
+        const fee = await e.reserve("native");
+        if (nat - fee > 0) await e.protect("native", nat - fee);           // 3. into the new Safe (keeping a little for fees)
+        if (usd > 0) await e.protect("usdc", usd);
+        // 4. your rules come along: stricter ones apply now; trusted addresses wait your rule delay, as always
+        const v = (await e.vault())?.main;
+        if (v && u.rules.withdrawDelay > v.withdrawDelay) await e.propose({ kind: "SetWithdrawDelay", value: u.rules.withdrawDelay });
+        if (v && u.rules.ruleDelay > v.ruleDelay) await e.propose({ kind: "SetRuleDelay", value: u.rules.ruleDelay });
+        if (u.rules.dailyLimit) await e.propose({ kind: "SetDailyLimit", value: u.rules.dailyLimit });
+        for (const a of u.rules.trusted) await e.propose({ kind: "AddTrusted", value: a });
+        moved.push(u);
+      } catch (e) { fails.push(`${NETS[u.k].name}: ${errText(e)}`); }
+    }
+    S.upgrades = (S.upgrades || []).filter((u) => !moved.includes(u)); await local.set({ upgrades: S.upgrades });
+    toast(fails[0] || "Your Safe is upgraded. Set up your rescue key in Safe settings → People and keys.", fails.length ? "err" : "win");
+    S.all = null; await refresh(); await loadAll(); render();
   },
   "own-ping": async (el) => {
     el.disabled = true; let n = 0; const fails = [];
@@ -6701,6 +6756,25 @@ function ownerCards() {
   else { const due = vs.filter((r) => r.v.roles.heir && r.v.roles.inactivity).map((r) => r.v.roles.lastActive + r.v.roles.inactivity).sort((a, b) => a - b)[0];
     if (due && due - t < 30 * 86400) out.push(card("", "Still here?", "", `Your lost access protection starts ${due <= t ? "now" : `in ${Math.max(1, Math.ceil((due - t) / 86400))} days`}. Tap so your heir can't claim your Safe yet.`, `<button class="sz-b pri" data-act="own-ping">I'm still here</button>`)); }
   return out.join("");
+}
+// ---- Upgrading a v1 Safe to Safe v2 (where v2 is deployed). Nobody can move a Safe's money but its owner, and nothing
+// skips the delay: so an upgrade is a normal withdrawal of everything to your own Wallet (it waits your delay, and you can
+// cancel it the whole time), then one tap moves it into a new v2 Safe, with your rules.
+const upNets = () => openVaults().filter((r) => r.v && !r.v.v2 && r.v.v2avail && famOf(r.k) === "evm");
+const upsHere = () => (S.upgrades || []).filter((u) => u.owner?.toLowerCase() === ACCT?.evm?.address?.toLowerCase());
+function upgradeCard() {
+  if (globalThis.ECRIN_DEMO) return "";
+  const t = now() + (S.clockOff || 0), ups = upsHere();
+  if (ups.length) {
+    const at = Math.max(...ups.map((u) => u.readyAt)), ready = at <= t;
+    return `<article class="sx-card rs-card up-card"><div class="sx-row"><span class="sx-k">Upgrading your Safe</span><b class="sz-t${ready ? "" : " cd"}" ${ready ? "" : `data-until="${at}"`}>${ready ? "Ready" : clockTxt(at - t)}</b></div>
+      <small class="sx-mut">${ready ? "The wait is over. Finish to move everything into your new Safe, with your rules." : `Everything is on its way to your Wallet (${andList(ups.map((u) => NETS[u.k].name))}), waiting your usual delay. You can cancel the whole time.`}</small>
+      <div class="sx-row sz-foot">${ready ? `<button class="sz-b pri" data-act="up-finish">Finish the upgrade</button>` : `<button class="sz-b" data-act="up-cancel">Cancel the upgrade</button>`}</div></article>`;
+  }
+  const nets = upNets(); if (!nets.length) return "";
+  return `<article class="sx-card rs-card up-card"><div class="sx-row"><span class="sx-k">Upgrade your Safe</span><i class="qr-badge">Safe v2</i></div>
+    <small class="sx-mut">Get a quantum-ready rescue key, a watcher and lost access protection. Your coins move to the new Safe after your usual delay, and you can cancel until then.</small>
+    <div class="sx-row sz-foot"><button class="sz-b pri" data-act="up-start">Upgrade</button></div></article>`;
 }
 function peopleCards() {
   loadPeople();

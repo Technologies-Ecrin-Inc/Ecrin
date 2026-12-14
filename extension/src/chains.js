@@ -336,14 +336,17 @@ function evmEngine({ ethers, acct, N, dev }) {
     },
     async vault() {
       if (!client) return null;
-      if (!picked) use((await c1.fetchVault(wallet.address)) ? c1 : c2);
+      // v1 or v2: a Safe still holding something on v1 stays there (until it's upgraded); an emptied one gives way to v2
+      if (!picked) { const v1 = await c1.fetchVault(wallet.address); use(v1 && (v1.balance > 0 || v1.withdrawals.length || !(await c2.fetchVault(wallet.address))) ? c1 : c2); }
       const [v, u, roles] = await Promise.all([client.fetchVault(wallet.address), N.tokens && vt ? vt.fetch(wallet.address).catch(() => null) : null,
         client.roles ? client.roles.fetch(wallet.address).catch(() => null) : null]);
       if (!v) return null;
-      return { main: v, usdc: u, roles, v2: !!client.roles };
+      return { main: v, usdc: u, roles, v2: !!client.roles, v2avail: !!c2 && client === c1 };
     },
     /** Safe v2's roles, on a network whose Safe is on v2: the watcher's and heir's actions, and the rescue. */
     get roles() { return client?.roles || null; },
+    /** Upgrading: from now on this network's Safe actions go to the v2 contract (its v1 Safe is being emptied into it). */
+    useV2() { if (c2) use(c2); return !!c2; },
     /** The v2 contract's roles whichever contract this wallet's own Safe is on: for rescuing another wallet's Safe here. */
     get v2() { return c2?.roles || null; },
     reserve: async (asset) => (asset === "native" ? gasUnits(21_000) : 0),

@@ -1313,7 +1313,7 @@ function createPhrase() {
   return `<div class="flow">
     <header class="fhead"><button class="ib" data-act="to-pw" aria-label="Back">${I.back}</button>${steps(2)}<span></span></header>
     <h2>Your recovery phrase</h2><p class="sub">These 12 words are your wallet. Write them on paper, in order. Anyone who has them can spend your Wallet at once; your Safe still makes them wait.</p>
-    <div class="phrase ${S.revealed ? "shown" : ""}">${words.map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}
+    ${wordsTag("phrase")}<div class="phrase k-phrase ${S.revealed ? "shown" : ""}">${words.map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}
       ${S.revealed ? "" : `<button class="reveal" data-act="reveal">${I.eye}<b>Tap to reveal</b><small>Make sure nobody can see your screen</small></button>`}</div>
     ${S.revealed ? `<button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="new">${I.copy}<span>Copy the 12 words</span></button>` : ""}
     <label class="tick"><input type="checkbox" data-tick ${S.wrote ? "checked" : ""}/><span>I wrote it down somewhere safe, offline</span></label>
@@ -2903,7 +2903,7 @@ function acctNewView() {
         <div class="pfoot"><button class="btn primary xl" data-act="acct-import-phrase">Create wallet</button></div></div>`;
     return `${phead("New wallet")}<div class="pad nw">${top(1)}
       <p class="sub">Write these 12 words on paper, in order. They are this wallet's only backup.</p>
-      <div class="phrase np-words ${P.shown ? "shown" : ""}">${words.map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}
+      ${wordsTag("phrase")}<div class="phrase k-phrase np-words ${P.shown ? "shown" : ""}">${words.map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}
         ${P.shown ? "" : `<button class="reveal" data-act="np-reveal">${I.eye}<b>Tap to reveal</b><small>Make sure nobody can see your screen</small></button>`}</div>
       ${P.shown ? `<button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="np">${I.copy}<span>Copy the 12 words</span></button>` : ""}
       <div class="pfoot"><button class="btn primary xl" data-act="np-step" data-v="check" ${P.shown ? "" : "disabled"}>I wrote them down</button></div></div>`;
@@ -3543,7 +3543,7 @@ async function phraseOfOpenWallet(main) {
 }
 function revealView() {
   const P = S.panel, a = curAcct(), own = a?.kind === "phrase", key = a?.kind === "key";
-  if (P.words) return `${phead(own ? `Recovery phrase of ${esc(a.name)}` : "Recovery phrase")}<p class="sub pad">${own ? `These 12 words are ${esc(a.name)}'s own, separate from your Ecrin recovery phrase${a.i ? ` (it is account ${a.i + 1} of this phrase)` : ""}. ` : key ? `${esc(a.name)} is an imported private key: it is not in this phrase. Its backup is the key itself (Export private key). ` : ""}Never type these anywhere but a wallet you trust. Ecrin will never ask for them.</p><div class="phrase shown">${P.words.split(" ").map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}</div><button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="panel">${I.copy}<span>Copy the 12 words</span></button>`;
+  if (P.words) return `${phead(own ? `Recovery phrase of ${esc(a.name)}` : "Recovery phrase")}<p class="sub pad">${own ? `These 12 words are ${esc(a.name)}'s own, separate from your Ecrin recovery phrase${a.i ? ` (it is account ${a.i + 1} of this phrase)` : ""}. ` : key ? `${esc(a.name)} is an imported private key: it is not in this phrase. Its backup is the key itself (Export private key). ` : ""}Never type these anywhere but a wallet you trust. Ecrin will never ask for them.</p>${wordsTag("phrase")}<div class="phrase k-phrase shown">${P.words.split(" ").map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}</div><button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="panel">${I.copy}<span>Copy the 12 words</span></button>`;
   return `${phead("Recovery phrase")}<form class="stack pad" data-form="reveal"><p class="sub">Enter your password to see your 12 words. Make sure nobody can see your screen.</p>${S.bio ? `<button type="button" class="btn primary bio-btn" data-act="reveal-bio">${I.face}Show with ${bioName()}</button><p class="or">or use your password</p>` : ""}<label class="fld"><span>Password</span><input name="pw" type="password" autofocus required/></label><p class="err" data-err></p><button class="btn primary xl">Show</button></form>`;
 }
 
@@ -6362,7 +6362,7 @@ function cosafeView() {
   if (st === "words") return `${phead("Recovery key")}<div class="co pad-x">
     <h2 class="co-h">Write these 12 words down</h2>
     <p class="sub co-c">They're your Safe's spare key, separate from your Wallet's words. Ecrin never sees them, and they won't be shown again.</p>
-    <div class="co-words">${(() => { const w = P.words.split(" "); return [0, 6, 1, 7, 2, 8, 3, 9, 4, 10, 5, 11].map((i) => `<span><em>${i + 1}</em>${w[i]}</span>`).join(""); })()}</div>
+    ${wordsTag("cosafe", N.fam === "btc" ? "Bitcoin Safe" : "XRP Safe")}<div class="co-words k-cosafe">${(() => { const w = P.words.split(" "); return [0, 6, 1, 7, 2, 8, 3, 9, 4, 10, 5, 11].map((i) => `<span><em>${i + 1}</em>${w[i]}</span>`).join(""); })()}</div>
     <button class="co-chk${P.ok ? " on" : ""}" data-act="co-chk" role="checkbox" aria-checked="${!!P.ok}"><i>${P.ok ? I.check : ""}</i><span>I wrote them on paper and keep them away from this device.</span></button>
     <button class="co-link" data-act="co-step" data-s="enter">I already have Safe recovery words</button></div>
     <div class="pfoot"><button class="btn primary xl" data-act="co-step" data-s="quiz" ${P.ok ? "" : "disabled"}>Next: check two words</button></div>`;
@@ -6639,6 +6639,15 @@ async function alertCall(path, extra) {
 }
 
 let rk_; const RK = () => (rk_ ||= createRescueKey(ethers));
+/** Ecrin shows three kinds of 12 words. Each card says which one it is and what those words can and can't do. */
+function wordsTag(kind, extra = "") {
+  const T = {
+    phrase: [I.key, "Recovery phrase", "Opens your Wallet", "Anyone with these words can take everything in your Wallet. Never type them anywhere but Ecrin."],
+    rescue: [I.shield, "Rescue key", "Can't open a wallet", "These words can't open a wallet or send money. They can only move your Safe to a new wallet, after 7 days."],
+    cosafe: [I.lock, "Recovery key", extra || "Bitcoin and XRP Safe", "With your wallet, these words can move this Safe's coins without Ecrin. Keep them as safe as your recovery phrase."],
+  }[kind];
+  return `<div class="wtag wt-${kind}"><span class="wt-ic">${T[0]}</span><span class="wt-t"><b>${T[1]}</b><small>${T[2]}</small></span></div><p class="wt-l">${T[3]}</p>`;
+}
 
 // ---- Safe v2 rescue: from a new wallet, the rescue key's 12 words move a Safe here (waits 7 days, then finishes).
 /** Networks of this mode where the Safe v2 contract is deployed (where a rescue can happen). */
@@ -6788,7 +6797,7 @@ function rulesView() {
           <h2 class="co-h">Write down your rescue key</h2>
           <p class="sub co-c">If your wallet is ever stolen, these 12 words move your Safe to a new wallet. They aren't your recovery phrase: keep them apart, on paper. Ecrin never stores them.</p>
           <p class="sub co-c"><i class="qr-badge">Quantum-ready</i> Built to resist quantum computers. It doesn't rely on the math they could break.</p>
-          <div class="co-words">${(() => { const w = P.rkWords.split(" "); return [0, 6, 1, 7, 2, 8, 3, 9, 4, 10, 5, 11].map((i) => `<span><em>${i + 1}</em>${w[i]}</span>`).join(""); })()}</div>
+          ${wordsTag("rescue")}<div class="co-words k-rescue">${(() => { const w = P.rkWords.split(" "); return [0, 6, 1, 7, 2, 8, 3, 9, 4, 10, 5, 11].map((i) => `<span><em>${i + 1}</em>${w[i]}</span>`).join(""); })()}</div>
           <button class="co-chk${P.rkOk ? " on" : ""}" data-act="rk-chk" role="checkbox" aria-checked="${!!P.rkOk}"><i>${P.rkOk ? I.check : ""}</i><span>I wrote them on paper, away from this device.</span></button></div>
           <div class="pfoot"><button class="btn primary xl" data-act="rk-step" data-s="quiz" ${P.rkOk ? "" : "disabled"}>Next: check three words</button></div>`;
         if (P.rk === "quiz") return `<div class="co">

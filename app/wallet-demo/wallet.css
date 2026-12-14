@@ -5872,3 +5872,14 @@ html.moving #panel .phead, html.moving #tabbar#tabbar, html.moving #ntf .ntf, ht
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .2s !important; transition-property: opacity, background-color, color !important; scroll-behavior: auto !important; }
 }
+
+/* The three kinds of 12 words, told apart at a glance: recovery phrase (white), rescue key (blue), Bitcoin/XRP recovery key (amber) */
+.wtag { --wt: #e9edff; display: flex; align-items: center; gap: 10px; margin: 14px 2px 6px; }
+.wtag.wt-rescue { --wt: #6fb6ff; } .wtag.wt-cosafe { --wt: #ffb547; }
+.wt-ic { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: var(--wt); background: color-mix(in srgb, var(--wt) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wt) 35%, transparent); }
+.wt-ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wt-t { display: grid; line-height: 1.2; } .wt-t b { font-weight: 650; } .wt-t small { color: var(--wt); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+.wt-l { margin: 0 2px 10px; font-size: 14px; line-height: 1.45; opacity: .82; }
+.co-words.k-rescue, .phrase.k-rescue { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #6fb6ff 55%, transparent); border-radius: 18px; }
+.co-words.k-cosafe { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #ffb547 55%, transparent); border-radius: 18px; }
+:root[data-theme="light"] .wtag { --wt: #1d2a66; } :root[data-theme="light"] .wtag.wt-rescue { --wt: #1f6fd1; } :root[data-theme="light"] .wtag.wt-cosafe { --wt: #b06d00; }

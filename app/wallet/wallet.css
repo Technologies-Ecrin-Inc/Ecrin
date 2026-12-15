@@ -6047,6 +6047,40 @@ html[data-theme="light"] .sb .sb-b:not(.pri) { background: #fff; }
 .sx.sb { padding-left: 4px; padding-right: 4px; }
 .sb-hero { margin-left: -20px; margin-right: -20px; }
 
+/* ---- the rest of the Safe page in the same style as design B (0.30.112): one card look, one button look, one heading */
+.sb > .sx-card, .sb .rs-card { margin: 0 0 10px; padding: 16px 18px; border-radius: 18px; background: var(--sb-card); box-shadow: inset 0 0 0 1px var(--sb-line); border: 0; color: var(--sb-ink); }
+.sb .rs-card .sx-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sb .rs-card .sx-k { font-size: 16px; font-weight: 600; color: var(--sb-ink); letter-spacing: 0; text-transform: none; }
+.sb .rs-card .sx-mut { display: block; margin-top: 6px; font-size: 15.5px; line-height: 1.4; color: var(--sb-mut); }
+.sb .rs-card .sz-t { font-size: 16px; font-weight: 600; color: var(--sb-wait); font-variant-numeric: tabular-nums; }
+.sb .rs-card .sz-foot { margin-top: 14px; gap: 12px; }
+.sb .rs-card .sz-foot .sz-b { flex: 1; height: 48px; border-radius: 24px; font-size: 17px; font-weight: 500; border: 0; background: transparent; color: var(--sb-ink); box-shadow: inset 0 0 0 1px var(--sb-line); }
+.sb .rs-card .sz-foot .sz-b.pri { background: linear-gradient(135deg, #3456FF, #1E3BFF); color: #fff; box-shadow: none; }
+html[data-theme="light"] .sb .rs-card .sz-foot .sz-b:not(.pri) { background: #fff; }
+/* "Rescue a Safe" and similar link cards: same card, 44 pt icon tile, wrapping text */
+.sb > .sx-set { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0 0 10px; padding: 14px 18px; border-radius: 18px; background: var(--sb-card); box-shadow: inset 0 0 0 1px var(--sb-line); border: 0; color: var(--sb-ink); text-align: left; }
+.sb > .sx-set .sx-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--sb-arrow) 14%, transparent); color: var(--sb-arrow); }
+.sb > .sx-set .t { flex: 1; min-width: 0; display: grid; gap: 2px; } .sb > .sx-set .t b { font-size: 17px; font-weight: 600; } .sb > .sx-set .t small { font-size: 15px; color: var(--sb-mut); line-height: 1.35; }
+.sb > .sx-set .sx-chev svg { width: 16px; height: 16px; color: var(--sb-arrow); }
+/* history: a quiet timeline under the same heading style */
+.sb .sx-tl { margin: 0 0 10px; padding: 6px 18px; border-radius: 18px; background: var(--sb-card); box-shadow: inset 0 0 0 1px var(--sb-line); }
+.sb .sx-tl li { padding: 10px 0; } .sb .sx-tl li + li { border-top: 1px solid var(--sb-line); }
+.sb .sz-kept { margin: 2px 2px 10px; font-size: 15px; color: var(--sb-mut); text-align: center; }
+.sb .sx-foot { margin: 14px 2px 0; font-size: 14px; color: var(--sb-mut); text-align: center; opacity: .85; }
+.sb .up-none { margin: 2px 2px 12px; font-size: 15px; line-height: 1.4; color: var(--sb-mut); }
+/* the people-and-keys alerts inside the Safe use the same card */
+.sb .ap-card.w-alert { margin: 0 0 10px; border-radius: 18px; }
+/* mainnet: networks without a Safe yet, in the same style */
+.cv .note.early-n { border-radius: 18px; padding: 14px 16px; }
+.sb-soon .sb-mini { width: 92px; height: auto; margin: 8px auto 18px; display: block; filter: drop-shadow(0 12px 28px rgba(30, 59, 255, .35)); }
+.sb-mini .f1 { stop-color: #3456FF; } .sb-mini .f2 { stop-color: #142E9A; } .sb-mini .f3 { stop-color: #0A1545; }
+html[data-theme="light"] .sb-mini .f1 { stop-color: #4D6EFF; } html[data-theme="light"] .sb-mini .f2 { stop-color: #2D4BE3; } html[data-theme="light"] .sb-mini .f3 { stop-color: #1C36B8; }
+/* stacked withdrawals: the dollar value goes under the amount, so the amount is never squeezed */
+.sb-w.cmp .sb-amt { flex-wrap: wrap; row-gap: 0; }
+.sb-w.cmp .sb-amt b { flex: none; overflow: visible; }
+.sb-w.cmp .sb-amt small { flex-basis: 100%; padding-left: 37px; margin-top: -2px; }
+@media (max-width: 390px) { .sb-w.cmp .sb-amt small { padding-left: 37px; } }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,

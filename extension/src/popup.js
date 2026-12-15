@@ -3092,12 +3092,15 @@ function receiveView() {
 
 /** Protect (chequing → savings) and Withdraw (savings → chequing, after the delay). */
 /** Mainnet before the audit: the Safe isn't there yet. Says so plainly and offers Testnet to try it. */
+/** The Safe's diamond, small and still: for pages about the Safe that aren't the Safe itself. */
+const sbMini = () => `<svg class="sb-mini" viewBox="0 0 120 142" aria-hidden="true"><defs><linearGradient id="sbmF" x1="0" y1="0" x2=".25" y2="1"><stop class="f1" offset="0"/><stop class="f2" offset=".55"/><stop class="f3" offset="1"/></linearGradient></defs>
+  <path d="M60 2 L118 71 L60 140 L2 71 Z" fill="url(#sbmF)" stroke="#709EFF" stroke-width="1.5" stroke-linejoin="round"/><polygon points="60,52 71,71 60,90 49,71" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><polygon points="60,63 65,71 60,79 55,71" fill="#fff"/></svg>`;
 function safeSoonView(title) {
   const early = !STORE && isMain() && Object.values(NETS).some((N) => N.real && N.contract); // the early-access Safe, one tap away
-  if (STORE) return `${phead(title)}<div class="cv"><div class="cv-art">${I.lock}</div><h2>The Safe isn't on ${esc(NETS[S.net]?.name || "this network")} yet</h2>
+  if (STORE) return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>The Safe isn't on ${esc(NETS[S.net]?.name || "this network")} yet</h2>
     <p class="sub">Your Safe works on ${earlyList()}. Switch to one of them to protect coins. This network gets the Safe after Ecrin's independent security audit.</p>
     <div class="note early-n">${I.lock}<span><b>Not audited yet.</b> The code has not had an independent security audit.</span></div></div>`;
-  return `${phead(title)}<div class="cv"><div class="cv-art">${I.lock}</div><h2>${early ? "The Safe is in early access" : "The Safe comes to mainnet after its audit"}</h2>
+  return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>${early ? "The Safe is in early access" : "The Safe comes to mainnet after its audit"}</h2>
     <p class="sub">${early ? `Your Safe already works on ${earlyList()}, with USDC and each network's own coin.` : "Your Wallet works on mainnet today: send, receive and swap. The Safe, which makes every withdrawal wait, opens on mainnet once an independent security audit is done."}</p>
     ${early ? `<div class="note early-n">${I.lock}<span><b>Not audited yet.</b> The other networks get the Safe after Ecrin's independent security audit.</span></div>` : `<div class="note">${I.shield}<span>Want to try it now? It runs on Testnet with free test coins, exactly as it will on mainnet.</span></div>`}</div>
     <div class="pfoot">${early ? `<button class="btn primary xl" data-act="early-on">Use the Safe</button><button class="btn ghost" data-act="net-mode" data-v="test">Try it on Testnet instead</button>` : `<button class="btn xl" data-act="net-mode" data-v="test">Try the Safe on Testnet</button>`}</div>`;

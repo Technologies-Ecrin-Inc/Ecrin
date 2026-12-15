@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ecrin · Safe study</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+*{box-sizing:border-box}body{margin:0;background:#e7e9f0;color:#0a1545;font:16px 'IBM Plex Sans',sans-serif}
+header,main{max-width:828px;margin:auto;padding:16px 12px}header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}strong{margin-right:auto}
+button,select{font:inherit;background:white;color:inherit;border:1px solid #c3cdf2;padding:10px 14px;border-radius:30px;cursor:pointer}
+main{display:flex;gap:24px;flex-wrap:wrap;justify-content:center;padding-top:0}section{width:min(390px,100%)}svg{width:100%;height:auto;display:block;border-radius:34px}
+h2{font-size:17px;font-weight:500;margin:0 0 10px}
+.door,.value{transform-origin:center;transform-box:fill-box}
+.door{animation:open 540ms cubic-bezier(.22,1,.36,1) both}
+.value{animation:rise 260ms 90ms cubic-bezier(.22,1,.36,1) both}
+@keyframes open{from{transform:scale(.96);opacity:.58}}
+@keyframes rise{from{transform:translateY(6px);opacity:.65}}
+@media(prefers-reduced-motion:reduce){.door,.value{animation:none}}
+</style>
+<header><strong>Ecrin / Safe</strong>
+<select aria-label="State"><option value="pending">Pending</option><option value="empty">Empty</option><option value="frozen">Frozen</option></select>
+<button id="lang">Français</button><button id="theme">Light</button><button id="replay">Replay</button></header>
+<main></main>
+<script>
+function frame(dir,state,fr=false,light=false){
+ const B=dir==='B',empty=state==='empty',ice=state==='frozen',wait=!ice&&!empty,t=(a,b)=>fr?b:a
+ const ink=light?'#0A1545':'#FFFFFF',muted=light?'#485578':'#C3CDF2',edge=light?'#D2D7E6':'#304077',card=light?'#FFFFFF':'#111F5C',accent=light?'#1E3BFF':'#A1BBFF',amber=light?'#894609':'#FFCF85',cold=light?'#245599':'#A7DCFF',bg=light?'#F2F1ED':'#050A1E',top=light?'#F9F9FF':'#0A1545',w='#FFFFFF'
+ const txt=(x,y,v,z=15,weight=400,c=ink,a='start',mono=false)=>`<text x="${x}" y="${y}" font-family="${mono?'IBM Plex Mono, monospace':'IBM Plex Sans, Arial, sans-serif'}" font-size="${z}" font-weight="${weight}" fill="${c}" text-anchor="${a}" style="font-variant-numeric:tabular-nums">${v}</text>`
+ const mid=(y,v,...p)=>txt(195,y,v,...p,'middle'),end=(y,v,...p)=>txt(352,y,v,...p,'end')
+ const rect=(x,y,width,height,r,fill,stroke='none')=>`<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${r}" fill="${fill}" stroke="${stroke}"/>`
+ const line=(d,c=edge,width=1)=>`<path d="${d}" stroke="${c}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`
+ const logo=(x,y,size,color)=>`<g transform="translate(${x} ${y}) scale(${size/18.18}) translate(-16 -16)"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="${color}" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="${color}"/></g>`
+ const panel=(y,h)=>rect(20,y,350,h,18,card,edge)
+ const pill=(x,y,width,v,primary=false,off=false)=>rect(x,y,width,48,24,primary?'url(#blue)':off?'none':card,primary?'none':edge)+txt(x+width/2,y+30,v,16,500,primary?w:off?muted:ink,'middle')
+ const amount=empty?t('$0.00','0,00 $'):t('$12,480.00','12 480,00 $')
+ let s=`<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-label="${dir} · Safe · ${state} · ${fr?'FR':'EN'}">
+ <defs>
+ <linearGradient id="page" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bg}"/></linearGradient>
+ <linearGradient id="blue" x2="1" y2=".6"><stop stop-color="#3456FF"/><stop offset="1" stop-color="#1E3BFF"/></linearGradient>
+ <linearGradient id="rim" x2=".6" y2="1"><stop stop-color="#DDEAFF"/><stop offset=".28" stop-color="#5B84FF"/><stop offset=".58" stop-color="#1E3BFF"/><stop offset=".88" stop-color="#709EFF"/><stop offset="1" stop-color="#EFF6FF"/></linearGradient>
+ <radialGradient id="pool"><stop stop-color="${ice?'#5B84FF':'#1E3BFF'}" stop-opacity="${light?.18:.54}"/><stop offset="1" stop-color="#3456FF" stop-opacity="0"/></radialGradient>
+ <linearGradient id="steel" x2=".25" y2="1"><stop stop-color="#3456FF"/><stop offset=".55" stop-color="#142E9A"/><stop offset="1" stop-color="#0A1545"/></linearGradient>
+ </defs>`+rect(0,0,390,844,0,'url(#page)')+`<ellipse cx="195" cy="${B?225:183}" rx="${B?300:205}" ry="212" fill="url(#pool)"/>`
+ s+=txt(31,31,'9:41',15,600)+[0,1,2,3].map(i=>rect(284+i*4,29-3*i,3,3+i*3,1,ink)).join('')+line('M306 22q7-6 14 0M309 25q4-4 8 0M312 28h2',ink,2)+rect(327,19,23,11,3,'none',muted)+rect(329,21,18,7,1.5,ink)+line('M352 23v3',muted,2)
+ s+=line('M37 61l-8 8 8 8',ink,2)+mid(76,'Safe',20,600,ink)+txt(368,75,t('Rules','Règles'),16,500,accent,'end')
+ const gem=(x,y,h)=>`M${x} ${y-h}l${h*.847} ${h} -${h*.847} ${h} -${h*.847} -${h}Z`
+ s+='<g class="door">'
+ if(B){
+ s+=`<clipPath id="cut"><rect x="0" y="92" width="390" height="297"/></clipPath><g clip-path="url(#cut)">`
+ s+=`<path d="${gem(195,234,140)}" fill="url(#steel)"/>`
+ for(let j=0;j<8;j++)s+=`<g opacity="${j===0?1:.33-j*.035}">${line(gem(195,234,140+j*9),'url(#rim)',j===0?2:1)}</g>`
+ s+=`<path d="M195 94L313.58 234H76.42Z" fill="#FFFFFF" opacity=".045"/>`+logo(195,155,39,w)+`</g>`
+ }else{
+ for(let j=0;j<4;j++)s+=`<g opacity="${[1,.46,.24,.13][j]}">${line(gem(195,185,68+j*7),'url(#rim)',j===0?1.6:1)}</g>`
+ s+=`<path d="${gem(195,185,60)}" fill="url(#steel)"/>`+logo(195,185,68,w)
+ }
+ s+='</g><g class="value">'+mid(B?208:302,t('Protected','À l’abri'),15,500,B?'#E0E7FF':muted)+mid(B?250:349,amount,B?31:42,500,B?w:ink)
+ if(B)s+=mid(279,'Ethereum',14,400,'#E0E7FF')
+ if(!B)s+=mid(377,ice?t('Frozen · Ethereum','Gelé · Ethereum'):wait?t('1 pending withdrawal','1 retrait en attente'):t('No pending withdrawals','Aucun retrait en attente'),15,500,ice?cold:wait?amber:muted)
+ s+='</g>'
+ const rules=y=>panel(y,74)+[t('Delay','Délai'),t('Trusted','Approuvées'),t('Daily limit','Limite / jour')].map((v,i)=>txt([73,177,281][i],y+30,[t('3 days','3 jours'),'2','1 ETH'][i],17,500,ink,'middle')+txt([73,177,281][i],y+53,v,14,400,muted,'middle')).join('')+line(`M122 ${y+21}v32M231 ${y+21}v32`)+line(`M345 ${y+32}l5 5-5 5`,muted,1.7)
+ const actions=y=>pill(20,y,169,t('Protect more','Protéger plus'),true)+pill(201,y,169,t('Withdraw','Retirer'))
+ const receipt=y=>panel(y,180)+txt(38,y+29,t('Withdrawal','Retrait'),15,500,muted)+end(y+29,t('18h 24m left','Reste 18 h 24 min'),16,600,amber)+txt(38,y+65,'850 USDC',25,500)+end(y+64,'Ethereum',14,400,muted)+txt(38,y+91,t('To ','Vers ')+`<tspan font-family="IBM Plex Mono, monospace" font-weight="600" fill="${ink}">0x7A</tspan><tspan font-family="IBM Plex Mono, monospace">92…3A</tspan><tspan font-family="IBM Plex Mono, monospace" font-weight="600" fill="${ink}">8F21</tspan>`,14,400,muted)+end(y+91,t('Ready Fri, 14:00','Prêt ven. 14 h'),14,400,muted)+rect(38,y+107,314,3,1.5,edge)+rect(38,y+107,80.24,3,1.5,amber)+pill(38,y+121,150,t('Release','Libérer'),false,true)+pill(202,y+121,150,t('Cancel','Annuler'),true)
+ const freeze=y=>panel(y,180)+line(`M48 ${y+19}v22m-10-16 20 10m-20 0 20-10`,cold,2)+txt(69,y+36,t('Safe frozen','Safe gelé'),20,600,cold)+txt(38,y+71,t('Ethereum · Until Fri, 14:00','Ethereum · Jusqu’à ven. 14 h'),16,500)+txt(38,y+99,t('Funds can’t leave before then.','Les fonds restent ici jusque-là.'),15,400,muted)+pill(38,y+119,314,t('View rules','Voir les règles'))
+ const welcome=y=>panel(y,180)+txt(38,y+37,t('Your Safe is empty','Votre Safe est vide'),20,600)+txt(38,y+70,t('Move funds here from your Wallet.','Transférez des fonds du Wallet ici.'),15,400,muted)+txt(38,y+94,t('You can cancel a withdrawal as it waits.','Annulez un retrait pendant le délai.'),15,400,muted)+pill(38,y+117,314,t('Protect funds','Protéger des fonds'),true)
+ const status=wait?receipt:ice?freeze:welcome
+ if(B)s+=status(395)+(empty?'':actions(595))+rules(empty?596:663)
+ else s+=rules(399)+(empty?'':actions(489))+status(empty?491:553)
+ if(empty)s+=mid(720,t('Safe settings  ›','Réglages du Safe  ›'),14,400,muted)
+ else s+=txt(22,766,t('In your Safe','Dans votre Safe'),17,600)+txt(368,766,t('All networks','Tous les réseaux'),14,400,muted,'end')
+ s+=line('M20 780H370')+mid(804,t('Public beta · On-chain · Code not audited','Bêta publique · Sur la chaîne · Code non audité'),14,400,muted)+rect(128,831,134,5,3,ink)
+ return s+'</svg>'
+}
+let french=false,lightMode=false
+const get=id=>document.getElementById(id),select=document.querySelector('select')
+function draw(){
+ document.documentElement.lang=french?'fr-CA':'en'
+ get('lang').textContent=french?'English':'Français'
+ get('theme').textContent=french?(lightMode?'Sombre':'Clair'):(lightMode?'Dark':'Light')
+ get('replay').textContent=french?'Rejouer':'Replay'
+ Array.from(select.options).forEach((o,i)=>o.textContent=(french?['En attente','Vide','Gelé']:['Pending','Empty','Frozen'])[i])
+ document.querySelector('main').innerHTML=['A','B'].map(dir=>{
+   const svg=frame(dir,select.value,french,lightMode).replaceAll('id="','id="'+dir+'-').replaceAll('url(#','url(#'+dir+'-')
+   return '<section><h2>'+dir+' · '+(dir==='A'?(french?'Raffiné':'Refined'):(french?'Audacieux':'Bolder'))+'</h2>'+svg+'</section>'
+ }).join('')
+}
+get('lang').onclick=()=>{french=!french;draw()}
+get('theme').onclick=()=>{lightMode=!lightMode;draw()}
+get('replay').onclick=select.onchange=draw
+draw()
+</script></html>

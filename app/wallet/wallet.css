@@ -5927,6 +5927,32 @@ html:root[data-theme] .wrow .wr-r .btn.wr-x { background: transparent !important
 /* the floating "Sending…" pill steps aside while that transaction's own details are open */
 body:has(#panel .ptx-foot) #txpill { opacity: 0 !important; pointer-events: none !important; }
 
+/* 0.30.110: the send flow never covers what's on screen */
+/* on home, the send in flight is a row in the page; the floating pill steps aside there */
+.home-flight { display: flex; align-items: center; gap: 11px; width: 100%; margin: 2px 0 12px; padding: 9px 12px 9px 9px; border-radius: 16px; border: 0; color: inherit; font: inherit; text-align: left;
+  background: color-mix(in srgb, var(--cc, #5b84ff) 14%, var(--s1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cc, #5b84ff) 35%, transparent); animation: hf-in .35s var(--ease, ease) both; }
+.home-flight .hf-ic { flex: none; width: 34px; height: 34px; display: grid; place-items: center; }
+.home-flight .tp-spin { width: 26px; height: 26px; fill: none; stroke: var(--cc, #5b84ff); stroke-width: 2.4; animation: tp-spin 1.1s linear infinite; transform-origin: 50% 50%; }
+.home-flight .hf-t { flex: 1; min-width: 0; display: grid; line-height: 1.25; } .home-flight .hf-t b { font-size: 15.5px; font-weight: 650; } .home-flight .hf-t small { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-flight .hf-go svg { width: 16px; height: 16px; opacity: .6; }
+.home-flight.ok { background: color-mix(in srgb, var(--pos, #3ddc97) 14%, var(--s1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pos, #3ddc97) 40%, transparent); }
+@keyframes hf-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes tp-spin { to { transform: rotate(360deg); } }
+body:has(.home-flight) #txpill { opacity: 0 !important; pointer-events: none !important; }
+/* on any other screen, the pill sits at the top under the title, clear of the buttons at the bottom */
+body:has(#panel .pane) #txpill { top: calc(env(safe-area-inset-top, 0px) + 60px); bottom: auto; }
+/* review: content fades out well before the Cancel / Confirm buttons */
+html:root[data-theme] #panel .pfoot.snd-foot { padding-top: 34px !important; }
+html:root[data-skin="ecrin"] #panel .pfoot.snd-foot:not(#z) { background: linear-gradient(to bottom, rgba(5, 10, 30, 0), rgba(5, 10, 30, .92) 46%, #050a1e 70%) !important; }
+/* small phones: the review fits with less scrolling */
+@media (max-height: 700px) { .fee-rows { gap: 6px; margin-top: 8px; } .fee-row { padding: 8px 12px; } .fr-t small, .fr-v small { font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { .home-flight { animation: none; } .home-flight .tp-spin { animation: none; } }
+html:root[data-theme] button.home-flight { background: color-mix(in srgb, var(--cc, #5b84ff) 14%, var(--s1)) !important; }
+html:root[data-theme] button.home-flight.ok { background: color-mix(in srgb, #3ddc97 16%, var(--s1)) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, #3ddc97 45%, transparent) !important; }
+.home-flight .dck.sm { width: 30px; height: 30px; filter: none; --cc: #3ddc97; color: #3ddc97; }
+.home-flight.ok .hf-ic { animation: tp-pop .5s cubic-bezier(.3, 1.5, .5, 1); }
+.home-flight .dck .f { fill: #1fae6e; } .home-flight .dck .o { stroke: #3ddc97; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,

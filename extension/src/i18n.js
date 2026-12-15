@@ -770,3 +770,7 @@ FR_RE.push(
   [/^in (\d.*)$/, "dans $1"],
   [/^Safe v2 \(rescue key, watcher, lost access protection\) isn't on (.+) yet\.$/, "Safe v2 (clé de secours, veilleur, protection en cas de perte d'accès) n'est pas encore sur $1."],
 );
+Object.assign(FR, {
+  "Arrives in about 1 min": "Arrive dans environ 1 min", "Arrives in about 30 s": "Arrive dans environ 30 s", "Arrives in about 15 s": "Arrive dans environ 15 s",
+  "Arrives in under a minute": "Arrive en moins d'une minute", "Arrives in a few seconds": "Arrive en quelques secondes",
+});

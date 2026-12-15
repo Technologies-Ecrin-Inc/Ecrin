@@ -1511,6 +1511,7 @@ function homeView() {
       <button class="sp-s" data-act="panel" data-p="vault"><span>${I.lock}Safe</span><b class="${loading ? "sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></button>
       <i class="sp-bar"><i></i></i>
     </section>`}
+    ${homeFlight()}
     ${stakedCard()}
     ${rampCard()}${isEmpty(w) ? "" : startCard(w)}
     <nav class="acts">
@@ -2609,7 +2610,7 @@ function sendView() {
           <div><dt>From</dt><dd class="rev-from">${esc(curAcct().name)}<small class="rev-eta mono">${short(e.address)}</small></dd></div>
           <div><dt>To</dt><dd class="mono rev-to">${P.toName ? `<b class="to-name">${esc(P.toName)}</b>` : ""}${addrGroups(P.to.trim())}</dd></div>
           ${P.tag ? `<div><dt>Destination tag</dt><dd class="mono">${esc(P.tag)}</dd></div>` : ""}
-          <div><dt>Network</dt><dd>${NETS[S.net].name} ${NETS[S.net].net}<small class="rev-eta">Arrives ${arrives()}</small></dd></div>
+          <div><dt>Network</dt><dd>${NETS[S.net].name} ${NETS[S.net].net}<small class="rev-eta">Arrives ${NETS[S.net].fam === "evm" ? `in ${speedEta(S.net, P.speed || "normal")}` : arrives()}</small></dd></div>
           ${(() => { const u = usdOf(units, a), f = sendFee(a); return u != null ? `<div class="rev-tot"><dt>Total</dt><dd>${money(u + (f?.usd || 0))}<small>${fig(amt(units, a))} ${A(a).unit} + network fee</small></dd></div>` : ""; })()}
           ${NETS[S.net].fam === "evm" ? "" : `<div><dt>Network fee</dt><dd>${e.feeText()}</dd></div>`}
         </dl>
@@ -4110,6 +4111,7 @@ const actions = {
     S.all = null; await refresh(); await loadAll(); render();
   },
   "tx-speed": (el) => pendingAct(el.dataset.h, "speed"),
+  flight: () => openMoLast(),
   "tx-cancel": (el) => pendingAct(el.dataset.h, "cancel"),
   "own-ping": async (el) => {
     el.disabled = true; let n = 0; const fails = [];
@@ -4889,6 +4891,14 @@ function openMoLast() {
   if (P && S.screen === "home") { if (S.panel) S.pstack = []; pushPanel(P.p); S.panel = P; P.anim = false; return renderPanel(true); }
   document.querySelector('.home .tabs button:nth-child(2)')?.click();
 }
+/** The send in flight, as a row on the home screen: spinning while it goes, a check for a few seconds once it lands. */
+function homeFlight() {
+  const f = S.inflight || (S.flightDone && Date.now() - S.flightDone.at < 4000 ? S.flightDone : null); if (!f) return "";
+  const done = !S.inflight;
+  return `<button class="home-flight${done ? " ok" : ""}" data-act="flight" style="--cc:${COIN_COL[f.unit] || "#5b84ff"}"><span class="hf-ic">${done ? dcheck("sm") : `<svg class="tp-spin" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="11" width="18" height="18" rx="5" transform="rotate(45 20 20)"/></svg>`}</span>
+    <span class="hf-t"><b>${esc(f.title)}</b><small>${esc(f.sub)}</small></span>${done ? "" : `<span class="hf-go">${I.arrow}</span>`}</button>`;
+}
+const onHome = () => S.screen === "home" && !S.panel;
 function txPill(state, title, sub, link, unit) {
   S.inflight = state === "run" ? { title: trText(title, S.lang), sub: trText(sub || "", S.lang), unit } : null; if (S.tab === "activity" && S.screen === "home") paintActivity();
   let el = document.getElementById("txpill");
@@ -4901,7 +4911,8 @@ function txPill(state, title, sub, link, unit) {
   el.innerHTML = `<span class="tp-ic">${state === "ok" ? dcheck("sm") : `<svg class="tp-spin" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="11" width="18" height="18" rx="5" transform="rotate(45 20 20)"/></svg>`}</span>
     <span class="tp-t"><b>${esc(trText(title, S.lang))}</b><small>${esc(trText(sub, S.lang))}</small></span>${link ? `<a class="tp-l" href="${esc(link)}" target="_blank" rel="noopener">${esc(trText("View", S.lang))}</a>` : ""}`;
   requestAnimationFrame(() => el.classList.add("in"));
-  if (state === "ok") el._t = setTimeout(() => el.classList.remove("in"), 4200);
+  if (state === "ok") { S.flightDone = { title: trText(title, S.lang), sub: trText(sub || "", S.lang), unit, at: Date.now() }; el._t = setTimeout(() => { el.classList.remove("in"); if (onHome()) render(); }, 4000); }
+  if (onHome()) render();
 }
 
 document.addEventListener("click", (e) => {

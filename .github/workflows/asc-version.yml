@@ -6,7 +6,7 @@ on:
     inputs:
       version: { description: "Version number to show on the App Store (e.g. 0.30.110)", required: true }
       build: { description: "Build number to attach (e.g. 3110.76)", required: true }
-      mode: { description: "check (read only) or apply", required: true, default: check, type: choice, options: [check, apply, submit] }
+      mode: { description: "check (read only) or apply", required: true, default: check, type: choice, options: [check, apply, submit, diag] }
 jobs:
   version:
     runs-on: ubuntu-latest
@@ -37,6 +37,20 @@ jobs:
           for (const v of vs) console.log(`VERSION ${v.attributes.versionString} state=${v.attributes.appStoreState || v.attributes.appVersionState} id=${v.id}`);
           const edit = vs.find((v) => ["PREPARE_FOR_SUBMISSION", "REJECTED", "DEVELOPER_REJECTED", "METADATA_REJECTED", "INVALID_BINARY"].includes(v.attributes.appStoreState));
           if (!edit) { console.log("ERROR no editable App Store version"); process.exit(1); }
+          if (MODE === "diag") {
+            // everything the version page needs before it can go to review
+            const v = (await api(`/v1/appStoreVersions/${edit.id}?include=build`)); console.log(`DIAG version attrs ${JSON.stringify(v.data.attributes)}`);
+            console.log(`DIAG build ${JSON.stringify((v.included || []).map((x) => ({ v: x.attributes.version, st: x.attributes.processingState, enc: x.attributes.usesNonExemptEncryption, exp: x.attributes.expired })))}`);
+            const locs = (await api(`/v1/appStoreVersions/${edit.id}/appStoreVersionLocalizations`)).data;
+            for (const l of locs) { const a = l.attributes; console.log(`DIAG loc ${a.locale} desc=${(a.description || "").length} kw=${(a.keywords || "").length} support=${a.supportUrl || "-"} marketing=${a.marketingUrl || "-"} whatsNew=${(a.whatsNew || "").length} promo=${(a.promotionalText || "").length}`);
+              const sets = (await api(`/v1/appStoreVersionLocalizations/${l.id}/appScreenshotSets?include=appScreenshots`)).data;
+              for (const st of sets) console.log(`DIAG   screenshots ${st.attributes.screenshotDisplayType}: ${st.relationships?.appScreenshots?.data?.length ?? "?"}`); }
+            const rd = await api(`/v1/appStoreVersions/${edit.id}/appStoreReviewDetail`).catch(() => null); if (rd?.data) { const a = rd.data.attributes; console.log(`DIAG review contact=${!!a.contactEmail} phone=${!!a.contactPhone} demoReq=${a.demoAccountRequired} notes=${(a.notes || "").length}`); }
+            const infos = (await api(`/v1/apps/${app.id}/appInfos`)).data; for (const i of infos) { console.log(`DIAG appInfo state=${i.attributes.appStoreState || i.attributes.state} ageRating=${i.attributes.appStoreAgeRating}`);
+              const il = (await api(`/v1/appInfos/${i.id}/appInfoLocalizations`)).data; for (const x of il) console.log(`DIAG   appInfo loc ${x.attributes.locale} name=${x.attributes.name} privacy=${x.attributes.privacyPolicyUrl || "-"}`); }
+            const subs = (await api(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&limit=5`)).data; for (const r of subs) console.log(`DIAG submission ${r.id} state=${r.attributes.state} submitted=${r.attributes.submittedDate || "-"}`);
+            process.exit(0);
+          }
           const bs = (await api(`/v1/builds?filter[app]=${app.id}&filter[version]=${encodeURIComponent(BUILD)}&limit=5`)).data;
           const bd = bs[0]; if (!bd) { console.log(`ERROR build ${BUILD} not found (still processing?)`); process.exit(1); }
           console.log(`BUILD ${bd.attributes.version} state=${bd.attributes.processingState} encryption=${bd.attributes.usesNonExemptEncryption}`);

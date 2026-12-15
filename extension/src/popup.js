@@ -234,7 +234,10 @@ const suiOf = (A) => (A?.sui ? suiAddress(ed25519.getPublicKey(A.sui)) : null);
 const suiKeyHex = (k) => bech32.encode("suiprivkey", bech32.toWords(Uint8Array.of(0, ...k)));
 // Networks, like any major wallet: Mainnet (real money) or Testnet, chosen in Settings → Networks. Testnet stays the
 // default until mainnet launches; DEFAULT_MODE flips it.
-const DEFAULT_MODE = "test";
+// The iPhone App Store build (native/build-www.mjs with ECRIN_STORE=1) is mainnet only, with no test features and no
+// exchange features (Swap, Bridge, Buy) until their licensing is settled. TestFlight builds keep everything.
+const STORE = !!globalThis.ECRIN_STORE;
+const DEFAULT_MODE = STORE ? "main" : "test";
 const isMain = () => S.mode === "main";
 /** A network's name, with its test network added when two shown networks share a name (Ethereum Sepolia, Ethereum Hoodi). */
 const nname = (N) => (netKeys().some((k) => k !== N.key && NETS[k].name === N.name) ? `${N.name} ${N.net}` : N.name);
@@ -267,13 +270,13 @@ async function eng() {
 }
 
 async function boot() {
-  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp"]); S.noCrash = !!pr.noCrash; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
+  const pr = await local.get(["book", "hideSmall", "order", "recvNotify", "sentNotify", "guard", "alertsOn", "showNfts", "goal", "cur", "palerts", "sounds", "haptics", "obHide", "earlySafe", "noCrash", "ramp"]); S.noCrash = !!pr.noCrash; S.ramp = Array.isArray(pr.ramp) ? pr.ramp : []; S.haptics = pr.haptics !== false; S.obHide = !!pr.obHide; S.earlySafe = STORE || !!pr.earlySafe; S.palerts = pr.palerts || {}; S.sounds = !!pr.sounds; S.showNfts = !!pr.showNfts; S.goal = pr.goal || null; S.cur = pr.cur || "USD"; Object.assign(S, { book: pr.book || {}, hideSmall: !!pr.hideSmall, order: pr.order || "value", recvNotify: pr.recvNotify, guard: { auto: 0, daily: 0, cool: 0, coolOver: 500, late: 1, bet: 0, ...(pr.guard || {}) }, alertsOn: !!pr.alertsOn });
   const st = await local.get(["box", "net", "theme", "autolock", "hide", "nums", "range", "dev", "prices", "bio", "lang", "netMode", "rescues", "upgrades", "pendingTx"]);
   S.devEvm = st.dev?.evm || null; S.rescues = Array.isArray(st.rescues) ? st.rescues : [];
   S.upgrades = Array.isArray(st.upgrades) ? st.upgrades : [];
   S.pendingTx = Array.isArray(st.pendingTx) ? st.pendingTx : [];
   setPendingHook((r) => { S.pendingTx = [...(S.pendingTx || []).filter((x) => x.hash !== r.hash), r].slice(-20); local.set({ pendingTx: S.pendingTx }); });
-  S.mode = st.netMode === "main" || st.netMode === "test" ? st.netMode : DEFAULT_MODE;
+  S.mode = STORE ? "main" : st.netMode === "main" || st.netMode === "test" ? st.netMode : DEFAULT_MODE;
   // Which mainnet networks have a private server at Ecrin: the last known list now, a fresh one in the background (hourly).
   local.get("privRpc").then(({ privRpc }) => { setPrivate(privRpc?.list); if (privRpc && Date.now() - privRpc.at < 3600_000) return;
     fetch(PROXY + "status").then((r) => r.json()).then((d) => { setPrivate(d.private); local.set({ privRpc: { at: Date.now(), list: d.private || [] } }); }).catch(() => {}); }).catch(() => {});
@@ -970,7 +973,7 @@ const AURA_T0 = performance.now();
 const auraT = () => `--at:${-Math.round(performance.now() - AURA_T0)}ms`;
 const TABBAR = `<nav id="tabbar" class="tabbar" aria-label="Main">
       <button class="on" data-tab="home" data-act="tb-home" aria-label="Wallet"><span class="tb-logo">${LOGO}</span><b>Wallet</b></button>
-      <button data-tab="swap" data-act="tb-go" data-p="swap" aria-label="Swap"><span>${I.swap}</span><b>Swap</b></button>
+      ${STORE ? "" : `<button data-tab="swap" data-act="tb-go" data-p="swap" aria-label="Swap"><span>${I.swap}</span><b>Swap</b></button>`}
       <button data-tab="vault" data-act="tb-go" data-p="vault" aria-label="Safe"><span>${I.lock}</span><b>Safe</b></button>
       <button data-tab="search" data-act="tb-go" data-p="search" aria-label="Search"><span>${I.search}</span><b>Search</b></button>
     </nav>`;
@@ -1288,7 +1291,7 @@ function welcome() {
     <div class="onb-art"><div class="t3-art t3-hello">${t3Mark()}</div></div>
     <div class="onb-copy"><h1 class="t3-name">Ecrin</h1><p>Set up takes a minute, in a full tab with room for your recovery phrase.</p></div>
     <div class="onb-acts"><button class="btn primary xl" data-act="open-full">Set up in a new tab</button><button class="link center" data-act="stay-popup">Continue here instead</button></div>
-    <p class="fine">Beta · not audited · starts on test networks</p></div>`;
+    <p class="fine">${STORE ? "Code not audited" : "Beta · not audited · starts on test networks"}</p></div>`;
   if (S.tour != null && S.tour < TOUR.length) return tourView();
   return `<div class="onb onb-w t3w"><div class="t3-bg" aria-hidden="true"></div>
     <div class="onb-art"><div class="t3-art t3-hello">${t3Mark()}</div></div>
@@ -1298,7 +1301,7 @@ function welcome() {
       <button class="btn ghost xl" data-act="start-import">I have a recovery phrase</button>
       ${globalThis.ECRIN_DEMO ? `<button class="link center" data-act="demo-quick">Skip setup: open a demo wallet ${I.arrow}</button>` : ""}
     </div>
-    <p class="fine">Beta · not audited · starts on test networks</p>
+    <p class="fine">${STORE ? "Code not audited" : "Beta · not audited · starts on test networks"}</p>
   </div>`;
 }
 
@@ -1515,12 +1518,12 @@ function homeView() {
     ${stakedCard()}
     ${rampCard()}${isEmpty(w) ? "" : startCard(w)}
     <nav class="acts">
-      ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ["swap", "Swap", I.swap], ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
+      ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
     <div class="tabs ${S.showNfts ? "t3" : ""}" role="tablist">${[["tokens", "Tokens"], ...(S.showNfts ? [["nfts", "Collectibles"]] : []), ["activity", "Activity"]].map(([t, l]) => `<button role="tab" data-act="tab" data-t="${t}" aria-selected="${S.tab === t}">${l}</button>`).join("")}<i class="tab-ind" style="--i:${{ tokens: 0, nfts: 1, activity: S.showNfts ? 2 : 1 }[S.tab] || 0}"></i></div>
     <div class="tab-body">${S.tab === "activity" ? activityList() : S.tab === "nfts" && S.showNfts ? nftGrid() : tokenList(w)}</div>
     ${S.tab === "tokens" && !loading ? homeMore() : ""}
-    <footer class="home-end"><span>${LOGO}</span>${isMain() ? "Beta" : "Testnet beta"}</footer>
+    <footer class="home-end"><span>${LOGO}</span>${STORE ? "Code not audited" : isMain() ? "Beta" : "Testnet beta"}</footer>
     ${FULL ? dashSide(w, loading) : ""}
   </div>`;
 }
@@ -1620,7 +1623,7 @@ const MARKET = [["bitcoin", "BTC", "btc", "Bitcoin"], ["ethereum", "ETH", "eth",
 function homeMore() {
   const all = S.activity || [];
   const recent = ""; void all; // the Activity tab right above already lists everything
-  const sc = [...(stakeNets().length ? [["earn", "Earn", I.spark, 'data-act="panel" data-p="earn"']] : []), ["swap", "Swap", I.swap, 'data-act="panel" data-p="swap"'], ["buy", "Buy", I.card, 'data-act="panel" data-p="buy"'], ["req", "Request", I.recv, 'data-act="home-req"'],
+  const sc = [...(stakeNets().length ? [["earn", "Earn", I.spark, 'data-act="panel" data-p="earn"']] : []), ...(STORE ? [] : [["swap", "Swap", I.swap, 'data-act="panel" data-p="swap"'], ["buy", "Buy", I.card, 'data-act="panel" data-p="buy"']]), ["req", "Request", I.recv, 'data-act="home-req"'],
     ["ct", "Contacts", '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg>', 'data-act="panel" data-p="contacts"'], ...(globalThis.ECRIN_WEB ? [["wc", "Apps", I.link, 'data-act="panel" data-p="wc"']] : globalThis.ECRIN_DEMO ? [] : [["sites", "Sites", I.link, 'data-act="panel" data-p="sites"']]), ["al", "Price alerts", I.bell, 'data-act="panel" data-p="alerts"']];
   return `${recent ? `<div class="list-h"><b>Recent activity</b><button class="see-all" data-act="tab" data-t="activity">See all</button></div><div class="tab-body"><section class="list recent">${recent}</section></div>` : ""}
     <div class="list-h"><b>Shortcuts</b></div>
@@ -1717,7 +1720,7 @@ function worthView() {
  *  and every action or setting, matched as you type. Empty, it offers the usual actions and your coins. */
 const SRCH_ACTS = () => [
   ["Send", "send pay transfer", I.send, 'data-act="srch-go" data-x="panel" data-p="send"'], ["Receive", "receive deposit my address qr", I.recv, 'data-act="srch-go" data-x="panel" data-p="receive"'],
-  ["Swap", "swap exchange trade convert bridge", I.swap, 'data-act="srch-go" data-x="panel" data-p="swap"'], ["Buy", "buy card moonpay purchase", I.card, 'data-act="srch-go" data-x="panel" data-p="buy"'],
+  ...(STORE ? [] : [["Swap", "swap exchange trade convert bridge", I.swap, 'data-act="srch-go" data-x="panel" data-p="swap"'], ["Buy", "buy card moonpay purchase", I.card, 'data-act="srch-go" data-x="panel" data-p="buy"']]),
   ["Protect", "protect move into safe savings", I.protect, 'data-act="srch-go" data-x="panel" data-p="protect"'], ["Safe", "safe vault withdraw countdown leaving cancel", I.lock, 'data-act="srch-go" data-x="panel" data-p="vault"'],
   ...(stakeNets().length ? [["Earn", "earn stake staking yield rewards", I.spark, 'data-act="srch-go" data-x="panel" data-p="earn"']] : []),
   ["Net worth", "net worth portfolio chart total balance", I.bars || I.spark, 'data-act="srch-go" data-x="panel" data-p="worth"'], ["Activity", "activity history transactions sent received", I.clock, 'data-act="srch-go" data-x="activity"'],
@@ -2147,8 +2150,8 @@ function netsView() {
       <span class="nr-r">${v ? `<b>${mask(money(v))}</b>` : `<small>—</small>`}</span>${k === S.net ? `<i class="nr-ck">${I.check}</i>` : ""}</button>`; };
   return `${phead("Networks")}
     <div class="nets">
-      <div class="nets-mode"><span class="seg">${[["main", "Mainnet"], ["test", "Testnet"]].map(([m, l]) => `<button data-act="net-mode" data-v="${m}" aria-pressed="${(S.mode || DEFAULT_MODE) === m}">${l}</button>`).join("")}</span>
-        <p>${isMain() ? `${keys.length} networks` : `Test coins with no value · ${keys.length} networks`}</p></div>
+      ${STORE ? "" : `<div class="nets-mode"><span class="seg">${[["main", "Mainnet"], ["test", "Testnet"]].map(([m, l]) => `<button data-act="net-mode" data-v="${m}" aria-pressed="${(S.mode || DEFAULT_MODE) === m}">${l}</button>`).join("")}</span>
+        <p>${isMain() ? `${keys.length} networks` : `Test coins with no value · ${keys.length} networks`}</p></div>`}
       ${mine.length ? `<div class="list-h"><b>Your networks</b><span>${mask(money(mine.reduce((t, k) => t + usdOn(k), 0)))}</span></div><section class="list nlist">${mine.map(row).join("")}</section>` : ""}
       <div class="list-h"><b>${mine.length ? "Other networks" : "All networks"}</b><span>${rest.length}</span></div>
       <section class="list nlist">${rest.map(row).join("")}</section>
@@ -2377,6 +2380,7 @@ function dur(s) { if (s <= 0) return "ready"; const d = Math.floor(s / 86400), h
 /** Screens remember where you came from, like any major wallet: back returns to the exact previous screen. */
 function pushPanel(next) { const P = S.panel; if (P && P.p !== next && P.step !== "sending") { (S.pstack ||= []).push(P); if (S.pstack.length > 12) S.pstack.shift(); } }
 function openPanel(p, opts = {}) {
+  if (STORE && ["swap", "bridge", "buy", "sell", "testcoins"].includes(p)) return;
   // One Swap for everything, like other wallets: any coin to any coin, on one network or across them. Jupiter's screen
   // (every Solana token) is still there for tokens the main one doesn't list.
   if (p === "swap" && isMain() && !opts.jup) { p = "bridge"; if (opts.a && S.net) opts = { ...opts, fa: `${S.net}:${opts.a === "usdc" ? "usdc" : "native"}` }; } if (p === "vault") { S.shT0 = 0; S.szBack = false; } S.cvT0 = 0;
@@ -3081,7 +3085,7 @@ function receiveView() {
     <p class="rc-fine">Only send ${N.name} ${N.net} coins${N.usdc ? " or USDC" : ""} to this address. ${N.fam === "tron" ? (N.real ? "Tron addresses start with T. USDT shows with your tokens." : "Tron addresses start with T. Test USDT on Nile shows with your tokens.") : ""}${N.fam === "sui" ? "Sui addresses are 0x and 64 characters, different from your Ethereum one. " : ""}${N.fam === "btc" ? "This is a native SegWit address: every exchange and wallet can send to it. " : ""}${N.fam === "xrp" ? "A new XRP address becomes active once it receives at least 1 XRP; that 1 XRP stays as its reserve. " : ""}${N.fam === "evm" ? "The same address works on every Ethereum-style network." : ""}</p>
     <section class="list rc-more">
       <button class="arow" data-act="payreq"><span class="rc-ic">${I.recv}</span><span class="ar-t"><b>Request an amount</b><small>A link or QR with the amount filled in</small></span>${I.arrow}</button>
-      <button class="arow" data-act="panel" data-p="buy"><span class="rc-ic">${I.card}</span><span class="ar-t"><b>Buy with a card</b><small>Through MoonPay, straight to this address</small></span>${I.arrow}</button>
+      ${STORE ? "" : `<button class="arow" data-act="panel" data-p="buy"><span class="rc-ic">${I.card}</span><span class="ar-t"><b>Buy with a card</b><small>Through MoonPay, straight to this address</small></span>${I.arrow}</button>`}
     </section>
     ${faucetBtn(N) ? `<div class="rc-fau">${faucetBtn(N)}</div>` : ""}`;
 }
@@ -3089,7 +3093,10 @@ function receiveView() {
 /** Protect (chequing → savings) and Withdraw (savings → chequing, after the delay). */
 /** Mainnet before the audit: the Safe isn't there yet. Says so plainly and offers Testnet to try it. */
 function safeSoonView(title) {
-  const early = isMain() && Object.values(NETS).some((N) => N.real && N.contract); // the early-access Safe, one tap away
+  const early = !STORE && isMain() && Object.values(NETS).some((N) => N.real && N.contract); // the early-access Safe, one tap away
+  if (STORE) return `${phead(title)}<div class="cv"><div class="cv-art">${I.lock}</div><h2>The Safe isn't on ${esc(NETS[S.net]?.name || "this network")} yet</h2>
+    <p class="sub">Your Safe works on ${earlyList()}. Switch to one of them to protect coins. This network gets the Safe after Ecrin's independent security audit.</p>
+    <div class="note early-n">${I.lock}<span><b>Not audited yet.</b> The code has not had an independent security audit.</span></div></div>`;
   return `${phead(title)}<div class="cv"><div class="cv-art">${I.lock}</div><h2>${early ? "The Safe is in early access" : "The Safe comes to mainnet after its audit"}</h2>
     <p class="sub">${early ? `Your Safe already works on ${earlyList()}, with USDC and each network's own coin.` : "Your Wallet works on mainnet today: send, receive and swap. The Safe, which makes every withdrawal wait, opens on mainnet once an independent security audit is done."}</p>
     ${early ? `<div class="note early-n">${I.lock}<span><b>Not audited yet.</b> The other networks get the Safe after Ecrin's independent security audit.</span></div>` : `<div class="note">${I.shield}<span>Want to try it now? It runs on Testnet with free test coins, exactly as it will on mainnet.</span></div>`}</div>
@@ -3149,7 +3156,7 @@ function moveView() {
    same rules, the first time you protect something there. */
 // Test networks have their Safe; on mainnet a Safe contract (Base) only shows to someone who turned on early access
 // in Settings, knowing it has not been audited yet.
-const canSafe = (k) => { const N = NETS[k]; return (!!N?.contract || !!N?.cosafe) && (!N.real || !!S.earlySafe); };
+const canSafe = (k) => { const N = NETS[k]; return (!!N?.contract || !!N?.cosafe) && (!N.real || STORE || !!S.earlySafe); };
 /** Bitcoin and XRP: a co-signed Safe, opened on its own (it needs its recovery key first), never in a batch. */
 const isCo = (k) => !!NETS[k]?.cosafe;
 // Every network with an open Safe. The network you're on uses its fresh copy (S.vault), so callers never read a
@@ -3456,9 +3463,9 @@ function settingsView() {
       <div class="th-pick" role="radiogroup" aria-label="Appearance">${[["auto", "Automatic"], ["ecrin", "Ecrin"], ["dark", "Dark"], ["light", "Light"]].map(([t, n]) => `<button class="th-o th-${t}" data-act="theme" data-v="${t}" role="radio" aria-checked="${S.theme === t}" aria-pressed="${S.theme === t}"><span class="th-prev" aria-hidden="true"><i class="th-a"></i><i class="th-b"></i><i class="th-c"></i></span><b>${n}</b></button>`).join("")}</div>
       ${row("panel", '<b class="nf-ico">1.2</b>', "Numbers", `${NUM_FACES.find(([k]) => k === S.nums.face)[1]} ${I.arrow}`, 'data-p="numbers"')}`)}
     ${sec("Networks", `
-      <div class="srow"><span>${I.nodes}Networks</span><span class="seg">${[["main", "Mainnet"], ["test", "Testnet"]].map(([m, l]) => `<button data-act="net-mode" data-v="${m}" aria-pressed="${(S.mode || DEFAULT_MODE) === m}">${l}</button>`).join("")}</span></div>
-      ${isMain() && Object.values(NETS).some((N) => N.real && N.contract) ? row("tog", I.lock, "Safe on mainnet · early access", onOff(S.earlySafe), 'data-k="earlySafe"') : ""}
-      <p class="set-note">${isMain() ? (S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet.` : "The Safe comes to mainnet after its security audit; until then it runs on Testnet.") : "Test coins with no value: try everything, the Safe included, for free."}</p>`)}
+      ${STORE ? "" : `<div class="srow"><span>${I.nodes}Networks</span><span class="seg">${[["main", "Mainnet"], ["test", "Testnet"]].map(([m, l]) => `<button data-act="net-mode" data-v="${m}" aria-pressed="${(S.mode || DEFAULT_MODE) === m}">${l}</button>`).join("")}</span></div>`}
+      ${!STORE && isMain() && Object.values(NETS).some((N) => N.real && N.contract) ? row("tog", I.lock, "Safe on mainnet · early access", onOff(S.earlySafe), 'data-k="earlySafe"') : ""}
+      <p class="set-note">${isMain() ? (STORE ? `The Safe works on ${earlyList()}. It has not been audited yet.` : S.earlySafe ? `Early access: the Safe works on ${earlyList()}. It has not been audited yet.` : "The Safe comes to mainnet after its security audit; until then it runs on Testnet.") : "Test coins with no value: try everything, the Safe included, for free."}</p>`)}
     ${sec("Wallet", `
       ${row("panel", I.users, "Contacts", `${Object.values(S.book || {}).reduce((t, m) => t + Object.keys(m || {}).length, 0) || ""} ${I.arrow}`, 'data-p="contacts"')}
       ${row("report", I.bars, "Monthly report")}`)}
@@ -3481,7 +3488,7 @@ function settingsView() {
       <a class="srow" href="https://ecrinprotocol.app/privacy/" target="_blank"><span>${I.lock}Privacy</span><span class="sv">${I.ext}</span></a>
       <a class="srow" href="https://ecrinprotocol.app/terms/" target="_blank"><span>${I.card}Terms</span><span class="sv">${I.ext}</span></a>`)}
     <div class="sets danger-z"><button class="srow danger" data-act="forget"><span>${globalThis.Capacitor?.isNativePlatform?.() ? "Remove wallet from this phone" : IS_EXT ? "Remove wallet from this browser" : "Remove wallet from this browser"}</span><span></span></button></div>
-    <div class="set-sig">${WORDMARK("md")}<small>Version ${VERSION} · beta · not audited</small></div>`;
+    <div class="set-sig">${WORDMARK("md")}<small>Version ${VERSION} · ${STORE ? "" : "beta · "}not audited</small></div>`;
 }
 // ---- Report a problem: straight to the team, with what helps fix it (never keys, the phrase or balances).
 const REPORT_URL = "https://ecrinprotocol.app/api/report";
@@ -5432,7 +5439,7 @@ async function buyStatus() {
   if (S.panel?.p === "buy") renderPanel();
 }
 /** Buying is open on Testnet with MoonPay's sandbox (a test key), and on Mainnet with a live key. Never in the demo. */
-const buyOpen = () => !globalThis.ECRIN_DEMO && (isMain() ? BUY.liveOn : BUY.testOn) && !!ENG?.address && !["rh", "hype", "rhm", "hypem"].includes(S.net);
+const buyOpen = () => !STORE && !globalThis.ECRIN_DEMO && (isMain() ? BUY.liveOn : BUY.testOn) && !!ENG?.address && !["rh", "hype", "rhm", "hypem"].includes(S.net);
 /** What MoonPay offers per network in the current mode: { sol: { native, usdc, sell }, ... } (null: unknown). */
 const buyCoins = () => (isMain() ? BUY.coinsLive : BUY.coinsTest) || null;
 const buyTest = () => !isMain();
@@ -6675,7 +6682,7 @@ function tokenView() {
     <div class="tk-px" data-tkpx>${px != null ? fig(money(px)) : "—"}</div>
     <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${Math.abs(pc).toFixed(2)}%) <span>${rl}</span>` : "&nbsp;"}</div>
     ${chart}${ranges}
-    <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ["swap", "Swap", I.swap], ["protect", "Protect", I.protect]].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
+    <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
     <div class="tk-bal"><span class="lbl">Your balance</span><b>${S.hide ? "••••" : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
       ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}` : ""}</div>
     ${paOk() && P.cg && P.u !== "USDC" && px ? paBlock(P, px) : ""}

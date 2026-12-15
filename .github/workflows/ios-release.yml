@@ -12,6 +12,11 @@ name: ios-release
 # The app must exist in App Store Connect first (My Apps → + → New App, bundle id app.ecrinprotocol.wallet).
 on:
   workflow_dispatch:
+    inputs:
+      store:
+        description: "App Store build (mainnet only, no Testnet, no Swap / Bridge / Buy). Leave off for TestFlight testing."
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-release
@@ -44,6 +49,8 @@ jobs:
         run: npm ci && ECRIN_BUILD_STAMP="$(tr -d '\n' < build-stamp.txt)" node build.mjs
       - name: Copy it into the app
         working-directory: native
+        env:
+          ECRIN_STORE: ${{ inputs.store && '1' || '' }}
         run: npm ci && node build-www.mjs && node sync-version.mjs && npx cap sync ios
       - name: Firebase config for push notifications
         env:

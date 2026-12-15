@@ -478,7 +478,10 @@ export class AlertHub extends DurableObject {
   /** Turns an alert's text and first button into a notification. */
   static pushPayload(text, links, net) {
     const lines = text.split("\n").map((l) => l.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim()).filter(Boolean);
-    return { title: lines[1] || "Ecrin", body: lines.slice(2).join(" ").slice(0, 220), url: links?.[0]?.url || `${SITE}/app?net=${net}&tab=vault` };
+    const url = links?.[0]?.url || `${SITE}/app?net=${net}&tab=vault`;
+    // a withdrawal or rule change that can be cancelled: the phone shows a Cancel button on the notification
+    const category = /[?&]act=cancel-w/.test(url) ? "SAFE_W" : /[?&]act=cancel-c/.test(url) ? "SAFE_C" : "";
+    return { title: lines[1] || "Ecrin", body: lines.slice(2).join(" ").slice(0, 220), url, category };
   }
 
   // --- Ecrin Wallet waitlist: double opt-in like email alerts (nothing is sent until the link is clicked).

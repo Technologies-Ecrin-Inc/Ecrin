@@ -67,7 +67,7 @@ async function fcmToken() {
 async function sendFcm(token, payload) {
   if (!FCM) return 503;
   const message = { token, notification: { title: String(payload.title || "Ecrin").slice(0, 120), body: String(payload.body || "").slice(0, 400) },
-    data: { url: String(payload.url || "") }, apns: { headers: { "apns-priority": "10" }, payload: { aps: { sound: "default" } } }, android: { priority: "high" } };
+    data: { url: String(payload.url || "") }, apns: { headers: { "apns-priority": "10" }, payload: { aps: { sound: "default", ...(payload.category ? { category: String(payload.category) } : {}) } } }, android: { priority: "high" } };
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${FCM.project_id}/messages:send`, { method: "POST", headers: { authorization: `Bearer ${await fcmToken()}`, "content-type": "application/json" }, body: JSON.stringify({ message }) });
   if (r.ok) return 201;
   const e = await r.json().catch(() => ({}));

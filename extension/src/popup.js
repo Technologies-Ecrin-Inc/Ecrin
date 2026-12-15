@@ -336,8 +336,29 @@ async function home() {
   // Phone app shortcuts (long-press the icon): Send, Receive, Freeze.
   const go = !S.wentTo && new URLSearchParams(location.search).get("go"); S.wentTo = true;
   if (go && ["send", "receive", "safety", "vault"].includes(go)) setTimeout(() => openPanel(go), 400);
+  // a Safe alert's link (a notification's Cancel button, or the link in an email): opened once the wallet is unlocked
+  if (globalThis.__ecrinLink) { S.pendingLink = globalThis.__ecrinLink; globalThis.__ecrinLink = null; }
+  if (!S.linkRead) { S.linkRead = true; const ql = new URLSearchParams(location.search); if (ql.get("act")) S.pendingLink = location.href; }
+  if (S.pendingLink) setTimeout(runLink, 500);
   if (globalThis.ECRIN_WEB) pushCheck();
   if (S.offerBio) { S.offerBio = false; if (globalThis.ECRIN_WEB && bioPossible() && !S.bio) setTimeout(offerBio, 1400); }
+}
+globalThis.ecrinOpenLink = (url) => { S.pendingLink = url; if (S.screen === "home") runLink(); };
+/** Opens what a Safe alert points at: the Safe, then "Cancel this withdrawal?" for that one withdrawal (or the rules
+ *  for a waiting rule change). Cancelling is always one more tap here, never automatic from the notification. */
+async function runLink() {
+  const url = S.pendingLink; if (!url || S.screen !== "home") return; S.pendingLink = null;
+  let q; try { q = new URL(url, location.href).searchParams; } catch (_) { return; }
+  const k = q.get("net"), act = q.get("act"), id = Number(q.get("id")), a = q.get("asset") === "usdc" ? "usdc" : "native";
+  if (act === "cancel-c") return openPanel("rules");
+  openPanel("vault");
+  if (act !== "cancel-w" || !k || !NETS[k] || !Number.isFinite(id)) return;
+  let w = null;
+  for (let i = 0; i < 40 && !w; i++) { const row = openRows().find((r) => r.k === k), list = a === "usdc" ? row?.v.usdc?.withdrawals : row?.v.main.withdrawals; w = (list || []).find((x) => x.id === id) || null; if (!w) await new Promise((r) => setTimeout(r, 250)); }
+  if (!w) return toast("This withdrawal was already released or cancelled.");
+  const unit = a === "usdc" ? "USDC" : NETS[k].unit;
+  if (await ask(`${amt(w.amount, a)} ${unit} on ${NETS[k].name} is waiting to leave your Safe. Cancel it? The money stays in your Safe.`, { title: "Cancel this withdrawal?", ok: "Cancel withdrawal", danger: true }))
+    actions["cancel-w"]({ dataset: { n: k, a, id: String(id) } });
 }
 // ---- Safe alerts as notifications on this phone (Web Push from Ecrin's server, the same alerts as Telegram and email).
 // Every network where your Safe is open is followed: a withdrawal starting, a rule change waiting, money moving.
@@ -3092,6 +3113,12 @@ function receiveView() {
 
 /** Protect (chequing → savings) and Withdraw (savings → chequing, after the delay). */
 /** Mainnet before the audit: the Safe isn't there yet. Says so plainly and offers Testnet to try it. */
+/** Face ID (or the device's biometrics) before money leaves the Safe or a rule changes, when it's turned on. */
+async function confirmBio(why) {
+  if (!S.bio || globalThis.ECRIN_DEMO) return true;
+  try { await bioUnlock(S.bio); haptic("success"); return true; }
+  catch (e) { if (e?.name !== "NotAllowedError") toast(trText(`${bioName()} didn't confirm it. ${why} wasn't done.`, S.lang), "err"); return false; }
+}
 /** The Safe's diamond, small and still: for pages about the Safe that aren't the Safe itself. */
 const sbMini = () => `<svg class="sb-mini" viewBox="0 0 120 142" aria-hidden="true"><defs><linearGradient id="sbmF" x1="0" y1="0" x2=".25" y2="1"><stop class="f1" offset="0"/><stop class="f2" offset=".55"/><stop class="f3" offset="1"/></linearGradient></defs>
   <path d="M60 2 L118 71 L60 140 L2 71 Z" fill="url(#sbmF)" stroke="#709EFF" stroke-width="1.5" stroke-linejoin="round"/><polygon points="60,52 71,71 60,90 49,71" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><polygon points="60,63 65,71 60,79 55,71" fill="#fff"/></svg>`;
@@ -3323,7 +3350,8 @@ function vaultView() {
       <small class="sx-mut sz-when"><span>${ready ? "You can release it now" : `Ready ${when}`}</span> · <span>to ${(x.dest === undefined ? x.own : isMine(x.dest)) ? "your Wallet" : esc(x.dest === undefined ? x.ds || "" : short(String(x.dest)))}</span></small>
       <svg class="sz-tr" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><line class="b" x1="0" y1="1" x2="100" y2="1"/><line class="p" x1="0" y1="1" x2="100" y2="1" pathLength="100" data-ru="${x.readyAt}" data-rd="${d}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
       <div class="sx-row sz-foot"><span class="sz-two">${x.r.stale ? `<button class="sz-b off" disabled>Release</button><button class="sz-b off" disabled>Cancel</button>` : `<button class="sz-b${ready ? " pri" : " off"}" ${ready ? "" : "disabled"} data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button><button class="sz-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button>`}</span></div></article>`; }).join("");
-  const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.nets.some((n) => slowNames.includes(n)) ? `<span class="sz-slow" role="status">${c.nets.length > 1 ? `${c.nets.filter((n) => slowNames.includes(n)).join(" · ")} · ` : ""}slow to answer</span>` : c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v"><b>${mask(money(c.val))}</b><small>${c.val / cv < 0.01 ? "<1" : Math.round((c.val / cv) * 100)}%</small></span></button>`).join("") : "";
+  const ageMin = S.snapAt ? Math.round((Date.now() - S.snapAt) / 60000) : 0;
+  const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.nets.some((n) => slowNames.includes(n)) && ageMin >= 10 ? `<span class="sz-age">Updated ${ageMin} min ago</span>` : c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v"><b>${mask(money(c.val))}</b><small>${c.val / cv < 0.01 ? "<1" : Math.round((c.val / cv) * 100)}%</small></span></button>`).join("") : "";
   const K = { vault: ["Safe opened", "a"], protect: ["Protected", "a"], auto: ["Protected automatically", "a"], withdraw: ["Withdrawal started", "b"], cancel: ["Withdrawal stopped", "c"], release: ["Released to your Wallet", "b"], freeze: ["Safe frozen", "c"] };
   const ev = (S.activity || []).filter((e) => K[e.t]).slice(0, 6);
   const hist = ev.map((e) => { const N = NETS[e.k] || NETS[S.net], unit = e.a === "usdc" ? "USDC" : N.unit; return `<li class="${K[e.t][1]}"><i></i><span><b>${K[e.t][0]}</b><small>${e.n ? `${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amt(e.n, e.a || "native"))} ${unit} · ` : ""}${N.name}</small></span><em>${e.at ? day(e.at) : ""}</em></li>`; }).join("");
@@ -3347,15 +3375,17 @@ function vaultView() {
   const totTxt = mask(fig(money(total))), totLen = String(money(total)).length, totCls = totLen > 13 ? " xs" : totLen > 10 ? " sm" : "";
   // the diamond: seven fading contours, the face, its rim, the mark, and the light that runs round it
   const C = [195, 165], HH = 154, HW = 130.4, dP = (hh, hw) => `M${C[0]} ${C[1] - hh} L${C[0] + hw} ${C[1]} L${C[0]} ${C[1] + hh} L${C[0] - hw} ${C[1]} Z`;
-  const echoes = [1, 2, 3, 4, 5, 6, 7].map((i) => `<path class="sb-echo" d="${dP(HH + 9 * i, HW + 7.623 * i)}" style="opacity:${(0.34 * (1 - i / 8)).toFixed(3)}"/>`).join("");
+  const echoes = [1, 2, 3, 4, 5, 6, 7].map((i) => `<path class="sb-echo" d="${dP(HH + 9 * i, HW + 7.623 * i)}" style="opacity:${(0.34 * (1 - i / 8)).toFixed(3)};--dz:${(0.6 * i).toFixed(2)}px"/>`).join("");
   const face = dP(HH, HW);
-  const hero = `<section class="sb-hero${first ? " in" : ""}" aria-label="${esc(state[1])}, ${esc(money(total))}">
+  const hero = `<section class="sb-hero sz-tilt${first ? " in" : ""}" aria-label="${esc(state[1])}, ${esc(money(total))}">
     <svg class="sb-dia" viewBox="0 0 390 330" aria-hidden="true"><defs>
       <linearGradient id="sbFace" x1="0" y1="0" x2=".25" y2="1"><stop class="f1" offset="0"/><stop class="f2" offset=".55"/><stop class="f3" offset="1"/></linearGradient>
       <linearGradient id="sbRim" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#DDEAFF"/><stop offset=".28" stop-color="#5B84FF"/><stop offset=".58" stop-color="#1E3BFF"/><stop offset=".88" stop-color="#709EFF"/><stop offset="1" stop-color="#EFF6FF"/></linearGradient>
+      <linearGradient id="sbFadeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".1" stop-color="#fff"/><stop offset=".78" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="sbFade" maskUnits="userSpaceOnUse" x="0" y="0" width="390" height="330"><rect width="390" height="330" fill="url(#sbFadeG)"/></mask>
       <radialGradient id="sbPool"><stop offset="0" stop-color="#1E3BFF" stop-opacity=".28"/><stop offset="1" stop-color="#3456FF" stop-opacity="0"/></radialGradient></defs>
       <ellipse cx="195" cy="165" rx="192" ry="165" fill="url(#sbPool)"/>
-      <g class="sb-echoes">${echoes}</g>
+      <g mask="url(#sbFade)"><g class="sb-echoes">${echoes}</g></g>
       <g class="sb-face"><path d="${face}" fill="url(#sbFace)"/><path class="sb-rim" d="${face}" fill="none" stroke="url(#sbRim)" stroke-width="2" stroke-linejoin="round"/>
         <polygon class="sb-mk" points="195,41 210.25,59 195,77 179.75,59" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><polygon points="195,51.5 201.4,59 195,66.5 188.6,59" fill="#fff"/></g>
       <g class="zd-run">${[9, 5, 2.5, 1].map((l) => `<path class="zd-rn" d="${face}" pathLength="100" style="stroke-dasharray:0 ${100 - l} ${l} 0;animation-delay:-${((Date.now() % 8000) / 1000).toFixed(2)}s"/>`).join("")}</g>
@@ -3365,7 +3395,8 @@ function vaultView() {
   // what is leaving: one card each, Cancel right there; Release only once it's ready
   const compact = pend.length > 1, addr = (d) => { const a2 = String(d); return a2.length > 12 ? `<b>${esc(a2.slice(0, 6))}</b>…<b>${esc(a2.slice(-4))}</b>` : esc(a2); };
   const cards = pend.map((x, i) => { const N = NETS[x.r.k], left = x.readyAt - t, ready = left <= 0, unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
-    const own = x.dest === undefined ? x.own : isMine(x.dest), to = own ? "your Wallet" : x.dest === undefined ? esc(x.ds || "") : `<span class="mono">${addr(x.dest)}</span>`;
+    const own = x.dest === undefined ? x.own : isMine(x.dest), cname = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
+    const to = own ? "your Wallet" : cname ? `<b class="sb-cn">${esc(cname)}</b>` : x.dest === undefined ? esc(x.ds || "") : `<span class="mono">${addr(x.dest)}</span>`;
     const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
     const off = x.r.stale ? " disabled" : "";
     const cancel = `<button class="sb-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>`;
@@ -3389,7 +3420,6 @@ function vaultView() {
   return `${phead("Safe")}
   <div class="sx sz sb${first ? " in" : ""}">
     ${hero}
-    ${stale || slowNames.length ? `<p class="sb-note" role="status">${slowNames.length ? `${esc(andList(slowNames))} slow to answer: showing the last known amounts.` : "Updating: showing the last known amounts."}</p>` : ""}
     ${cards}${fzCard}${emptyCard}
     ${acts}
     ${rulesRow}
@@ -4264,6 +4294,7 @@ const actions = {
   "rule-open": (el) => { S.panel.edit = el.dataset.k; renderPanel(); },
   "rule-back": () => { S.panel.edit = null; renderPanel(); },
   "rule-set": async (el) => {
+    if (!(await confirmBio("Change a rule"))) return;
     const P = S.panel, k = el.dataset.k, val = (sel) => (document.querySelector(sel)?.value || "").trim();
     const jobs = [];
     try {
@@ -4286,7 +4317,7 @@ const actions = {
     } catch (e) { return toast(e.message, "err"); }
     await applyEverywhere(jobs);
   },
-  "rc-apply": (el) => rcRun(el, "applyChange", "Rule applied"),
+  "rc-apply": async (el) => { if (await confirmBio("Apply a rule")) rcRun(el, "applyChange", "Rule applied"); },
   "rc-cancel": (el) => rcRun(el, "cancelChange", "Change cancelled"),
   "al-tg": async () => { try { const r = await alertCall("/api/alerts/start", {}); if (!r.url) throw new Error(r.error || "Alerts aren't available right now."); window.open(r.url, "_blank"); S.alertsOn = true; local.set({ alertsOn: true }); toast("Telegram opened: tap Start in the chat.", "win"); } catch (e) { toast(e.message, "err"); } },
   "al-mail": async () => { const email = ($("#panel [data-mail]")?.value || "").trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Enter your email address", "err"); try { const r = await alertCall("/api/alerts/email", { email }); if (r.error) throw new Error(r.error); S.alertsOn = true; local.set({ alertsOn: true }); toast(r.already ? "Email alerts are already on." : "Check your inbox to confirm.", "win"); } catch (e) { toast(e.message, "err"); } },
@@ -4819,6 +4850,7 @@ const actions = {
   // Release: the same sheet as every money move (an opening lock, live steps, a receipt), then on Home a diamond
   // flies out of the Safe into your Wallet.
   execute: async (el) => {
+    if (!(await confirmBio("Release"))) return;
     const k = el.dataset.n, a = el.dataset.a, id = Number(el.dataset.id), N = NETS[k];
     const row = openRows().find((r) => r.k === k), list = a === "usdc" ? row?.v.usdc?.withdrawals : row?.v.main.withdrawals;
     const w = (list || []).find((x) => x.id === id) || { amount: 0, dest: "" };
@@ -6054,6 +6086,22 @@ if (globalThis.ECRIN_WEB) {
     }
     ptr.classList.remove("pull"); set(0); ptr._tick = false;
   }, { passive: true });
+  // The Safe screen has its own pull: the diamond follows the finger a little, and its light runs faster while the
+  // Safe refreshes (the same light, sped up, never a separate spinner).
+  { let sy = null, sd = 0, sbusy = false;
+    const pane = () => [...document.querySelectorAll("#panel .pane")].at(-1), hero = () => pane()?.querySelector(".sb-hero");
+    const speed = (r) => hero()?.querySelectorAll(".orb-turn").forEach((g) => g.getAnimations().forEach((a) => { a.playbackRate = r; }));
+    const put = (y, glide) => { const h = hero(); if (!h) return; h.style.transition = glide ? "transform .35s cubic-bezier(.22, 1, .36, 1)" : "none"; h.style.transform = y ? `translateY(${y}px)` : ""; };
+    document.addEventListener("touchstart", (e) => { const pn = pane(); sy = !sbusy && S.panel?.p === "vault" && pn && pn.scrollTop <= 0 && e.target.closest("#panel") ? e.touches[0].clientY : null; sd = 0; }, { passive: true });
+    document.addEventListener("touchmove", (e) => { if (sy == null) return; sd = Math.max(0, e.touches[0].clientY - sy); const y = Math.min(70, sd * 0.4);
+      put(y, false); speed(1 + Math.min(1, sd / 110) * 2); if (sd >= 110 && !hero()?._tick) { hero()._tick = true; haptic("medium"); } }, { passive: true });
+    document.addEventListener("touchend", async () => { if (sy == null) return; sy = null; const h = hero(); if (h) h._tick = false;
+      if (sd >= 110) { sbusy = true; put(28, true); speed(5);
+        await Promise.race([Promise.allSettled([refresh(), loadAll(), loadPrices()]), new Promise((r) => setTimeout(r, 10_000))]);
+        sbusy = false; }
+      put(0, true); speed(1); sd = 0; }, { passive: true });
+    document.addEventListener("touchcancel", () => { if (sy == null) return; sy = null; if (!sbusy) { put(0, true); speed(1); } }, { passive: true });
+  }
   // iOS can cancel a touch (Control Centre, a system swipe): put the mark away instead of leaving it half-pulled
   document.addEventListener("touchcancel", () => { y0 = null; d = 0; if (!busy) { ptr.classList.remove("pull"); set(0); ptr._tick = false; } }, { passive: true });
   document.addEventListener("visibilitychange", () => { if (document.hidden && !busy) { y0 = null; ptr.classList.remove("pull", "going"); set(0); } });

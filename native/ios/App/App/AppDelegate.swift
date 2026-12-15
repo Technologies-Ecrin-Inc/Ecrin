@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import FirebaseCore
+import UserNotifications
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -14,6 +15,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
            let cfg = NSDictionary(contentsOfFile: path), cfg["GOOGLE_APP_ID"] != nil {
             FirebaseApp.configure()
         }
+        // Safe alerts about a withdrawal carry a Cancel button: it opens Ecrin straight to the cancel step
+        // (Ecrin signs the cancel inside the app; nothing is cancelled from the notification by itself).
+        let fr = (Locale.preferredLanguages.first ?? "").hasPrefix("fr")
+        let cancel = UNNotificationAction(identifier: "CANCEL_W", title: fr ? "Annuler le retrait" : "Cancel withdrawal", options: [.foreground, .destructive])
+        let rule = UNNotificationAction(identifier: "CANCEL_C", title: fr ? "Annuler le changement" : "Cancel the change", options: [.foreground, .destructive])
+        UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: "SAFE_W", actions: [cancel], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: "SAFE_C", actions: [rule], intentIdentifiers: [], options: [])
+        ])
         return true
     }
 

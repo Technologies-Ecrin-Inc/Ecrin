@@ -56,6 +56,8 @@ if (globalThis.Capacitor?.isNativePlatform?.()) {
     try { Object.defineProperty(navigator, "serviceWorker", { value: sw, configurable: true }); } catch (_) {}
     // Tapping a notification opens the wallet (already here); a notification arriving while the app is open shows as a banner.
     FM.addListener?.("notificationReceived", () => {});
+    FM.addListener?.("notificationActionPerformed", (e) => { const url = e?.notification?.data?.url; if (!url) return;
+      if (globalThis.ecrinOpenLink) globalThis.ecrinOpenLink(url); else globalThis.__ecrinLink = url; });
   }
   const f0 = globalThis.fetch.bind(globalThis);
   globalThis.fetch = (u, o) => f0(typeof u === "string" && u.startsWith("/api/") ? "https://ecrinprotocol.app" + u : u, o);

@@ -791,3 +791,7 @@ FR_RE.push(
   [/^Ready (.+)$/, "Prêt $1"], [/^To (.+)$/, "Vers $1"], [/^(.+) slow to answer: showing the last known amounts\.$/, "$1 répond lentement : derniers montants connus affichés."],
 );
 Object.assign(FR, { "Protect on another network": "Protéger sur un autre réseau", "Move a Safe here with your rescue key": "Déplacez un Safe ici avec votre clé de secours" });
+FR_RE.push([/^(.+) didn't confirm it\. (.+) wasn't done\.$/, "$1 n'a pas confirmé. Rien n'a été fait."]);
+Object.assign(FR, { "Release": "Libérer" });
+Object.assign(FR, { "Cancel this withdrawal?": "Annuler ce retrait ?", "Cancel withdrawal": "Annuler le retrait", "This withdrawal was already released or cancelled.": "Ce retrait a déjà été libéré ou annulé." });
+FR_RE.push([/^(.+) on (.+) is waiting to leave your Safe\. Cancel it\? The money stays in your Safe\.$/, "$1 sur $2 attend de quitter votre Safe. L'annuler ? L'argent reste dans votre Safe."]);

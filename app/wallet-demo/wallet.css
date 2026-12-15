@@ -6080,3 +6080,12 @@ html[data-theme="light"] .sb-mini .f1 { stop-color: #4D6EFF; } html[data-theme="
 .sb-w.cmp .sb-amt b { flex: none; overflow: visible; }
 .sb-w.cmp .sb-amt small { flex-basis: 100%; padding-left: 37px; margin-top: -2px; }
 @media (max-width: 390px) { .sb-w.cmp .sb-amt small { padding-left: 37px; } }
+/* the contours never leave the hero (iPhone drew them over the card below) */
+.sb-hero { overflow: hidden; padding-bottom: 2px; }
+.sb-dia { overflow: hidden; }
+/* tilt: each contour drifts with the phone, the outer ones a little more; still with Reduce Motion */
+.sb-echo { transform: translate(calc(var(--tx, 0) * var(--dz, 0px)), calc(var(--ty, 0) * var(--dz, 0px))); will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .sb-echo { transform: none; } }
+.sz-age { color: var(--sb-mut); font-size: 13.5px; }
+.sb-hero.sz-tilt { width: auto; height: auto; transform: none; transform-style: flat; display: block; }
+.sb-cn { font-weight: 600; color: var(--sb-ink); }

@@ -71,5 +71,16 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 	</array>
 	
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.ecrinprotocol.wallet</string>
+			<key>CFBundleURLSchemes</key>
+			<array><string>ecrin</string></array>
+		</dict>
+	</array>
 </dict>
 </plist>

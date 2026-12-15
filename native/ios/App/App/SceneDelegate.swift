@@ -2,6 +2,9 @@ import UIKit
 import Capacitor
 import StoreKit
 import WebKit
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -32,6 +35,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        for c in URLContexts where c.url.scheme == "ecrin" { EcrinLivePlugin.open(c.url) }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 
@@ -44,6 +48,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 class EcrinViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(EcrinReviewPlugin())
+        bridge?.registerPluginInstance(EcrinLivePlugin())
         hideKeyboardBar()
         // No dark flash on opening: the app, and the page's very first paint, are already the wallet's colour.
         paintBehind()
@@ -121,5 +126,71 @@ public class EcrinReviewPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve()
         }
+    }
+}
+
+/// The Live Activity's data. The same type is declared in the EcrinLive extension: ActivityKit matches them by name.
+#if canImport(ActivityKit)
+@available(iOS 16.1, *)
+struct SafeWithdrawalAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        var amount: String; var network: String; var dest: String; var destIsName: Bool
+        var start: Date; var readyAt: Date; var count: Int; var link: String
+    }
+    var lang: String; var beta: Bool
+}
+#endif
+
+/// Starts, updates and ends Ecrin's Live Activity for the Safe's earliest waiting withdrawal. The wallet calls `sync`
+/// every time it reads the Safe; nothing here can move money.
+public class EcrinLivePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "EcrinLivePlugin"
+    public let jsName = "EcrinLive"
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "sync", returnType: CAPPluginReturnPromise)]
+
+    /// A link from the banner: handed to the wallet (now, and again once it has surely loaded after a cold start).
+    static func open(_ url: URL) {
+        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func v(_ k: String) -> String { q.first(where: { $0.name == k })?.value ?? "" }
+        var link = "https://ecrinprotocol.app/app?tab=vault"
+        if url.host == "cancel" { link += "&net=\(v("net"))&act=cancel-w&id=\(v("id"))&asset=\(v("asset"))" }
+        let js = "(window.ecrinOpenLink ? window.ecrinOpenLink('\(link)') : (window.__ecrinLink = '\(link)'));"
+        let run: () -> Void = {
+            for scene in UIApplication.shared.connectedScenes { guard let ws = scene as? UIWindowScene else { continue }
+                for w in ws.windows { if let vc = w.rootViewController as? CAPBridgeViewController { vc.webView?.evaluateJavaScript(js, completionHandler: nil) } } }
+        }
+        DispatchQueue.main.async(execute: run)
+    }
+
+    @objc func sync(_ call: CAPPluginCall) {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { call.resolve(["on": false]); return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { call.resolve(["on": false]); return }
+        let lang = call.getString("lang") ?? "en", beta = call.getBool("beta") ?? true
+        let running = Activity<SafeWithdrawalAttributes>.activities
+        guard let it = call.getObject("item") else {
+            Task { for a in running { await a.end(nil, dismissalPolicy: .immediate) }; call.resolve(["on": false]) }; return
+        }
+        let st = SafeWithdrawalAttributes.ContentState(
+            amount: it["amount"] as? String ?? "", network: it["network"] as? String ?? "", dest: it["dest"] as? String ?? "",
+            destIsName: it["destIsName"] as? Bool ?? false,
+            start: Date(timeIntervalSince1970: (it["start"] as? Double) ?? Date().timeIntervalSince1970),
+            readyAt: Date(timeIntervalSince1970: (it["readyAt"] as? Double) ?? Date().timeIntervalSince1970),
+            count: it["count"] as? Int ?? 1, link: it["link"] as? String ?? "ecrin://safe")
+        let content = ActivityContent(state: st, staleDate: st.readyAt.addingTimeInterval(3600))
+        Task {
+            if let a = running.first(where: { $0.attributes.lang == lang && $0.attributes.beta == beta }) {
+                await a.update(content)
+                for other in running where other.id != a.id { await other.end(nil, dismissalPolicy: .immediate) }
+            } else {
+                for a in running { await a.end(nil, dismissalPolicy: .immediate) }
+                do { _ = try Activity.request(attributes: SafeWithdrawalAttributes(lang: lang, beta: beta), content: content, pushType: nil) }
+                catch { call.resolve(["on": false, "error": error.localizedDescription]); return }
+            }
+            call.resolve(["on": true])
+        }
+        #else
+        call.resolve(["on": false])
+        #endif
     }
 }

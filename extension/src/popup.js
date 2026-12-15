@@ -343,6 +343,24 @@ async function home() {
   if (globalThis.ECRIN_WEB) pushCheck();
   if (S.offerBio) { S.offerBio = false; if (globalThis.ECRIN_WEB && bioPossible() && !S.bio) setTimeout(offerBio, 1400); }
 }
+/** iPhone: the Lock Screen / Dynamic Island Live Activity follows the Safe's earliest waiting withdrawal, and ends
+ *  when none is left. Only what the banner shows is sent: amount, network, short recipient, times. Never balances. */
+let liveKey = "";
+function liveSync() {
+  const LP = globalThis.Capacitor?.Plugins?.EcrinLive; if (!LP || globalThis.Capacitor?.getPlatform?.() !== "ios" || globalThis.ECRIN_DEMO) return;
+  const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean);
+  const pend = openRows().flatMap((r) => [...(r.v.main.withdrawals || []).map((x) => ({ ...x, a: "native", r })), ...(r.v.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r }))])
+    .filter((x) => x.readyAt != null).sort((x, y) => x.readyAt - y.readyAt || x.id - y.id);
+  const x = pend[0]; let item = null;
+  if (x) {
+    const N = NETS[x.r.k], unit = x.a === "usdc" ? "USDC" : N.unit, d = String(x.dest || ""), own = mine.includes(d) || mine.includes(d.toLowerCase());
+    const name = !own && d ? nameFor(x.r.k, d) : null, fr = S.lang === "fr";
+    item = { amount: S.hide ? "•••" : `${amt(x.amount, x.a)} ${unit}`, network: N.name, dest: own ? (fr ? "votre Wallet" : "your Wallet") : name || (d.length > 12 ? `${d.slice(0, 6)}…${d.slice(-4)}` : d),
+      destIsName: own || !!name, start: x.readyAt - (x.r.v.main.withdrawDelay || 86400), readyAt: x.readyAt, count: pend.length, link: `ecrin://cancel?net=${x.r.k}&id=${x.id}&asset=${x.a}` };
+  }
+  const key = JSON.stringify([item, S.lang]); if (key === liveKey) return; liveKey = key;
+  LP.sync({ item, lang: S.lang === "fr" ? "fr" : "en", beta: !STORE }).catch(() => { liveKey = ""; });
+}
 globalThis.ecrinOpenLink = (url) => { S.pendingLink = url; if (S.screen === "home") runLink(); };
 /** Opens what a Safe alert points at: the Safe, then "Cancel this withdrawal?" for that one withdrawal (or the rules
  *  for a waiting rule change). Cancelling is always one more tap here, never automatic from the notification. */
@@ -1873,7 +1891,7 @@ async function readNet(k, dev) {
 }
 function finishAll(rows, acct, mode, dev) {
   if (ACCT !== acct || S.mode !== mode) return; // switched account or networks while this was loading
-  S.all = rows; queueMicrotask(checkIncoming); saveSnap(rows);
+  S.all = rows; queueMicrotask(checkIncoming); saveSnap(rows); liveSync();
   loadExtras(dev);
   if (S.panel?.p === "all") { S.panel.rows = rows; renderPanel(); }
   if (S.panel?.p === "vault" || S.panel?.p === "rules" || S.panel?.p === "nets") renderPanel();

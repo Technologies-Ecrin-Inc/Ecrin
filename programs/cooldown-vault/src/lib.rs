@@ -111,6 +111,18 @@ pub mod cooldown_vault {
         Ok(())
     }
 
+    /// Makes a Safe opened before the strict options were added readable again. Those Safes keep stale bytes where
+    /// the two new settings now sit; when those bytes aren't a valid setting, nothing can read the Safe. This writes
+    /// both settings as off (they didn't exist when the Safe was written) and clears the stale bytes. Balance, rules,
+    /// withdrawals and changes are untouched. Only the owner can run it, and only on a Safe that can't be read:
+    /// a readable Safe is refused, so it can never be used to switch a strict setting off.
+    pub fn repair_vault(ctx: Context<RepairVault>) -> Result<()> {
+        let info = ctx.accounts.vault.to_account_info();
+        require_keys_eq!(*info.owner, crate::ID, VaultErr::NothingToRepair);
+        let mut data = info.try_borrow_mut_data()?;
+        repair_vault_bytes(&mut data, &ctx.accounts.owner.key())
+    }
+
     pub fn request_withdrawal(ctx: Context<OwnerOnly>, dest: Pubkey, amount: u64) -> Result<()> {
         // Paying the vault itself would take the amount off its books while the lamports stay: lost for good.
         require_keys_neq!(dest, ctx.accounts.vault.key(), VaultErr::WrongDestination);
@@ -577,6 +589,15 @@ pub struct OwnerOnly<'info> {
 }
 
 #[derive(Accounts)]
+pub struct RepairVault<'info> {
+    pub owner: Signer<'info>,
+    /// CHECK: read by hand in `repair_vault_bytes` (it can't be read as a VaultAccount, which is the point); its
+    /// address is the owner's vault PDA and the program owning it is checked in the instruction.
+    #[account(mut, seeds = [b"vault", owner.key().as_ref()], bump)]
+    pub vault: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
 pub struct OwnerSend<'info> {
     pub owner: Signer<'info>,
     #[account(mut, seeds = [b"vault", owner.key().as_ref()], bump = vault.bump)]
@@ -911,6 +932,33 @@ impl VaultAccount {
     }
 }
 
+/// A Safe as written before the strict options existed: every field of `VaultAccount` but the last two.
+#[derive(AnchorDeserialize)]
+#[allow(dead_code)]
+struct LegacyVault {
+    owner: Pubkey, bump: u8, balance: u64, withdraw_delay: i64, rule_delay: i64, daily_limit: Option<u64>,
+    locked_until: Option<i64>, guardian: Option<Pubkey>, trusted: Vec<Pubkey>, withdrawals: Vec<WithdrawalSlot>,
+    changes: Vec<ChangeSlot>, next_id: u32, spent_day: i64, spent_today: u64,
+}
+
+/// See `repair_vault`. Works on the account's bytes, so it can be tested with real devnet accounts.
+pub fn repair_vault_bytes(data: &mut [u8], owner: &Pubkey) -> Result<()> {
+    require!(data.len() > 8 && data[..8] == *VaultAccount::DISCRIMINATOR, VaultErr::NothingToRepair);
+    let mut rest: &[u8] = &data[8..];
+    let legacy = LegacyVault::deserialize(&mut rest).map_err(|_| error!(VaultErr::NothingToRepair))?;
+    require_keys_eq!(legacy.owner, *owner, VaultErr::NotOwner);
+    let end = data.len() - rest.len();
+    // the two settings' bytes, if both are a valid setting the Safe is readable: refuse (nothing to repair)
+    let valid = data.len() >= end + 2 && data[end] <= 1 && data[end + 1] <= 1;
+    require!(!valid, VaultErr::NothingToRepair);
+    require!(data.len() >= end + 2, VaultErr::NothingToRepair);
+    for b in data[end..].iter_mut() { *b = 0; }
+    // it must now read as a Safe, with both settings off
+    let v = VaultAccount::try_deserialize(&mut &data[..]).map_err(|_| error!(VaultErr::NothingToRepair))?;
+    require!(!v.trusted_waits && !v.no_exit && v.owner == *owner, VaultErr::NothingToRepair);
+    Ok(())
+}
+
 /// Ecrin's share of staking rewards, in basis points (800 = 8%), taken only from rewards when a stake comes back.
 pub const REWARD_FEE_BPS: u64 = 800;
 
@@ -1060,6 +1108,7 @@ pub enum VaultErr {
     #[msg("New deposits are paused for now. Withdrawals still work.")] DepositsPaused,
     #[msg("Trusted sends wait too in this Safe: request a withdrawal")] TrustedWaits,
     #[msg("This Safe has no emergency exit: the guardian can't release early")] NoExit,
+    #[msg("This Safe doesn't need a repair")] NothingToRepair,
 }
 
 fn err(e: rules::VaultError) -> anchor_lang::error::Error {
@@ -1072,4 +1121,65 @@ fn err(e: rules::VaultError) -> anchor_lang::error::Error {
         E::InvalidValue => VaultErr::InvalidValue, E::Overflow => VaultErr::Overflow,
         E::TrustedWaits => VaultErr::TrustedWaits, E::NoExit => VaultErr::NoExit,
     }.into()
+}
+
+#[cfg(test)]
+mod repair_tests {
+    use super::*;
+    fn fixtures() -> Vec<(String, Vec<u8>)> {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
+        let mut v: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().map_or(false, |x| x == "bin"))
+            .map(|p| (p.file_name().unwrap().to_string_lossy().to_string(), std::fs::read(&p).unwrap())).collect();
+        v.sort(); v
+    }
+    fn owner(d: &[u8]) -> Pubkey { Pubkey::new_from_array(d[8..40].try_into().unwrap()) }
+
+    /// Every real devnet Safe: the unreadable ones become readable with the same balance, rules and queues; the
+    /// readable ones are refused and left exactly as they were.
+    #[test]
+    fn repairs_only_unreadable_safes() {
+        let (mut fixed, mut refused) = (0, 0);
+        for (name, d) in fixtures() {
+            let before = VaultAccount::try_deserialize(&mut &d[..]);
+            let mut m = d.clone();
+            let r = repair_vault_bytes(&mut m, &owner(&d));
+            if before.is_ok() {
+                assert!(r.is_err(), "{name}: a readable Safe must be refused"); assert_eq!(m, d, "{name}: untouched"); refused += 1;
+            } else {
+                assert!(r.is_ok(), "{name}: should be repaired: {r:?}");
+                let a = VaultAccount::try_deserialize(&mut &m[..]).unwrap();
+                let l = LegacyVault::deserialize(&mut &d[8..]).unwrap();
+                assert_eq!((a.owner, a.balance, a.withdraw_delay, a.rule_delay, a.daily_limit, a.locked_until, a.guardian), (l.owner, l.balance, l.withdraw_delay, l.rule_delay, l.daily_limit, l.locked_until, l.guardian), "{name}");
+                assert_eq!((a.trusted.len(), a.withdrawals.len(), a.changes.len(), a.next_id, a.spent_day, a.spent_today), (l.trusted.len(), l.withdrawals.len(), l.changes.len(), l.next_id, l.spent_day, l.spent_today), "{name}");
+                assert!(!a.trusted_waits && !a.no_exit, "{name}: settings off");
+                fixed += 1;
+            }
+        }
+        println!("repaired {fixed}, refused {refused}");
+        assert!(fixed >= 1 && refused >= 1);
+    }
+
+    /// Someone else can't repair your Safe.
+    #[test]
+    fn only_the_owner() {
+        for (name, d) in fixtures() {
+            if VaultAccount::try_deserialize(&mut &d[..]).is_ok() { continue; }
+            let mut m = d.clone();
+            assert!(repair_vault_bytes(&mut m, &Pubkey::new_unique()).is_err(), "{name}");
+            assert_eq!(m, d);
+        }
+    }
+
+    /// A Safe with a strict setting on can never have it switched off by a repair.
+    #[test]
+    fn never_switches_a_strict_setting_off() {
+        for (_, d) in fixtures() {
+            let Ok(mut v) = VaultAccount::try_deserialize(&mut &d[..]) else { continue };
+            v.trusted_waits = true; v.no_exit = true;
+            let mut m = vec![0u8; d.len().max(8 + 8 + VaultAccount::INIT_SPACE)];
+            let mut w: &mut [u8] = &mut m; v.try_serialize(&mut w).unwrap();
+            let before = m.clone();
+            assert!(repair_vault_bytes(&mut m, &v.owner).is_err()); assert_eq!(m, before);
+        }
+    }
 }

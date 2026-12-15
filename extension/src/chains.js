@@ -148,6 +148,10 @@ function solEngine({ web3, acct, N, dev }) {
 
   async function run(...ixs) {
     const list = (await Promise.all(ixs.flat())).flat();
+    // a Safe from before the program's last update may need a one-time repair first: same transaction, nothing to do
+    if (programId && list.some((i) => i.programId?.equals?.(client.programId))) {
+      const v = await client.fetchVault(me).catch(() => null); if (v?.needsRepair) list.unshift(await client.build.repairVault(me));
+    }
     const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
     const tx = new web3.Transaction({ feePayer: me, blockhash, lastValidBlockHeight }).add(...list);
     tx.sign(kp);

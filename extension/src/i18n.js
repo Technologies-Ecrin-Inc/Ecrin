@@ -797,3 +797,5 @@ Object.assign(FR, { "Cancel this withdrawal?": "Annuler ce retrait ?", "Cancel w
 FR_RE.push([/^(.+) on (.+) is waiting to leave your Safe\. Cancel it\? The money stays in your Safe\.$/, "$1 sur $2 attend de quitter votre Safe. L'annuler ? L'argent reste dans votre Safe."]);
 Object.assign(FR, { "Cancel withdrawal": "Annuler le retrait" });
 FR_RE.push([/^Withdrawal · (.+)$/, "Retrait · $1"], [/^ready (.+)$/, "prêt $1"]);
+Object.assign(FR, { "Your Safe needed a one-time update to work with the latest version. Try again: Ecrin now includes it.": "Votre Safe avait besoin d'une mise à jour unique pour fonctionner avec la dernière version. Réessayez : Ecrin l'inclut maintenant.",
+  "The network refused this, so nothing was sent. Try again in a moment.": "Le réseau a refusé, donc rien n'a été envoyé. Réessayez dans un instant." });

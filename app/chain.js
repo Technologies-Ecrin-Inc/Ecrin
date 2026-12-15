@@ -35,7 +35,10 @@ export function explainError(err) {
   if (/User rejected|rejected the request/i.test(text)) return { code: "Rejected", message: "You cancelled it in your wallet." };
   if (/no record of a prior credit|AccountNotFound/i.test(text)) return { code: "NoSol", message: "This wallet has no SOL yet. You need a little to pay the network fee: use Receive to get free test SOL." };
   if (/insufficient lamports|insufficient funds for fee|0x1\b/i.test(text)) return { code: "NoSol", message: "Your wallet doesn't have enough SOL for this (and the fee)." };
-  return { code: "Unknown", message: text.slice(0, 200) };
+  // the framework's own account errors (0xbbb, 3003 and around): a Safe the program can't read yet
+  if (num >= 3000 && num < 4000) return { code: "SafeUpdate", message: "Your Safe needed a one-time update to work with the latest version. Try again: Ecrin now includes it." };
+  // anything else stays off the screen (it goes to crash reports): say what happened, plainly
+  return { code: "Unknown", message: "The network refused this, so nothing was sent. Try again in a moment.", detail: text.slice(0, 400) };
 }
 
 // ------------------------------------------------------------------ borsh, by hand
@@ -121,6 +124,8 @@ export function createClient({ web3, connection, programId }) {
     proposeChange: (o, change) => { const w = new W(); writeChange(w, change); return ix("propose_change", w.out(), owner(o)); },
     cancelChange: (o, id) => ix("cancel_change", new W().u32(id).out(), owner(o)),
     applyChange: (caller, vaultOwner, id) => ix("apply_change", new W().u32(id).out(), [meta(caller, true, false), meta(vaultAddress(vaultOwner), false, true)]),
+    /** Makes a Safe written before the strict options readable again (see the program's repair_vault). */
+    repairVault: (o) => ix("repair_vault", new Uint8Array(0), owner(o)),
     guardianApproveChange: (guardian, vaultOwner, id) => ix("guardian_approve_change", new W().u32(id).out(), [meta(guardian, true, false), meta(vaultAddress(vaultOwner), false, true)]),
   };
 
@@ -141,6 +146,9 @@ export function createClient({ web3, connection, programId }) {
     v.withdrawals = r.vec(() => ({ id: r.u32(), amount: r.u64(), dest: r.key(), readyAt: r.i64() }));
     v.changes = r.vec(() => ({ id: r.u32(), change: readChange(r), readyAt: r.i64() }));
     v.nextId = r.u32(); v.spentDay = r.i64(); v.spentToday = r.u64();
+    // the strict options sit last; a Safe written before they existed may hold stale bytes there, which the program
+    // can't read until it is repaired (the wallet adds the repair to the next transaction)
+    try { const a = r.u8(), b = r.u8(); v.trustedWaits = a === 1; v.noExit = b === 1; v.needsRepair = a === undefined || b === undefined || a > 1 || b > 1; } catch (_) { v.needsRepair = true; }
     v.available = Math.max(0, v.balance - v.withdrawals.reduce((s, w) => s + w.amount, 0));
     return v;
   }

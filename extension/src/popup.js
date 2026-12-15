@@ -748,6 +748,20 @@ async function betCheck(host) {
   if (left <= 0) { betWait[host] = Date.now() + 600_000; await local.set({ betWait }); }
   return false;
 }
+function askName(title, { ok = "Save", place = "Name" } = {}) {
+  return new Promise((done) => {
+    const w = document.createElement("div"); w.className = "ask-w";
+    w.innerHTML = `<div class="ask-bg"></div><div class="ask" role="dialog" aria-modal="true"><i class="sheet-h"></i><b class="ask-t">${esc(trText(title, S.lang))}</b>
+      <input class="ask-in" maxlength="24" autocomplete="off" placeholder="${esc(trText(place, S.lang))}"/>
+      <button class="btn xl primary" data-ok>${esc(trText(ok, S.lang))}</button><button class="btn xl ghost" data-no>${esc(trText("Cancel", S.lang))}</button></div>`;
+    (document.querySelector(".device") || document.body).append(w); haptic();
+    const inp = w.querySelector(".ask-in"); requestAnimationFrame(() => { w.classList.add("in"); setTimeout(() => inp.focus(), 250); });
+    const end = (v) => { w.classList.remove("in"); setTimeout(() => w.remove(), 320); done(v); };
+    const submit = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return haptic("err"); } end(v); };
+    w.querySelector("[data-ok]").onclick = submit; inp.onkeydown = (e) => { if (e.key === "Enter") submit(); };
+    w.querySelector("[data-no]").onclick = () => end(null); w.querySelector(".ask-bg").onclick = () => end(null);
+  });
+}
 function ask(text, { ok = "Continue", danger = false, title = "" } = {}) {
   return new Promise((done) => {
     const w = document.createElement("div"); w.className = "ask-w";
@@ -2245,10 +2259,12 @@ function reportHTML() {
 /** One activity in full: what, how much, who, when, where, and the explorer link. */
 function txdView() {
   const r = S.actShown?.[S.panel.i]; if (!r) return `${phead("Details")}<p class="fine pad">This item isn't available anymore.</p>`;
-  const { e, title, ic, cls } = r, N = NETS[e.k] || NETS.sol, unit = e.sym || (e.a === "usdc" ? "USDC" : N.unit);
+  const { e, ic, cls } = r, N = NETS[e.k] || NETS.sol, unit = e.sym || (e.a === "usdc" ? "USDC" : N.unit);
   const val = e.n ? (e.a === "usdc" ? e.n / USDC_BASE : e.t === "tsend" ? e.n : e.n / BASE) : null, usd = usdOfEntry(e);
   // Only sends and receives carry an address: a swap's "to" is a coin, a bridge's is a network.
   const addrs = ["send", "tsend", "recv"].includes(e.t), who = addrs ? e.to || e.from : null, whoName = who ? nameFor(e.k, who) : null;
+  // a contact saved from this screen names the header at once
+  const title = whoName && e.t === "send" ? `Sent to ${esc(whoName)}` : whoName && e.t === "recv" ? `Received from ${esc(whoName)}` : r.title;
   const rowA = (label, a) => `<div><span>${label}</span><b class="mono wrap">${whoName && a === who ? `${esc(whoName)}<br/>` : ""}${esc(a)} <button class="ib sm" data-act="copy" data-v="${esc(a)}" aria-label="Copy">${I.copy}</button></b></div>`;
   return `${phead("Details")}
     <div class="txd-hero"><span class="act-ico lg ${cls}">${ic}</span><b>${title}</b>
@@ -2261,9 +2277,35 @@ function txdView() {
       ${addrs ? `${e.to ? rowA("To", e.to) : ""}${e.from ? rowA("From", e.from) : ""}` : e.t === "swap" ? `<div><span>Swapped</span><b>${esc(e.from || "")} → ${esc(e.to || "")}</b></div>` : e.t === "bridge" ? `${e.amt ? `<div><span>You paid</span><b>${esc(String(e.amt))} ${esc(e.sym || "")}</b></div>` : ""}${e.got != null ? `<div><span>You got</span><b>≈ ${bxShort(e.got)} ${esc(e.toSym || "")}</b></div>` : ""}${e.to && (!e.toK || e.toK !== e.k) ? `<div><span>To network</span><b>${esc(e.to)}</b></div>` : ""}` : ""}
       ${e.origin ? `<div><span>Website</span><b>${esc(host(e.origin))}</b></div>` : ""}
       ${e.sig ? `<div><span>Transaction</span><b class="mono">${short(e.sig)} <button class="ib sm" data-act="copy" data-v="${esc(e.sig)}" aria-label="Copy">${I.copy}</button></b></div>` : ""}
+      ${who && !whoName && N.fam ? `<button class="txd-add" data-act="txd-save" data-a="${esc(who)}" data-f="${N.fam}">${I.plus}<span>Add to contacts</span></button>` : ""}
     </div>
-    ${who && !whoName && N.fam ? `<div class="book-save txd-save"><input data-bookname placeholder="Save this address as a contact" maxlength="24" autocomplete="off"/><button class="btn sm" data-act="txd-save" data-a="${esc(who)}" data-f="${N.fam}">Save</button></div>` : ""}
     ${e.sig && N.explorer("tx", e.sig) ? `<div class="pfoot"><a class="btn xl" href="${N.explorer("tx", e.sig)}" target="_blank">${I.ext}View on the explorer</a></div>` : ""}`;
+}
+
+function ptxView() {
+  const P = S.panel, list = S.pendingTx || [];
+  // follow the transaction through Speed up (a new hash replaces the old one, same nonce)
+  let r = list.find((x) => x.hash === P.h); if (r) { const last = pendingNow().find((x) => x.k === r.k && x.nonce === r.nonce); if (last) { r = last; P.h = last.hash; } }
+  if (!r) { const ok = P.last !== "failed";
+    return `${phead("Details")}<div class="txd-hero"><span class="act-ico lg ${ok ? "out" : ""}">${ok ? I.check : I.warn}</span><b>${ok ? "It went through" : "It failed"}</b><small>${ok ? "You'll find it in Activity." : "Nothing was sent but its fee."}</small></div>
+      <div class="pfoot"><button class="btn xl" data-act="close">Done</button></div>`; }
+  P.r = r; const N = NETS[r.k] || {}, v = BigInt(r.value || "0"), plain = v > 0n && (!r.data || r.data === "0x"), fee = BigInt(r.gasLimit || "0") * BigInt(r.maxFee || "0");
+  const toName = r.to ? nameFor(r.k, r.to) : null, mins = Math.max(0, Math.round((Date.now() - r.at) / 60000)), url = N.explorer?.("tx", r.hash);
+  const title = r.mode === "cancel" ? "Cancelling" : plain ? `Sending to ${toName ? esc(toName) : short(r.to)}` : "Transaction";
+  return `${phead("Details")}
+    <div class="txd-hero"><span class="act-ico lg out pend-ico"><i class="spin"></i></span><b>${title}</b>
+      ${plain && r.mode !== "cancel" ? `<span class="txd-amt out">−${amt(Number(v / 1_000_000_000n), "native")} ${esc(N.unit || "")}</span>` : ""}</div>
+    <div class="txd-steps"><span class="ts on"><i></i>Submitted</span><span class="ts-l pend"></span><span class="ts"><i></i>Confirmed</span></div>
+    <div class="tk-info txd-card">
+      <div><span>Status</span><b><span class="st-pill pend">${r.mode === "speed" ? "Pending · sped up" : r.mode === "cancel" ? "Cancelling" : "Pending"}</span></b></div>
+      <div><span>Sent</span><b>${mins ? `${mins} min ago` : "Just now"}</b></div>
+      <div><span>Network</span><b>${esc(`${N.name || ""} ${N.net || ""}`.trim())}</b></div>
+      ${r.to && r.mode !== "cancel" ? `<div><span>To</span><b class="mono wrap">${toName ? `${esc(toName)}<br/>` : ""}${esc(r.to)} <button class="ib sm" data-act="copy" data-v="${esc(r.to)}" aria-label="Copy">${I.copy}</button></b></div>` : ""}
+      ${fee ? `<div><span>Fee, at most</span><b>${bxNum(Number(fee) / 1e18, `${r.k}:native`)} ${esc(N.unit || "")}</b></div>` : ""}
+      <div><span>Transaction</span><b class="mono">${short(r.hash)} <button class="ib sm" data-act="copy" data-v="${esc(r.hash)}" aria-label="Copy">${I.copy}</button></b></div>
+    </div>
+    <div class="pfoot ptx-foot">${r.mode === "cancel" ? "" : `<div class="mo-acts"><button class="btn xl" data-act="tx-speed" data-h="${r.hash}">Speed up</button><button class="btn xl" data-act="tx-cancel" data-h="${r.hash}">Cancel</button></div>`}
+      ${url ? `<a class="btn xl ghost" href="${url}" target="_blank">${I.ext}View on the explorer</a>` : ""}</div>`;
 }
 
 // ------------------------------------------------------------------ contacts
@@ -2302,6 +2344,7 @@ async function checkPending() {
       // landed (or another copy with the same nonce did): this nonce is finished
       S.pendingTx = (S.pendingTx || []).filter((x) => !(x.k === r.k && x.nonce === r.nonce)); changed = true;
       if (st === "failed") toast(`A transaction failed on ${NETS[r.k]?.name || "the network"}. Nothing was sent but its fee.`, "err");
+      if (S.panel?.p === "ptx" && S.panel.r?.k === r.k && S.panel.r?.nonce === r.nonce) { S.panel.last = st; renderPanel(); }
     } catch (_) { /* try again next time */ }
   }
   if (changed) { local.set({ pendingTx: S.pendingTx }); refresh(); loadActivity(); }
@@ -2313,7 +2356,7 @@ function pendingRows() {
   const t = Date.now();
   return `<section class="list pend-l">${list.map((r) => { const N = NETS[r.k] || {}, v = BigInt(r.value || "0"), mins = Math.max(0, Math.round((t - r.at) / 60000));
     const what = r.mode === "cancel" ? "Cancelling" : v > 0n && (!r.data || r.data === "0x") ? `Sending ${amt(Number(v / 1_000_000_000n), "native")} ${N.unit}` : "Transaction";
-    return `<div class="arow pend-r"><span class="pend-sp"><i class="spin"></i></span><span class="ar-t"><b>${esc(what)}</b><small>Pending · ${esc(N.name || "")} · ${mins ? `${mins} min` : "just now"}${r.mode === "speed" ? " · sped up" : ""}</small></span>
+    return `<div class="arow pend-r" data-act="ptx" data-h="${r.hash}" role="button" tabindex="0"><span class="pend-sp"><i class="spin"></i></span><span class="ar-t"><b>${esc(what)}</b><small>Pending · ${esc(N.name || "")} · ${mins ? `${mins} min` : "just now"}${r.mode === "speed" ? " · sped up" : ""}</small></span>
       ${r.mode === "cancel" ? "" : `<span class="pend-b"><button class="btn sm" data-act="tx-speed" data-h="${r.hash}">Speed up</button><button class="btn sm" data-act="tx-cancel" data-h="${r.hash}">Cancel</button></span>`}</div>`; }).join("")}</section>`;
 }
 function activityList() {
@@ -2447,7 +2490,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -2516,8 +2559,8 @@ function sendMax() { const a = S.panel.asset; return a === "native" ? Math.max(0
 /** An address in one piece, its first and last four characters stressed (what people check). */
 const addrGroups = (a) => `<b>${esc(a.slice(0, 4))}</b>${esc(a.slice(4, -4))}<b>${esc(a.slice(-4))}</b>`;
 /** The network fee for a send, in the coin and in your currency; EVM networks ask the network for today's price. */
-function sendFee(a) {
-  const N = NETS[S.net], sp = S.panel?.speed || "normal", k = `${S.net}:${a}:${sp}`, c = (S.feeEst ||= {})[k];
+function sendFee(a, speed) {
+  const N = NETS[S.net], sp = speed || S.panel?.speed || "normal", k = `${S.net}:${a}:${sp}`, c = (S.feeEst ||= {})[k];
   if (N.fam === "evm") {
     // what it will most likely cost at this speed (posting fee included on Base and Optimism), and the most it can
     const q = ENG?.feeQuote ? (x) => ENG.feeQuote(a, sp).then((v) => x(v)) : (x) => ENG.feeEstimate(a).then((v) => x({ expect: v, max: v }));
@@ -2529,6 +2572,11 @@ function sendFee(a) {
   return m ? { coin: `≈ ${m[1]} ${m[2]}`, usd: px != null && m[2] === N.unit ? Number(m[1]) * px : null } : { coin: ENG?.feeText?.() || "", usd: null };
 }
 const feeLine = (a) => { const f = sendFee(a); return `<div class="snd-meta">${f ? `<div><span>Network fee</span><b>${f.coin}${f.usd != null ? ` <small>${f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)}</small>` : ""}</b></div>` : ""}<div><span>Arrives</span><b>${arrives()}</b></div></div>`; };
+/** How long a send at this speed usually takes: Ethereum itself makes a block every 12 s, the others in seconds. */
+function speedEta(k, sp) {
+  const l1 = [1, 11155111, 560048].includes(Number(NETS[k]?.chainId));
+  return l1 ? { slow: "about 1 min", normal: "about 30 s", fast: "about 15 s" }[sp] : { slow: "under a minute", normal: "a few seconds", fast: "a few seconds" }[sp];
+}
 /** How long a send takes to land, said plainly: the network's usual confirmation time. */
 function arrives(k = S.net) {
   const N = NETS[k] || {};
@@ -2563,8 +2611,10 @@ function sendView() {
           ${P.tag ? `<div><dt>Destination tag</dt><dd class="mono">${esc(P.tag)}</dd></div>` : ""}
           <div><dt>Network</dt><dd>${NETS[S.net].name} ${NETS[S.net].net}<small class="rev-eta">Arrives ${arrives()}</small></dd></div>
           ${(() => { const u = usdOf(units, a), f = sendFee(a); return u != null ? `<div class="rev-tot"><dt>Total</dt><dd>${money(u + (f?.usd || 0))}<small>${fig(amt(units, a))} ${A(a).unit} + network fee</small></dd></div>` : ""; })()}
-          <div><dt>Network fee</dt><dd>${NETS[S.net].fam === "evm" ? `<span class="seg fee-seg">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => `<button data-act="speed" data-v="${k}" aria-pressed="${(P.speed || "normal") === k}">${l}</button>`).join("")}</span>${(() => { const f = sendFee(a); return f ? `<small class="fee-q">${f.coin}${f.usd != null ? ` · ${f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)}` : ""}${f.max != null && f.max > f.v * 1.15 ? ` · at most ${bxNum(f.max, `${S.net}:native`)} ${NETS[S.net].unit}` : ""}</small>` : ""; })()}` : e.feeText()}</dd></div>
+          ${NETS[S.net].fam === "evm" ? "" : `<div><dt>Network fee</dt><dd>${e.feeText()}</dd></div>`}
         </dl>
+        ${NETS[S.net].fam === "evm" ? `<div class="fee-rows" role="radiogroup" aria-label="Network fee">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => { const f = sendFee(a, k), on = (P.speed || "normal") === k;
+          return `<button class="fee-row${on ? " on" : ""}" data-act="speed" data-v="${k}" role="radio" aria-checked="${on}"><span class="fr-t"><b>${l}</b><small>${speedEta(S.net, k)}</small></span><span class="fr-v">${f ? `<b>${f.coin.replace("≈ ", "")}</b><small>${f.usd != null ? (f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)) : "&nbsp;"}</small>` : `<b class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b>`}</span></button>`; }).join("")}</div>` : ""}
         ${self ? `<p class="warn-n">That's your own address.</p>` : P.lookalike ? lookalikeNote(P) : P.newTo ? `<p class="warn-n">${I.shield}<span>You've never sent to this address from Ecrin. Check the first and last characters against where you copied it.</span></p>` : ""}
       </div>
       ${P.coolUntil > Date.now() ? `<div class="cool"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="cl-p" cx="20" cy="20" r="17" style="stroke-dashoffset:${(106.8 * (P.coolUntil - Date.now())) / (S.guard.cool * 1000)}"/></svg><span><b data-cool>${Math.ceil((P.coolUntil - Date.now()) / 1000)}s</b><small>Cooling-off pause for big sends. Take a breath: is this really who you think it is?</small></span></div>` : ""}
@@ -3747,7 +3797,7 @@ const actions = {
   "tb-home": () => { if (S.panel) return closePanel(); $("#root").scrollTo({ top: 0, behavior: "smooth" }); },
   "bx-more": () => { const P = S.panel; if (!P) return; P.qOpen = !P.qOpen; renderPanel(); },
   "tb-go": (el) => { if (S.panel?.p === el.dataset.p) return; if (S.panel) { S.panel = null; $("#panel").innerHTML = ""; } openPanel(el.dataset.p); },
-  speed: async (el) => { const P = S.panel; P.speed = el.dataset.v; renderPanel(); try { const e = await eng(); P.reserve = await e.reserve(P.asset, P.speed); renderPanel(); } catch (_) {} },
+  speed: async (el) => { const P = S.panel; P.speed = el.dataset.v; haptic("select"); patchPanel(); try { const e = await eng(); P.reserve = await e.reserve(P.asset, P.speed); renderPanel(); } catch (_) {} },
   palert: async (el) => { S.palerts = { ...(S.palerts || {}), [el.dataset.cg]: Number(el.dataset.v) }; await local.set({ palerts: S.palerts }); paSyncMove(el.dataset.cg, Number(el.dataset.v)); renderPanel(); checkPriceAlerts(); },
   "palert-notify": async () => {
     try { await Notification.requestPermission(); } catch (_) {}
@@ -3784,7 +3834,8 @@ const actions = {
     } catch (_) { stop(); toast("Allow the camera to scan a QR code.", "err"); }
   },
   txd: (el) => openPanel("txd", { i: el.dataset.i }),
-  "txd-save": async (el) => { const n = ($("#panel [data-bookname]")?.value || "").trim(); if (!n) return toast("Give the contact a name.", "err"); const f = el.dataset.f; S.book[f] = { ...(S.book[f] || {}), [el.dataset.a]: n }; await local.set({ book: S.book }); toast(`Saved as ${n}`, "win"); renderPanel(); },
+  ptx: (el) => openPanel("ptx", { h: el.dataset.h }),
+  "txd-save": async (el) => { const n = await askName("Add to contacts"); if (!n) return; const f = el.dataset.f; S.book[f] = { ...(S.book[f] || {}), [el.dataset.a]: n }; await local.set({ book: S.book }); toast(`Saved as ${n}`, "win"); renderPanel(); },
   "ct-add": async () => {
     const n = ($("[data-ctname]")?.value || "").trim(), a = ($("[data-ctaddr]")?.value || "").trim(), f = famOfAddr(a);
     S.panel.n = n; S.panel.a = a;
@@ -6821,7 +6872,10 @@ function upgradeCard() {
       <small class="sx-mut">${ready ? "The wait is over. Finish to move everything into your new Safe, with your rules." : `Everything is on its way to your Wallet (${andList(ups.map((u) => NETS[u.k].name))}), waiting your usual delay. You can cancel the whole time.`}</small>
       <div class="sx-row sz-foot">${ready ? `<button class="sz-b pri" data-act="up-finish">Finish the upgrade</button>` : `<button class="sz-b" data-act="up-cancel">Cancel the upgrade</button>`}</div></article>`;
   }
-  const nets = upNets(); if (!nets.length) return "";
+  const nets = upNets();
+  if (!nets.length) { const vs = openVaults(); if (!vs.length || vs.some((r) => r.v?.v2)) return "";
+    const names = andList([...new Set(vs.map((r) => NETS[r.k].name))]);
+    return `<p class="fine up-none">${I.shield}<span>Safe v2 (rescue key, watcher, lost access protection) isn't on ${esc(names)} yet.</span></p>`; }
   return `<article class="sx-card rs-card up-card"><div class="sx-row"><span class="sx-k">Upgrade your Safe</span><i class="qr-badge">Safe v2</i></div>
     <small class="sx-mut">Get a quantum-ready rescue key, a watcher and lost access protection. Your coins move to the new Safe after your usual delay, and you can cancel until then.</small>
     <div class="sx-row sz-foot"><button class="sz-b pri" data-act="up-start">Upgrade</button></div></article>`;
@@ -6908,7 +6962,7 @@ function rulesView() {
   const intro = (t) => `<p class="p-intro">${t}</p>`;
   const trusted = vs.flatMap((r) => (r.v.main.trusted || []).map((a) => [famOf(r.k), String(a)])).filter((x, i, a) => a.findIndex((y) => y[1] === x[1]) === i);
   const pending = vs.flatMap((r) => (r.v.main.changes || []).map((c) => ({ ...c, k: r.k })));
-  const label = (c) => ({ SetWithdrawDelay: `Delay → ${delay(c.value)}`, SetRuleDelay: `Rule delay → ${delay(c.value)}`, SetDailyLimit: `Daily limit → ${c.value ? amt(Number(c.value), "native") : "none"}`, SetLockedUntil: "Lock date", SetGuardian: `Guardian → ${c.value ? short(String(c.value)) : "none"}`, AddTrusted: `Trust ${short(String(c.value))}`, RemoveTrusted: `Remove ${short(String(c.value))}`, SetTrustedWaits: c.value ? "Trusted sends wait: on" : "Trusted sends wait: off", SetNoExit: c.value ? "No emergency exit: on" : "No emergency exit: off", SetWatcher: c.value ? `Watcher → ${short(String(c.value))}` : "Remove watcher", SetHeir: c.value ? `Lost access · ${months(c.value.inactivity)}` : "Remove lost access protection", SetRescueKey: c.value ? "New rescue key" : "Remove rescue key" }[c.kind] || c.kind);
+  const label = (c) => ({ SetWithdrawDelay: `Withdrawal delay: ${delay(m.withdrawDelay)} → ${delay(c.value)}`, SetRuleDelay: `Rule delay → ${delay(c.value)}`, SetDailyLimit: `Daily limit → ${c.value ? amt(Number(c.value), "native") : "none"}`, SetLockedUntil: "Lock date", SetGuardian: `Guardian → ${c.value ? short(String(c.value)) : "none"}`, AddTrusted: `Trust ${short(String(c.value))}`, RemoveTrusted: `Remove ${short(String(c.value))}`, SetTrustedWaits: c.value ? "Trusted sends wait: on" : "Trusted sends wait: off", SetNoExit: c.value ? "No emergency exit: on" : "No emergency exit: off", SetWatcher: c.value ? `Watcher → ${short(String(c.value))}` : "Remove watcher", SetHeir: c.value ? `Lost access · ${months(c.value.inactivity)}` : "Remove lost access protection", SetRescueKey: c.value ? "New rescue key" : "Remove rescue key" }[c.kind] || c.kind);
   // Strict options exist only on Safes opened on contracts that have them (for now: the newest Sui Safe).
   const sv = vs.filter((r) => r.v.main.strict), stOn = (key) => sv.length > 0 && sv.every((r) => r.v.main.strict[key]);
   // Safe v2's people and keys, read from the first Safe on v2 (they're set on every v2 network together).
@@ -6972,7 +7026,7 @@ function rulesView() {
   const row = (k, ic, title, v) => `<button class="srow" data-act="rule-open" data-k="${k}"><span>${ic}${title}</span><span class="sv">${esc(v)} ${I.arrow}</span></button>`;
   const gSet = gFams.filter((f) => guard(f)).length;
   return `${phead("Rules")}${busy}
-    ${intro("For your Safe.")}
+    <div class="rl-who"><span class="rl-coins">${[...new Set(vs.map((r) => r.k))].slice(0, 4).map((k) => coin(k)).join("")}</span><b>${vs.length === 1 ? `${esc(NETS[vs[0].k].name)} Safe` : `Your Safe on ${esc(names)}`}</b></div>
     <div class="sets">
       ${row("delay", I.clock, "Withdrawal delay", delay(m.withdrawDelay))}
       ${row("limit", I.out, "Daily limit", (() => { const l = vs.map(fmtLim).filter((x, i, a) => a.indexOf(x) === i); return l.length > 2 ? `${vs.filter((r) => r.v.main.dailyLimit).length} set` : l.join(" · "); })())}
@@ -6992,7 +7046,7 @@ function rulesView() {
       // The same change made on several networks is one row: one Apply, one Cancel for all of them.
       const groups = []; for (const c of pending) { const key = label(c.change); let g = groups.find((x) => x.key === key); if (!g) groups.push((g = { key, items: [] })); g.items.push(c); }
       return groups.map((g) => { const at = Math.max(...g.items.map((c) => c.readyAt)), ready = at <= t, list = g.items.map((c) => `${c.k}:${c.id}`).join(","), n = g.items.length;
-        return `<div class="wrow ${ready ? "ready" : ""}"><span class="cstack">${coin(g.items[0].k)}${n > 1 ? `<span class="cmini wr-n">${n}</span>` : ""}</span><span class="wr-t"><b>${esc(g.key)}</b><small>${n > 1 ? `${n} networks` : NETS[g.items[0].k].name}</small></span><span class="wr-r"><b class="cd">${ready ? "Ready" : dur(at - t)}</b>${ready ? `<button class="btn sm primary" data-act="rc-apply" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Apply</button>` : ""}<button class="btn sm danger" data-act="rc-cancel" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Cancel</button></span></div>`; }).join(""); })()}</section>` : ""}`;
+        return `<div class="wrow ${ready ? "ready" : ""}"><span class="cstack">${coin(g.items[0].k)}${n > 1 ? `<span class="cmini wr-n">${n}</span>` : ""}</span><span class="wr-t"><b>${esc(g.key)}</b><small>${n > 1 ? `${n} networks` : NETS[g.items[0].k].name} · <span class="wr-st">${ready ? "Ready to apply" : `in ${dur(at - t)}`}</span></small></span><span class="wr-r">${ready ? `<button class="btn sm primary" data-act="rc-apply" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Apply</button>` : ""}<button class="btn sm wr-x" data-act="rc-cancel" data-list="${list}" data-ck="${esc(chKey(g.items[0].change))}">Cancel</button></span></div>`; }).join(""); })()}</section>` : ""}`;
 }
 
 // Android's back button and back gesture (the app asks this first): close what's on top, like the ‹ arrow.

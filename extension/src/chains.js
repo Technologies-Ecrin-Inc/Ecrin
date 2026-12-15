@@ -380,11 +380,29 @@ function evmEngine({ ethers, acct, N, dev }) {
    * covers the network's base fee doubling, so even a Slow send doesn't get stuck. `expect` is the per-gas price you
    * will most likely pay (base fee + tip), `max` the most it can cost.
    */
+  // What the last 20 blocks actually paid as a tip (cheap 10%, typical 50%, top 90%), as MetaMask's Low / Market /
+  // Aggressive do. Kept apart so the three speeds always differ: Normal at least 25% over Slow, Fast at least 50% over
+  // Normal. Cached for 10 s, so switching speeds doesn't ask the network again.
+  let tipsAt = 0, tipsP = null;
+  async function tips(fallback) {
+    if (tipsP && Date.now() - tipsAt < 10_000) return tipsP;
+    tipsAt = Date.now();
+    tipsP = provider.send("eth_feeHistory", ["0x14", "latest", [10, 50, 90]]).then((h) => {
+      const col = (i) => { const v = (h.reward || []).map((r) => BigInt(r[i] || "0x0")).filter((x) => x > 0n).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); return v.length ? v[v.length >> 1] : 0n; };
+      return [col(0), col(1), col(2)];
+    }).catch(() => [0n, 0n, 0n]).then(([lo, mid, hi]) => {
+      const f = fallback > 0n ? fallback : 1_000_000n;
+      const slow = lo > 0n ? lo : (f * 8n) / 10n || 1n;
+      let normal = mid > 0n ? mid : f; if (normal < (slow * 125n) / 100n) normal = (slow * 125n) / 100n;
+      let fast = hi > 0n ? hi : f * 2n; if (fast < (normal * 150n) / 100n) fast = (normal * 150n) / 100n;
+      return { slow, normal, fast };
+    });
+    return tipsP;
+  }
   async function feeParams(speed = "normal") {
     const [f, b] = await Promise.all([provider.getFeeData(), provider.getBlock("latest").catch(() => null)]);
     if (f.maxFeePerGas != null && b?.baseFeePerGas != null) {
-      const base = b.baseFeePerGas, tip0 = f.maxPriorityFeePerGas ?? 1_000_000n;
-      const tip = speed === "fast" ? (tip0 * 2n > tip0 + 1_000_000_000n ? tip0 + 1_000_000_000n : tip0 * 2n) : speed === "slow" ? (tip0 * 8n) / 10n : tip0;
+      const base = b.baseFeePerGas, tip = (await tips(f.maxPriorityFeePerGas ?? 0n))[speed] ?? f.maxPriorityFeePerGas ?? 1_000_000n;
       const maxFee = base * 2n + tip + (speed === "fast" ? base / 4n : 0n);
       return { tx: { maxFeePerGas: maxFee, maxPriorityFeePerGas: tip }, expect: base + tip, max: maxFee };
     }

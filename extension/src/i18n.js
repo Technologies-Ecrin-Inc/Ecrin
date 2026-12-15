@@ -751,3 +751,22 @@ FR_RE.push([/^on (Ethereum|Base|Arbitrum|Optimism|Polygon|BNB Chain|Avalanche|Hy
 Object.assign(FR, { "That doesn't look like a private key. Paste a Solana key (from Phantom or Solflare) or an Ethereum key (64 characters).": "Ça ne ressemble pas à une clé privée. Collez une clé Solana (de Phantom ou Solflare) ou une clé Ethereum (64 caractères).",
   "Something went wrong. Nothing was sent.": "Un problème est survenu. Rien n'a été envoyé.", "Couldn't copy. Long-press it to copy instead.": "Copie impossible. Faites un appui long pour copier." });
 FR_RE.push([/^Account (\d+) added$/, "Compte $1 ajouté"]);
+// ---- 0.30.109: fee speeds, pending details, contacts, Rules
+Object.assign(FR, {
+  "Slow": "Lent", "Normal": "Normal", "Fast": "Rapide", "about 1 min": "environ 1 min", "about 30 s": "environ 30 s", "about 15 s": "environ 15 s",
+  "under a minute": "moins d'une minute", "a few seconds": "quelques secondes",
+  "Add to contacts": "Ajouter aux contacts", "Name": "Nom", "Save": "Enregistrer",
+  "It went through": "C'est passé", "It failed": "Ça a échoué", "You'll find it in Activity.": "Vous la trouverez dans Activité.",
+  "Nothing was sent but its fee.": "Rien n'a été envoyé, sauf les frais.", "Pending": "En attente", "Pending · sped up": "En attente · accélérée",
+  "Cancelling": "Annulation", "Sent": "Envoyée", "Just now": "À l'instant", "Fee, at most": "Frais, au plus", "Transaction": "Transaction",
+  "Ready to apply": "Prête à appliquer", "Submitted": "Soumise",
+});
+FR_RE.push(
+  [/^Sending to (.+)$/, "Envoi à $1"],
+  [/^(\d+) min ago$/, "il y a $1 min"],
+  [/^Withdrawal delay: (.+) → (.+)$/, "Délai de retrait : $1 → $2"],
+  [/^Your Safe on (.+)$/, "Votre Safe sur $1"],
+  [/^(Ethereum|Base|Arbitrum|Optimism|OP|Polygon|BNB Chain|Avalanche|HyperEVM|Solana|Sui|Tron|Bitcoin|XRP) Safe$/, "Safe $1"],
+  [/^in (\d.*)$/, "dans $1"],
+  [/^Safe v2 \(rescue key, watcher, lost access protection\) isn't on (.+) yet\.$/, "Safe v2 (clé de secours, veilleur, protection en cas de perte d'accès) n'est pas encore sur $1."],
+);

@@ -774,3 +774,20 @@ Object.assign(FR, {
   "Arrives in about 1 min": "Arrive dans environ 1 min", "Arrives in about 30 s": "Arrive dans environ 30 s", "Arrives in about 15 s": "Arrive dans environ 15 s",
   "Arrives in under a minute": "Arrive en moins d'une minute", "Arrives in a few seconds": "Arrive en quelques secondes",
 });
+// ---- 0.30.111: the Safe, design B
+Object.assign(FR, {
+  "Empty Safe": "Safe vide", "No Safe yet": "Pas encore de Safe", "Ready to release": "Prêt à libérer", "1 withdrawal pending": "1 retrait en attente",
+  "Add your first funds": "Premier dépôt", "Move funds here from your Wallet. You can cancel a withdrawal while it waits.": "Transférez des fonds depuis votre Wallet. Vous pouvez annuler un retrait pendant le délai.",
+  "Protect funds": "Protéger des fonds", "View rules": "Voir les règles", "Varies by network": "Selon le réseau", "No assets yet": "Aucun actif pour le moment",
+  "Funds can't leave during the freeze. Check the freeze in Rules.": "Les fonds restent ici pendant le gel. Consultez le gel dans Règles.",
+  "Both networks frozen": "Les deux réseaux sont gelés", "All three networks frozen": "Les trois réseaux sont gelés", "left": "restant",
+  "To your Wallet": "Vers votre Wallet", "Updating: showing the last known amounts.": "Mise à jour : derniers montants connus affichés.",
+});
+FR_RE.push(
+  [/^(\d+) withdrawals pending$/, "$1 retraits en attente"], [/^(\d+) ready to release$/, "$1 prêts à libérer"],
+  [/^Frozen until (.+)$/, "Gelé jusqu'à $1"], [/^Frozen · (.+)$/, "Gelé · $1"], [/^Frozen on (.+)$/, "Gelé sur $1"], [/^(.+) frozen$/, "$1 gelé"], [/^All (\d+) networks frozen$/, "Les $1 réseaux sont gelés"],
+  [/^(\d+) day delay · (\d+) trusted address(es)?$/, "Délai de $1 jour · $2 adresse(s) de confiance"], [/^(\d+) days delay · (\d+) trusted address(es)?$/, "Délai de $1 jours · $2 adresse(s) de confiance"],
+  [/^(\d+) h delay · (\d+) trusted address(es)?$/, "Délai de $1 h · $2 adresse(s) de confiance"],
+  [/^Ready (.+)$/, "Prêt $1"], [/^To (.+)$/, "Vers $1"], [/^(.+) slow to answer: showing the last known amounts\.$/, "$1 répond lentement : derniers montants connus affichés."],
+);
+Object.assign(FR, { "Protect on another network": "Protéger sur un autre réseau", "Move a Safe here with your rescue key": "Déplacez un Safe ici avec votre clé de secours" });

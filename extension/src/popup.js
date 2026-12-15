@@ -3329,25 +3329,71 @@ function vaultView() {
   const cur = [safes.find((r) => r.k === S.net && !r.stale), safes.find((r) => !r.stale), safes.find((r) => r.k === S.net), safes[0]].find((r) => r?.v.main.withdrawDelay != null), tr = cur?.v.main.trusted?.length ?? cur?.v.main.tn ?? 0, lim = cur?.v.main.dailyLimit;
   // Rules at a glance, as three tiles that open Safe settings
   const tiles = cur ? `<button class="zd-row" data-act="panel" data-p="rules" aria-label="Safe settings"><span><b>${delay(cur.v.main.withdrawDelay)}</b><small>to leave</small></span><i></i><span><b>${tr}</b><small>trusted</small></span><i></i><span><b>${lim == null ? "None" : `${mask(amt(lim, "native"))} ${NETS[cur.k].unit}`}</b><small>${lim == null ? "daily limit" : "a day, at most"}</small></span><em>${I.arrow}</em></button>` : "";
-  const ready1 = nx && nx.readyAt - t <= 0;
-  const chips = safes.length ? `<div class="zd-st"><span class="zd-lv"><i></i>${lvl[1]}</span><span class="zd-sep"></span><span>${!nx ? "Nothing leaving" : ready1 ? `${pend.length} ready to release` : `${pend.length} leaving · <b data-until="${nx.readyAt}">${hms(nx.readyAt - t)}</b>`}</span></div>` : "";
   const kept = blocked.length ? `<p class="sz-kept"><b>${blocked.length === 1 ? "1 second chance" : `${blocked.length} second chances`}</b>${saved >= 1 ? ` · ${mask(money(saved))} stayed in your Safe` : ""}</p>` : "";
-  // Opening ("unlock"): the mark arrives, the ring draws round from the top, then the total counts up from zero and
-  // lands with one soft tap. Played once per visit, never with reduced motion or hidden balances.
+  // ---- The Safe (design B): one diamond holding the state, the total and the networks; then what is leaving, each
+  // with its own Cancel right under it; then the two actions, the rules in one line, and what is inside.
   if (first) setTimeout(() => haptic("light"), 120);
+  const frozen = safes.filter((r) => r.v.main.lockedUntil && r.v.main.lockedUntil > t), allFrozen = safes.length && frozen.length === safes.length;
+  const fzDate = (s2) => new Date(s2 * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
+  const sameFz = allFrozen && frozen.every((r) => Math.abs(r.v.main.lockedUntil - frozen[0].v.main.lockedUntil) < 60);
+  const anyReady = pend.some((x) => x.readyAt - t <= 0);
+  const state = !safes.length ? ["", "No Safe yet"] : sameFz ? ["fz", `Frozen · ${fzDate(frozen[0].v.main.lockedUntil)}`] : frozen.length ? ["fz", `Frozen on ${andList(frozen.map((r) => NETS[r.k].name))}`]
+    : anyReady ? ["ok", pend.length > 1 ? `${pend.filter((x) => x.readyAt - t <= 0).length} ready to release` : "Ready to release"] : pend.length ? ["wt", pend.length === 1 ? "1 withdrawal pending" : `${pend.length} withdrawals pending`]
+    : total < 0.005 && !coins.length ? ["", "Empty Safe"] : ["", "Protected"];
+  const names = [...new Set(safes.map((r) => NETS[r.k].name))], netLine = names.length > 3 ? `${names.slice(0, 3).join(", ")} +${names.length - 3}` : names.join(", ");
+  const totTxt = mask(fig(money(total))), totLen = String(money(total)).length, totCls = totLen > 13 ? " xs" : totLen > 10 ? " sm" : "";
+  // the diamond: seven fading contours, the face, its rim, the mark, and the light that runs round it
+  const C = [195, 165], HH = 154, HW = 130.4, dP = (hh, hw) => `M${C[0]} ${C[1] - hh} L${C[0] + hw} ${C[1]} L${C[0]} ${C[1] + hh} L${C[0] - hw} ${C[1]} Z`;
+  const echoes = [1, 2, 3, 4, 5, 6, 7].map((i) => `<path class="sb-echo" d="${dP(HH + 9 * i, HW + 7.623 * i)}" style="opacity:${(0.34 * (1 - i / 8)).toFixed(3)}"/>`).join("");
+  const face = dP(HH, HW);
+  const hero = `<section class="sb-hero${first ? " in" : ""}" aria-label="${esc(state[1])}, ${esc(money(total))}">
+    <svg class="sb-dia" viewBox="0 0 390 330" aria-hidden="true"><defs>
+      <linearGradient id="sbFace" x1="0" y1="0" x2=".25" y2="1"><stop class="f1" offset="0"/><stop class="f2" offset=".55"/><stop class="f3" offset="1"/></linearGradient>
+      <linearGradient id="sbRim" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#DDEAFF"/><stop offset=".28" stop-color="#5B84FF"/><stop offset=".58" stop-color="#1E3BFF"/><stop offset=".88" stop-color="#709EFF"/><stop offset="1" stop-color="#EFF6FF"/></linearGradient>
+      <radialGradient id="sbPool"><stop offset="0" stop-color="#1E3BFF" stop-opacity=".28"/><stop offset="1" stop-color="#3456FF" stop-opacity="0"/></radialGradient></defs>
+      <ellipse cx="195" cy="165" rx="192" ry="165" fill="url(#sbPool)"/>
+      <g class="sb-echoes">${echoes}</g>
+      <g class="sb-face"><path d="${face}" fill="url(#sbFace)"/><path class="sb-rim" d="${face}" fill="none" stroke="url(#sbRim)" stroke-width="2" stroke-linejoin="round"/>
+        <polygon class="sb-mk" points="195,41 210.25,59 195,77 179.75,59" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><polygon points="195,51.5 201.4,59 195,66.5 188.6,59" fill="#fff"/></g>
+      <g class="zd-run">${[9, 5, 2.5, 1].map((l) => `<path class="zd-rn" d="${face}" pathLength="100" style="stroke-dasharray:0 ${100 - l} ${l} 0;animation-delay:-${((Date.now() % 8000) / 1000).toFixed(2)}s"/>`).join("")}</g>
+    </svg>
+    <div class="sb-in"><span class="sb-st ${state[0]}">${esc(state[1])}</span><b class="sb-tot${totCls}">${totTxt}</b>${netLine ? `<small class="sb-nets">${esc(netLine)}</small>` : ""}</div>
+  </section>`;
+  // what is leaving: one card each, Cancel right there; Release only once it's ready
+  const compact = pend.length > 1, addr = (d) => { const a2 = String(d); return a2.length > 12 ? `<b>${esc(a2.slice(0, 6))}</b>…<b>${esc(a2.slice(-4))}</b>` : esc(a2); };
+  const cards = pend.map((x, i) => { const N = NETS[x.r.k], left = x.readyAt - t, ready = left <= 0, unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
+    const own = x.dest === undefined ? x.own : isMine(x.dest), to = own ? "your Wallet" : x.dest === undefined ? esc(x.ds || "") : `<span class="mono">${addr(x.dest)}</span>`;
+    const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
+    const off = x.r.stale ? " disabled" : "";
+    const cancel = `<button class="sb-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>`;
+    const release = ready ? `<button class="sb-b pri" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button>` : "";
+    return `<article class="sb-card sb-w${ready ? " ready" : ""}${compact && !ready ? " cmp" : ""}" style="--d:${i}">
+      <div class="sb-wh"><span class="sb-net">${coin(x.r.k)}${esc(N.name)}</span><b class="sb-cd">${ready ? "Ready" : `<span class="cd" data-until="${x.readyAt}">${hms(left)}</span> left`}</b></div>
+      <div class="sb-wm"><div class="sb-wl"><div class="sb-amt">${x.a === "usdc" ? coin("usdc") : coin(x.r.k)}<b>${mask(amt(x.amount, x.a))} ${unit}</b>${usd >= 1 ? `<small>${mask(money(usd))}</small>` : ""}</div>
+        <div class="sb-to"><span>To ${to}</span>${ready ? "" : `<span class="sb-when">Ready ${when}</span>`}</div></div>${compact && !ready ? cancel : ""}</div>
+      ${compact && !ready ? "" : `<div class="sb-btns${ready ? " two" : ""}">${cancel}${release}</div>`}</article>`; }).join("");
+  const fzCard = frozen.length ? `<article class="sb-card sb-fz"><div class="sb-fzh">${I.lock}<b>${allFrozen ? (safes.length === 1 ? `${esc(NETS[safes[0].k].name)} frozen` : safes.length === 2 ? "Both networks frozen" : `All ${safes.length === 3 ? "three" : safes.length} networks frozen`) : `${esc(andList(frozen.map((r) => NETS[r.k].name)))} frozen`}</b></div>
+    <p>${sameFz ? "" : frozen.map((r) => `${esc(NETS[r.k].name)} until ${fzDate(r.v.main.lockedUntil)}. `).join("")}Funds can't leave during the freeze. Check the freeze in Rules.</p>
+    <button class="sb-b" data-act="panel" data-p="rules">View rules</button></article>` : "";
+  const empty = safes.length && !pend.length && total < 0.005 && !coins.length;
+  const emptyCard = empty ? `<article class="sb-card sb-empty"><b>Add your first funds</b><p>Move funds here from your Wallet. You can cancel a withdrawal while it waits.</p><button class="sb-b pri" data-act="safe-pick" data-p="protect">${I.shield}Protect funds</button></article>` : "";
+  // the rules, in one line (the same on every network, or "Varies by network")
+  const delays = [...new Set(safes.map((r) => r.v.main.withdrawDelay).filter((d) => d != null))], trs = [...new Set(safes.map((r) => r.v.main.trusted?.length ?? r.v.main.tn ?? 0))];
+  const rulesSum = delays.length > 1 || trs.length > 1 ? "Varies by network" : `${delay(delays[0] ?? 86400)} delay · ${trs[0] || 0} trusted address${(trs[0] || 0) === 1 ? "" : "es"}`;
+  const rulesRow = safes.length ? `<button class="sb-rules" data-act="panel" data-p="rules"><b>Rules</b><span>${esc(rulesSum)}</span>${I.arrow}</button>` : "";
+  const acts = safes.length && !empty ? `<div class="sb-acts"><button class="sb-b pri" data-act="safe-pick" data-n="${S.net}" data-p="protect">${I.shield}Protect more</button><button class="sb-b" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button></div>`
+    : safes.length ? "" : `<div class="sb-acts one"><button class="sb-b pri" data-act="safe-go" data-n="${S.net}" data-p="protect">${I.shield}Open my Safe</button></div>`;
   return `${phead("Safe")}
-  <div class="sx sz${first ? " in" : ""}">
-    <section class="sx-hero zd-hero">${gem}</section>
-    <div class="sx-tot"><span class="sx-k">Protected</span><b class="sx-fig">${mask(fig(money(total)))}</b>
-      ${safes.length ? chips : `<div class="sx-pills"><span class="sx-pill"><i></i>No shield yet</span></div>`}</div>
-    ${tiles}
-    <div class="sx-acts"><button class="sx-btn pri sx-big" data-act="${safes.length ? "safe-pick" : "safe-go"}" data-n="${S.net}" data-p="protect">${I.shield}${safes.length ? "Protect more" : "Open my Safe"}</button>${safes.length ? `<button class="sx-btn sx-big" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button>` : ""}</div>
-    ${leaving}
-    ${safes.length ? `<div class="sx-h"><span class="sx-k">In your Safe · every network</span></div><section class="sx-card sx-list">${coins.length > 1 ? `<div class="zd-alloc">${coins.slice(0, 5).map((c, i) => `<i style="flex:${Math.max(1, Math.round((c.val / cv) * 100))};background:${PAL[i]}"></i>`).join("")}</div>` : ""}${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : ""}
+  <div class="sx sz sb${first ? " in" : ""}">
+    ${hero}
+    ${stale || slowNames.length ? `<p class="sb-note" role="status">${slowNames.length ? `${esc(andList(slowNames))} slow to answer: showing the last known amounts.` : "Updating: showing the last known amounts."}</p>` : ""}
+    ${cards}${fzCard}${emptyCard}
+    ${acts}
+    ${rulesRow}
+    ${safes.length ? `<div class="sb-h"><b>In your Safe</b><span>All networks</span></div>${coins.length ? `<section class="sb-card sb-list">${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : `<p class="sb-none">No assets yet</p>`}` : ""}
     ${upgradeCard()}${ownerCards()}${rescueCards()}${peopleCards()}
-    <button class="sx-card sx-set" data-act="panel" data-p="rules"><span class="sx-ic">${I.gear}</span><span class="t"><b>Safe settings</b><small>${sum}</small></span><span class="sx-chev">${I.arrow}</span></button>
-    ${rescueNets().length ? `<button class="sx-card sx-set" data-act="panel" data-p="rescue"><span class="sx-ic">${I.key}</span><span class="t"><b>Rescue a Safe</b><small>With your rescue key, move a Safe to this wallet</small></span><span class="sx-chev">${I.arrow}</span></button>` : ""}
-    ${hist ? `<div class="sx-h"><span class="sx-k">History</span></div><ol class="sx-tl">${hist}</ol>` : ""}
+    ${rescueNets().length ? `<button class="sx-card sx-set" data-act="panel" data-p="rescue"><span class="sx-ic">${I.key}</span><span class="t"><b>Rescue a Safe</b><small>Move a Safe here with your rescue key</small></span><span class="sx-chev">${I.arrow}</span></button>` : ""}
+    ${hist ? `<div class="sb-h"><b>History</b></div><ol class="sx-tl">${hist}</ol>` : ""}
     ${kept}
     <p class="sx-foot">On-chain · not audited · only you can move it</p>
   </div>`;

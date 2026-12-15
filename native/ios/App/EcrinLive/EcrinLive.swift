@@ -48,69 +48,68 @@ struct Diamond: Shape { func path(in r: CGRect) -> Path { var p = Path(); p.move
 private func fr(_ a: SafeWithdrawalAttributes) -> Bool { a.lang == "fr" }
 private func ready(_ s: SafeWithdrawalAttributes.ContentState) -> Bool { s.readyAt <= Date() }
 
-/// "18h 24m left" / "Encore 18 h 24 min", counting down on its own (the system timer), or the ready line.
-struct TimerLine: View {
-    let a: SafeWithdrawalAttributes; let s: SafeWithdrawalAttributes.ContentState; let scheme: ColorScheme; var size: CGFloat = 17
+/// Small spaced capitals: the only label style (ECRIN, WITHDRAWAL · ETHEREUM, LEAVES IN, CODE NOT AUDITED).
+struct Caps: View {
+    let text: String; var color: Color; var size: CGFloat = 10.5
+    var body: some View { Text(text.uppercased()).font(.system(size: size, weight: .medium)).tracking(size * 0.17).foregroundStyle(color).lineLimit(1) }
+}
+/// The countdown in tabular figures, counting down by itself; "Ready" in green once it can be released.
+struct Clock: View {
+    let a: SafeWithdrawalAttributes; let s: SafeWithdrawalAttributes.ContentState; let scheme: ColorScheme; var size: CGFloat = 13
     var body: some View {
-        if ready(s) {
-            Text(fr(a) ? "Prêt · Libérer dans Ecrin" : "Ready · Release in Ecrin").font(.system(size: size, weight: .semibold)).foregroundStyle(C.ready(scheme))
-        } else {
-            HStack(spacing: 4) {
-                if s.count > 1 { Text(fr(a) ? "\(s.count) retraits · prochain dans" : "\(s.count) withdrawals · next in") }
-                else if fr(a) { Text("Encore") }
-                Text(timerInterval: Date()...s.readyAt, countsDown: true, showsHours: true).monospacedDigit().multilineTextAlignment(.leading).frame(maxWidth: 110, alignment: .leading)
-                if s.count <= 1 && !fr(a) { Text("left") }
-            }.font(.system(size: s.count > 1 ? 15 : size, weight: .semibold)).foregroundStyle(C.wait(scheme)).lineLimit(1).minimumScaleFactor(0.85)
-        }
+        if ready(s) { Text(fr(a) ? "Prêt" : "Ready").font(.system(size: size, weight: .medium)).foregroundStyle(C.ready(scheme)) }
+        else { Text(timerInterval: Date()...s.readyAt, countsDown: true, showsHours: true).font(.system(size: size, weight: .medium)).monospacedDigit().tracking(0.5).foregroundStyle(C.wait(scheme)).multilineTextAlignment(.trailing).frame(maxWidth: 90, alignment: .trailing) }
     }
 }
-/// The elapsed share of the delay, filling as time passes (the system's own date-driven progress).
+/// Elapsed delay as a hairline that fills towards amber (green when ready), driven by the system clock.
 struct Track: View {
     let s: SafeWithdrawalAttributes.ContentState; let scheme: ColorScheme; var island = false
     var body: some View {
         ProgressView(timerInterval: s.start...max(s.start.addingTimeInterval(1), s.readyAt), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-            .progressViewStyle(.linear).tint(ready(s) ? C.ready(scheme) : C.wait(scheme)).background(island ? C.islandTrack : C.track(scheme)).frame(height: 4).clipShape(Capsule())
+            .progressViewStyle(.linear).tint(ready(s) ? C.ready(scheme) : C.wait(scheme)).scaleEffect(x: 1, y: 0.5, anchor: .center)
+            .background((island ? Color.white.opacity(0.12) : C.ink(scheme).opacity(0.1)).frame(height: 1)).frame(height: 2)
     }
 }
+/// Cancel: a fine outline, never a filled pill. It opens Ecrin's own cancel step.
 struct CancelButton: View {
-    let a: SafeWithdrawalAttributes; let s: SafeWithdrawalAttributes.ContentState
+    let a: SafeWithdrawalAttributes; let s: SafeWithdrawalAttributes.ContentState; let ink: Color; var h: CGFloat = 36
     var body: some View {
         Link(destination: URL(string: s.link) ?? URL(string: "ecrin://safe")!) {
-            Text(fr(a) ? "Annuler" : "Cancel").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 99, height: 46).background(LinearGradient(colors: [C.blue1, C.blue2], startPoint: .topLeading, endPoint: .bottomTrailing)).clipShape(Capsule())
+            Text(fr(a) ? "Annuler" : "Cancel").font(.system(size: 14, weight: .medium)).foregroundStyle(ink)
+                .padding(.horizontal, 18).frame(height: h).overlay(Capsule().stroke(ink.opacity(0.55), lineWidth: 1))
         }.accessibilityLabel(fr(a) ? "Vérifier l'annulation de \(s.amount) sur \(s.network)" : "Review cancellation of \(s.amount) on \(s.network)")
     }
 }
 struct Details: View {
-    let a: SafeWithdrawalAttributes; let s: SafeWithdrawalAttributes.ContentState; let ink: Color; let mut: Color; var amountSize: CGFloat = 21
+    let a: SafeWithdrawalAttributes; let s: SafeWithdrawalAttributes.ContentState; let ink: Color; let mut: Color; var amountSize: CGFloat = 24; var showNetwork = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(s.amount).font(.system(size: amountSize, weight: .semibold)).monospacedDigit().foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.8)
-                Text(s.network).font(.system(size: 13, weight: .medium)).foregroundStyle(mut).lineLimit(1)
-            }
+        VStack(alignment: .leading, spacing: 5) {
+            Text(s.amount).font(.system(size: amountSize, weight: .regular)).monospacedDigit().tracking(-0.3).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.8)
             HStack(spacing: 4) {
-                Text(fr(a) ? "Vers" : "To").foregroundStyle(mut)
-                if s.destIsName { Text(s.dest).fontWeight(.semibold).foregroundStyle(ink) } else { Text(s.dest).font(.system(size: 14, design: .monospaced)).foregroundStyle(ink) }
-            }.font(.system(size: 14)).lineLimit(1)
+                Text(showNetwork ? "\(s.network) · \(fr(a) ? "vers" : "to")" : (fr(a) ? "Vers" : "To")).foregroundStyle(mut)
+                if s.destIsName { Text(s.dest).fontWeight(.medium).foregroundStyle(ink) } else { Text(s.dest).font(.system(size: 12, design: .monospaced)).foregroundStyle(ink) }
+            }.font(.system(size: 12.5)).lineLimit(1)
         }
     }
 }
+private struct Mark: View { let color: Color; var body: some View { EcrinMark(height: 13, color: color) } }
 /// The Lock Screen banner.
 struct LockView: View {
     let a: SafeWithdrawalAttributes; let s: SafeWithdrawalAttributes.ContentState
     @Environment(\.colorScheme) var scheme
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let ink = C.ink(scheme), mut = C.mut(scheme)
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                EcrinMark(height: 19, color: C.brand(scheme)); Text("Ecrin").font(.system(size: 16, weight: .semibold)).foregroundStyle(C.brand(scheme))
+                Mark(color: ink); Caps(text: "Ecrin", color: ink, size: 11)
                 Spacer()
-                Text(a.beta ? (fr(a) ? "Bêta publique · Code non audité" : "Public beta · Code not audited") : (fr(a) ? "Code non audité" : "Code not audited")).font(.system(size: 13)).foregroundStyle(C.mut(scheme)).lineLimit(1)
+                Caps(text: a.beta ? (fr(a) ? "Bêta · code non audité" : "Beta · code not audited") : (fr(a) ? "Code non audité" : "Code not audited"), color: mut, size: 9.5)
             }
-            HStack(alignment: .center, spacing: 12) { Details(a: a, s: s, ink: C.ink(scheme), mut: C.mut(scheme)); Spacer(minLength: 8); CancelButton(a: a, s: s) }
-            TimerLine(a: a, s: s, scheme: scheme)
-            Track(s: s, scheme: scheme)
-        }.padding(.horizontal, 18).padding(.vertical, 14)
+            Caps(text: s.count > 1 ? (fr(a) ? "\(s.count) retraits · \(s.network)" : "\(s.count) withdrawals · \(s.network)") : (fr(a) ? "Retrait · \(s.network)" : "Withdrawal · \(s.network)"), color: mut).padding(.top, 12)
+            HStack(alignment: .bottom, spacing: 12) { Details(a: a, s: s, ink: ink, mut: mut); Spacer(minLength: 8); CancelButton(a: a, s: s, ink: ink) }.padding(.top, 6)
+            Track(s: s, scheme: scheme).padding(.top, 14)
+            HStack { Caps(text: ready(s) ? (fr(a) ? "Prêt · libérer dans Ecrin" : "Ready · release in Ecrin") : (fr(a) ? "Part dans" : "Leaves in"), color: ready(s) ? C.ready(scheme) : mut); Spacer(); if !ready(s) { Clock(a: a, s: s, scheme: scheme) } }.padding(.top, 10)
+        }.padding(.horizontal, 18).padding(.vertical, 16)
     }
 }
 
@@ -121,20 +120,20 @@ struct EcrinLiveActivity: Widget {
         } dynamicIsland: { ctx in
             let a = ctx.attributes, s = ctx.state
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { HStack(spacing: 6) { EcrinMark(height: 19, color: C.brand(.dark)); Text("Ecrin").font(.system(size: 16, weight: .semibold)).foregroundStyle(C.brand(.dark)) }.padding(.leading, 6) }
+                DynamicIslandExpandedRegion(.leading) { HStack(spacing: 7) { Mark(color: .white); Caps(text: "Ecrin", color: .white, size: 11) }.padding(.leading, 8).padding(.top, 4) }
+                DynamicIslandExpandedRegion(.trailing) { Clock(a: a, s: s, scheme: .dark).padding(.trailing, 8).padding(.top, 4) }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .center, spacing: 12) { Details(a: a, s: s, ink: .white, mut: C.mut(.dark), amountSize: 20); Spacer(minLength: 8); CancelButton(a: a, s: s) }
-                        TimerLine(a: a, s: s, scheme: .dark); Track(s: s, scheme: .dark, island: true)
-                    }.padding(.horizontal, 6)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .bottom, spacing: 12) { Details(a: a, s: s, ink: .white, mut: C.mut(.dark), amountSize: 22, showNetwork: true); Spacer(minLength: 8); CancelButton(a: a, s: s, ink: .white, h: 34) }
+                        Track(s: s, scheme: .dark, island: true)
+                    }.padding(.horizontal, 8).padding(.bottom, 6)
                 }
             } compactLeading: {
-                EcrinMark(height: 21, color: C.brand(.dark))
+                Mark(color: .white).padding(.leading, 2)
             } compactTrailing: {
-                if ready(s) { Text(fr(a) ? "Prêt" : "Ready").font(.system(size: 13, weight: .semibold)).foregroundStyle(C.ready(.dark)) }
-                else { Text(timerInterval: Date()...s.readyAt, countsDown: true, showsHours: true).monospacedDigit().font(.system(size: 13, weight: .semibold)).foregroundStyle(C.wait(.dark)).frame(maxWidth: 52) }
+                Clock(a: a, s: s, scheme: .dark, size: 13).frame(maxWidth: 56)
             } minimal: {
-                EcrinMark(height: 20, color: C.brand(.dark))
+                Mark(color: .white)
             }.widgetURL(URL(string: "ecrin://safe"))
         }
     }

@@ -6089,3 +6089,83 @@ html[data-theme="light"] .sb-mini .f1 { stop-color: #4D6EFF; } html[data-theme="
 .sz-age { color: var(--sb-mut); font-size: 13.5px; }
 .sb-hero.sz-tilt { width: auto; height: auto; transform: none; transform-style: flat; display: block; }
 .sb-cn { font-weight: 600; color: var(--sb-ink); }
+
+/* ================================================================== The Safe, high end (0.30.115)
+   Minimal and quiet: hairline lines (8%), glass instead of solid cards, small spaced capitals for labels, one light
+   large figure, white as the primary action, outlined Cancel, colour only as a small status dot or a fine line. */
+html .sb { --he-ink: #F5F7FF; --he-mut: rgba(214, 222, 255, .6); --he-dim: rgba(214, 222, 255, .42); --he-line: rgba(255, 255, 255, .08);
+  --he-glass: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .018)); --he-solid: #F4F6FF; --he-solid-ink: #0A1238;
+  --he-wait: #E8C27A; --he-ready: #7FE0BC; --he-fz: #A7DCFF; --sb-ink: var(--he-ink); --sb-mut: var(--he-mut); --sb-line: var(--he-line); }
+html[data-theme="light"] .sb { --he-ink: #0A1545; --he-mut: rgba(10, 21, 69, .58); --he-dim: rgba(10, 21, 69, .4); --he-line: rgba(10, 21, 69, .1);
+  --he-glass: linear-gradient(180deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .6)); --he-solid: #0A1545; --he-solid-ink: #FFFFFF;
+  --he-wait: #8A5A12; --he-ready: #0B6B4C; --he-fz: #245599; }
+/* the diamond */
+html .sb .sb-dia .g1 { stop-color: #3456FF; stop-opacity: .2; } html .sb .sb-dia .g2 { stop-color: #3456FF; stop-opacity: 0; }
+html .sb .sb-dia .r1 { stop-color: #fff; stop-opacity: .6; } html .sb .sb-dia .r2 { stop-color: #8FA6FF; stop-opacity: .28; } html .sb .sb-dia .r3 { stop-color: #fff; stop-opacity: .5; }
+html .sb .sb-fill { fill: rgba(255, 255, 255, .025); } html .sb .sb-inner { stroke: rgba(255, 255, 255, .07); stroke-width: 1; }
+html .sb .sb-mk { stroke: rgba(255, 255, 255, .92); } html .sb .sb-mkf { fill: #fff; }
+html .sb .sb-echo { stroke: rgba(160, 182, 255, .55); stroke-width: 1; }
+html .sb .zd-rn { stroke: #fff; stroke-width: 1.3; }
+html[data-theme="light"] .sb .sb-dia .g1 { stop-color: #3456FF; stop-opacity: .12; }
+html[data-theme="light"] .sb .sb-dia .r1 { stop-color: #0A1545; stop-opacity: .45; } html[data-theme="light"] .sb .sb-dia .r2 { stop-color: #3456FF; stop-opacity: .3; } html[data-theme="light"] .sb .sb-dia .r3 { stop-color: #0A1545; stop-opacity: .4; }
+html[data-theme="light"] .sb .sb-fill { fill: rgba(52, 86, 255, .035); } html[data-theme="light"] .sb .sb-inner { stroke: rgba(10, 21, 69, .08); }
+html[data-theme="light"] .sb .sb-mk { stroke: #0A1545; } html[data-theme="light"] .sb .sb-mkf { fill: #0A1545; }
+html[data-theme="light"] .sb .sb-echo { stroke: rgba(10, 21, 69, .35); } html[data-theme="light"] .sb .zd-rn { stroke: #1E3BFF; }
+/* inside the diamond: a small spaced label, one light figure, the networks */
+html .sb .sb-in { color: var(--he-ink); gap: 8px; }
+html .sb .sb-st { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--he-mut); text-shadow: none; }
+html .sb .sb-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--he-mut); flex: none; }
+html .sb .sb-st.wt .sb-dot { background: var(--he-wait); box-shadow: 0 0 8px var(--he-wait); } html .sb .sb-st.ok .sb-dot { background: var(--he-ready); box-shadow: 0 0 8px var(--he-ready); } html .sb .sb-st.fz .sb-dot { background: var(--he-fz); box-shadow: 0 0 8px var(--he-fz); }
+html .sb .sb-tot { font-size: min(40px, 10.4vw); font-weight: 400; letter-spacing: -.025em; line-height: 1; color: var(--he-ink); text-shadow: none; }
+html .sb .sb-tot.sm { font-size: min(33px, 8.6vw); } html .sb .sb-tot.xs { font-size: min(28px, 7.4vw); }
+html .sb .sb-tot small, html .sb .sb-tot .c { color: var(--he-dim); }
+html .sb .sb-nets { font-size: 13px; font-weight: 400; letter-spacing: .04em; color: var(--he-mut); opacity: 1; text-shadow: none; }
+/* cards: glass and a hairline */
+html .sb .sb-card, html .sb > .sx-card, html .sb .rs-card, html .sb > .sx-set, html .sb .sx-tl { background: var(--he-glass); box-shadow: inset 0 0 0 1px var(--he-line); color: var(--he-ink); border-radius: 18px; }
+html .sb .sb-lab, html .sb .sb-h b, html .sb .sb-h span, html .sb .sb-rules b, html .sb .rs-card .sx-k { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--he-mut); }
+html .sb .sb-rules b { color: var(--he-ink); }
+html .sb .sb-cd { font-size: 14px; font-weight: 500; letter-spacing: .04em; color: var(--he-wait); }
+html .sb .sb-w.ready .sb-cd { color: var(--he-ready); }
+html .sb .sb-wm { margin-top: 12px; }
+html .sb .sb-amt { gap: 10px; } html .sb .sb-amt .coin { width: 24px; height: 24px; }
+html .sb .sb-amt b { font-size: 24px; font-weight: 400; letter-spacing: -.015em; }
+html .sb .sb-amt small { font-size: 13.5px; color: var(--he-dim); }
+html .sb .sb-to { font-size: 13.5px; color: var(--he-mut); } html .sb .sb-to .mono { font-size: 13px; color: var(--he-ink); } html .sb .sb-to .mono b { font-weight: 500; color: var(--he-ink); }
+html .sb .sb-cn { font-weight: 500; color: var(--he-ink); }
+/* elapsed time: a hairline that fills towards amber (green once ready) */
+html .sb .sb-pl { display: block; position: relative; height: 1px; margin: 16px 0 14px; background: var(--he-line); }
+html .sb .sb-pl > i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, transparent, var(--he-wait)); }
+html .sb .sb-w.ready .sb-pl > i { width: 100% !important; background: linear-gradient(90deg, transparent, var(--he-ready)); }
+html .sb .sb-w.cmp .sb-pl { margin: 14px 0 0; }
+/* buttons: white (navy in light) for the main action, a fine outline for everything else, Cancel included */
+html .sb .sb-b, html .sb .rs-card .sz-foot .sz-b { height: 44px; border-radius: 22px; font-size: 16px; font-weight: 500; letter-spacing: .01em; background: transparent; color: var(--he-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--he-ink) 55%, transparent); }
+html .sb .sb-b.pri, html .sb .rs-card .sz-foot .sz-b.pri { background: var(--he-solid); color: var(--he-solid-ink); box-shadow: none; }
+html[data-theme="light"] .sb .sb-b:not(.pri), html[data-theme="light"] .sb .rs-card .sz-foot .sz-b:not(.pri) { background: transparent; }
+html .sb .sb-b svg { width: 16px; height: 16px; stroke-width: 1.6; }
+html .sb .sb-b.sm { height: 36px; border-radius: 18px; font-size: 15px; width: auto; padding: 0 16px; }
+html .sb .sb-btns { margin-top: 0; gap: 10px; } html .sb .sb-acts { gap: 10px; margin: 6px 0 4px; }
+/* rules and headings */
+html .sb .sb-rules { min-height: 56px; border-top: 1px solid var(--he-line); border-bottom: 1px solid var(--he-line); margin-top: 14px; }
+html .sb .sb-rules span { font-size: 14px; color: var(--he-mut); } html .sb .sb-rules svg { color: var(--he-mut); width: 14px; height: 14px; stroke-width: 1.4; }
+html .sb .sb-h { margin: 22px 2px 8px; }
+/* what is inside: rows on hairlines, no card */
+html .sb .sb-list { background: none; box-shadow: none; padding: 0; border-radius: 0; }
+html .sb .sb-list .sx-coin { padding: 12px 2px; background: none; } html .sb .sb-list .sx-coin + .sx-coin { border-top: 1px solid var(--he-line); }
+html .sb .sb-list .sx-coin .t b, html .sb .sb-list .sx-coin .v b { font-weight: 500; font-size: 16px; color: var(--he-ink); }
+html .sb .sb-list .sx-coin small { color: var(--he-dim); }
+/* freeze, empty, notes, footer */
+html .sb .sb-fzh { color: var(--he-fz); } html .sb .sb-fzh b { font-size: 16px; font-weight: 500; letter-spacing: .02em; }
+html .sb .sb-empty > b { font-size: 18px; font-weight: 500; }
+html .sb .sx-foot { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--he-dim); opacity: 1; }
+html .sb .rs-card .sz-t { color: var(--he-wait); font-size: 14px; font-weight: 500; }
+html .sb > .sx-set .sx-ic { background: none; box-shadow: inset 0 0 0 1px var(--he-line); color: var(--he-ink); }
+/* fit inside the diamond's wide middle (measured): a tighter label, a slightly smaller figure */
+html .sb .sb-in { gap: 6px; }
+html .sb .sb-st { font-size: 10.5px; letter-spacing: .13em; }
+html .sb .sb-tot { font-size: min(36px, 9.2vw); } html .sb .sb-tot.sm { font-size: min(30px, 7.8vw); } html .sb .sb-tot.xs { font-size: min(26px, 6.8vw); }
+html .sb .sb-st { letter-spacing: .1em; gap: 6px; }
+html .sb .sb-in { transform: translateY(calc(50% + 7px)); }
+html .sb .sb-hero.in .sb-in { animation-name: sb-tx3; }
+@keyframes sb-tx3 { from { transform: translateY(calc(50% + 13px)); opacity: .65; } }
+html .sb .sb-nets { font-size: 12px; letter-spacing: .02em; }
+@media (max-width: 380px) { html .sb .sb-st { font-size: 10px; letter-spacing: .08em; } html .sb .sb-tot.xs { font-size: min(25px, 6.6vw); } }

@@ -3389,26 +3389,26 @@ function vaultView() {
   const state = !safes.length ? ["", "No Safe yet"] : sameFz ? ["fz", `Frozen · ${fzDate(frozen[0].v.main.lockedUntil)}`] : frozen.length ? ["fz", `Frozen on ${andList(frozen.map((r) => NETS[r.k].name))}`]
     : anyReady ? ["ok", pend.length > 1 ? `${pend.filter((x) => x.readyAt - t <= 0).length} ready to release` : "Ready to release"] : pend.length ? ["wt", pend.length === 1 ? "1 withdrawal pending" : `${pend.length} withdrawals pending`]
     : total < 0.005 && !coins.length ? ["", "Empty Safe"] : ["", "Protected"];
-  const names = [...new Set(safes.map((r) => NETS[r.k].name))], netLine = names.length > 3 ? `${names.slice(0, 3).join(", ")} +${names.length - 3}` : names.join(", ");
-  const totTxt = mask(fig(money(total))), totLen = String(money(total)).length, totCls = totLen > 13 ? " xs" : totLen > 10 ? " sm" : "";
+  const names = [...new Set(safes.map((r) => NETS[r.k].name))], netLine = names.length > 3 ? `${names.slice(0, 3).join(" · ")} +${names.length - 3}` : names.join(" · ");
+  const totTxt = mask(fig(money(total))), totLen = String(money(total)).length, totCls = totLen > 12 ? " xs" : totLen > 9 ? " sm" : "";
   // the diamond: seven fading contours, the face, its rim, the mark, and the light that runs round it
   const C = [195, 165], HH = 154, HW = 130.4, dP = (hh, hw) => `M${C[0]} ${C[1] - hh} L${C[0] + hw} ${C[1]} L${C[0]} ${C[1] + hh} L${C[0] - hw} ${C[1]} Z`;
-  const echoes = [1, 2, 3, 4, 5, 6, 7].map((i) => `<path class="sb-echo" d="${dP(HH + 9 * i, HW + 7.623 * i)}" style="opacity:${(0.34 * (1 - i / 8)).toFixed(3)};--dz:${(0.6 * i).toFixed(2)}px"/>`).join("");
+  const echoes = [1, 2].map((i) => `<path class="sb-echo" d="${dP(HH + 12 * i, HW + 10.16 * i)}" style="opacity:${(0.5 - 0.2 * i).toFixed(2)};--dz:${(1.6 * i).toFixed(1)}px"/>`).join("");
   const face = dP(HH, HW);
   const hero = `<section class="sb-hero sz-tilt${first ? " in" : ""}" aria-label="${esc(state[1])}, ${esc(money(total))}">
     <svg class="sb-dia" viewBox="0 0 390 330" aria-hidden="true"><defs>
-      <linearGradient id="sbFace" x1="0" y1="0" x2=".25" y2="1"><stop class="f1" offset="0"/><stop class="f2" offset=".55"/><stop class="f3" offset="1"/></linearGradient>
-      <linearGradient id="sbRim" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#DDEAFF"/><stop offset=".28" stop-color="#5B84FF"/><stop offset=".58" stop-color="#1E3BFF"/><stop offset=".88" stop-color="#709EFF"/><stop offset="1" stop-color="#EFF6FF"/></linearGradient>
-      <linearGradient id="sbFadeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".1" stop-color="#fff"/><stop offset=".78" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-      <mask id="sbFade" maskUnits="userSpaceOnUse" x="0" y="0" width="390" height="330"><rect width="390" height="330" fill="url(#sbFadeG)"/></mask>
-      <radialGradient id="sbPool"><stop offset="0" stop-color="#1E3BFF" stop-opacity=".28"/><stop offset="1" stop-color="#3456FF" stop-opacity="0"/></radialGradient></defs>
-      <ellipse cx="195" cy="165" rx="192" ry="165" fill="url(#sbPool)"/>
+      <radialGradient id="sbGlow" cx="50%" cy="50%" r="50%"><stop class="g1" offset="0"/><stop class="g2" offset="1"/></radialGradient>
+      <linearGradient id="sbRim" x1="0" y1="0" x2="1" y2="1"><stop class="r1" offset="0"/><stop class="r2" offset=".5"/><stop class="r3" offset="1"/></linearGradient>
+      <linearGradient id="sbFadeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".12" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="sbFade" maskUnits="userSpaceOnUse" x="0" y="0" width="390" height="330"><rect width="390" height="330" fill="url(#sbFadeG)"/></mask></defs>
+      <ellipse cx="195" cy="165" rx="160" ry="150" fill="url(#sbGlow)"/>
       <g mask="url(#sbFade)"><g class="sb-echoes">${echoes}</g></g>
-      <g class="sb-face"><path d="${face}" fill="url(#sbFace)"/><path class="sb-rim" d="${face}" fill="none" stroke="url(#sbRim)" stroke-width="2" stroke-linejoin="round"/>
-        <polygon class="sb-mk" points="195,41 210.25,59 195,77 179.75,59" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><polygon points="195,51.5 201.4,59 195,66.5 188.6,59" fill="#fff"/></g>
+      <g class="sb-face"><path class="sb-fill" d="${face}"/><path class="sb-rim" d="${face}" fill="none" stroke="url(#sbRim)" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+        <path class="sb-inner" d="${dP(HH - 16, HW - 13.55)}" fill="none" vector-effect="non-scaling-stroke"/>
+        <polygon class="sb-mk" points="195,47 206.5,61 195,75 183.5,61" fill="none" stroke-width="1.3" stroke-linejoin="round"/><polygon class="sb-mkf" points="195,55 199.8,61 195,67 190.2,61"/></g>
       <g class="zd-run">${[9, 5, 2.5, 1].map((l) => `<path class="zd-rn" d="${face}" pathLength="100" style="stroke-dasharray:0 ${100 - l} ${l} 0;animation-delay:-${((Date.now() % 8000) / 1000).toFixed(2)}s"/>`).join("")}</g>
     </svg>
-    <div class="sb-in"><span class="sb-st ${state[0]}">${esc(state[1])}</span><b class="sb-tot${totCls}">${totTxt}</b>${netLine ? `<small class="sb-nets">${esc(netLine)}</small>` : ""}</div>
+    <div class="sb-in"><span class="sb-st ${state[0]}">${state[0] ? `<i class="sb-dot"></i>` : ""}${esc(state[1])}</span><b class="sb-tot${totCls}">${totTxt}</b>${netLine ? `<small class="sb-nets">${esc(netLine)}</small>` : ""}</div>
   </section>`;
   // what is leaving: one card each, Cancel right there; Release only once it's ready
   const compact = pend.length > 1, addr = (d) => { const a2 = String(d); return a2.length > 12 ? `<b>${esc(a2.slice(0, 6))}</b>…<b>${esc(a2.slice(-4))}</b>` : esc(a2); };
@@ -3417,12 +3417,14 @@ function vaultView() {
     const to = own ? "your Wallet" : cname ? `<b class="sb-cn">${esc(cname)}</b>` : x.dest === undefined ? esc(x.ds || "") : `<span class="mono">${addr(x.dest)}</span>`;
     const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
     const off = x.r.stale ? " disabled" : "";
-    const cancel = `<button class="sb-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>`;
+    const cancel = `<button class="sb-b${compact && !ready ? " sm" : ""}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>${compact || ready ? "Cancel" : "Cancel withdrawal"}</button>`;
     const release = ready ? `<button class="sb-b pri" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button>` : "";
+    const dl = x.r.v.main.withdrawDelay || 86400, el = Math.max(0, Math.min(1, 1 - left / dl));
     return `<article class="sb-card sb-w${ready ? " ready" : ""}${compact && !ready ? " cmp" : ""}" style="--d:${i}">
-      <div class="sb-wh"><span class="sb-net">${coin(x.r.k)}${esc(N.name)}</span><b class="sb-cd">${ready ? "Ready" : `<span class="cd" data-until="${x.readyAt}">${hms(left)}</span> left`}</b></div>
-      <div class="sb-wm"><div class="sb-wl"><div class="sb-amt">${x.a === "usdc" ? coin("usdc") : coin(x.r.k)}<b>${mask(amt(x.amount, x.a))} ${unit}</b>${usd >= 1 ? `<small>${mask(money(usd))}</small>` : ""}</div>
-        <div class="sb-to"><span>To ${to}</span>${ready ? "" : `<span class="sb-when">Ready ${when}</span>`}</div></div>${compact && !ready ? cancel : ""}</div>
+      <div class="sb-wh"><span class="sb-lab">Withdrawal · ${esc(N.name)}</span><b class="sb-cd">${ready ? "Ready" : `<span class="cd" data-until="${x.readyAt}">${hms(left)}</span>`}</b></div>
+      <div class="sb-wm"><div class="sb-wl"><div class="sb-amt">${x.a === "usdc" ? coin("usdc") : coin(x.r.k)}<b>${mask(amt(x.amount, x.a))} ${unit}</b>${usd >= 1 ? `<small>≈ ${mask(money(usd))}</small>` : ""}</div>
+        <div class="sb-to"><span>To ${to}</span>${ready ? "" : `<span class="sb-when">ready ${when}</span>`}</div></div>${compact && !ready ? cancel : ""}</div>
+      <i class="sb-pl" aria-hidden="true"><i style="width:${(el * 100).toFixed(1)}%"></i></i>
       ${compact && !ready ? "" : `<div class="sb-btns${ready ? " two" : ""}">${cancel}${release}</div>`}</article>`; }).join("");
   const fzCard = frozen.length ? `<article class="sb-card sb-fz"><div class="sb-fzh">${I.lock}<b>${allFrozen ? (safes.length === 1 ? `${esc(NETS[safes[0].k].name)} frozen` : safes.length === 2 ? "Both networks frozen" : `All ${safes.length === 3 ? "three" : safes.length} networks frozen`) : `${esc(andList(frozen.map((r) => NETS[r.k].name)))} frozen`}</b></div>
     <p>${sameFz ? "" : frozen.map((r) => `${esc(NETS[r.k].name)} until ${fzDate(r.v.main.lockedUntil)}. `).join("")}Funds can't leave during the freeze. Check the freeze in Rules.</p>

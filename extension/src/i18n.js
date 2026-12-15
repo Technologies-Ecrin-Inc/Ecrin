@@ -795,3 +795,5 @@ FR_RE.push([/^(.+) didn't confirm it\. (.+) wasn't done\.$/, "$1 n'a pas confirm
 Object.assign(FR, { "Release": "Libérer" });
 Object.assign(FR, { "Cancel this withdrawal?": "Annuler ce retrait ?", "Cancel withdrawal": "Annuler le retrait", "This withdrawal was already released or cancelled.": "Ce retrait a déjà été libéré ou annulé." });
 FR_RE.push([/^(.+) on (.+) is waiting to leave your Safe\. Cancel it\? The money stays in your Safe\.$/, "$1 sur $2 attend de quitter votre Safe. L'annuler ? L'argent reste dans votre Safe."]);
+Object.assign(FR, { "Cancel withdrawal": "Annuler le retrait" });
+FR_RE.push([/^Withdrawal · (.+)$/, "Retrait · $1"], [/^ready (.+)$/, "prêt $1"]);

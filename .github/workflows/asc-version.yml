@@ -1,12 +1,12 @@
 name: asc-version
 # Prepares the App Store version for review: sets its version number and attaches a processed build, through the
-# App Store Connect API. It never submits: you reply to App Review and press Submit yourself. mode=check only reads.
+# App Store Connect API. mode=check only reads; apply sets them; submit also sends the version to App Review.
 on:
   workflow_dispatch:
     inputs:
       version: { description: "Version number to show on the App Store (e.g. 0.30.110)", required: true }
       build: { description: "Build number to attach (e.g. 3110.76)", required: true }
-      mode: { description: "check (read only) or apply", required: true, default: check, type: choice, options: [check, apply] }
+      mode: { description: "check (read only) or apply", required: true, default: check, type: choice, options: [check, apply, submit] }
 jobs:
   version:
     runs-on: ubuntu-latest
@@ -44,6 +44,18 @@ jobs:
           if (MODE !== "apply") { console.log(`CHECK would set ${edit.attributes.versionString} → ${VER} and attach ${BUILD}`); process.exit(0); }
           if (edit.attributes.versionString !== VER) { await api(`/v1/appStoreVersions/${edit.id}`, { method: "PATCH", body: JSON.stringify({ data: { type: "appStoreVersions", id: edit.id, attributes: { versionString: VER } } }) }); console.log(`SET version ${VER}`); }
           await api(`/v1/appStoreVersions/${edit.id}/relationships/build`, { method: "PATCH", body: JSON.stringify({ data: { type: "builds", id: bd.id } }) });
-          console.log(`ATTACHED build ${BUILD} to version ${VER}. Reply to App Review and press Submit in App Store Connect.`);
+          console.log(`ATTACHED build ${BUILD} to version ${VER}`);
+          if (MODE !== "submit") process.exit(0);
+          // the rejected submission is resumed if there is one, otherwise a new one is made, then sent to App Review
+          const open = (await api(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&limit=5`)).data;
+          for (const r of open) console.log(`SUBMISSION ${r.id} state=${r.attributes.state}`);
+          let sub = open[0];
+          if (!sub) sub = (await api("/v1/reviewSubmissions", { method: "POST", body: JSON.stringify({ data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: { data: { type: "apps", id: app.id } } } } }) })).data;
+          const items = (await api(`/v1/reviewSubmissions/${sub.id}/items?include=appStoreVersion&limit=20`)).data;
+          for (const it of items) console.log(`ITEM ${it.id} state=${it.attributes.state} version=${it.relationships?.appStoreVersion?.data?.id}`);
+          if (!items.some((it) => it.relationships?.appStoreVersion?.data?.id === edit.id))
+            await api("/v1/reviewSubmissionItems", { method: "POST", body: JSON.stringify({ data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: { data: { type: "reviewSubmissions", id: sub.id } }, appStoreVersion: { data: { type: "appStoreVersions", id: edit.id } } } } }) });
+          const done = (await api(`/v1/reviewSubmissions/${sub.id}`, { method: "PATCH", body: JSON.stringify({ data: { type: "reviewSubmissions", id: sub.id, attributes: { submitted: true } } }) })).data;
+          console.log(`SUBMITTED ${VER} (build ${BUILD}) to App Review: state=${done.attributes.state}`);
           JS
           node s.mjs

@@ -1,0 +1,49 @@
+name: asc-version
+# Prepares the App Store version for review: sets its version number and attaches a processed build, through the
+# App Store Connect API. It never submits: you reply to App Review and press Submit yourself. mode=check only reads.
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version number to show on the App Store (e.g. 0.30.110)", required: true }
+      build: { description: "Build number to attach (e.g. 3110.76)", required: true }
+      mode: { description: "check (read only) or apply", required: true, default: check, type: choice, options: [check, apply] }
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Version and build
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          VER: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          cat > s.mjs <<'JS'
+          import crypto from "node:crypto";
+          const b = process.env.ASC_KEY_P8.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+          const key = crypto.createPrivateKey({ key: `-----BEGIN PRIVATE KEY-----\n${b.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`, format: "pem" });
+          const u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"), now = Math.floor(Date.now() / 1000);
+          const h = u({ alg: "ES256", kid: process.env.ASC_KEY_ID, typ: "JWT" }), p = u({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 1200, aud: "appstoreconnect-v1" });
+          const tok = `${h}.${p}.${crypto.sign("sha256", Buffer.from(`${h}.${p}`), { key, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
+          const api = async (path, init = {}) => { const r = await fetch("https://api.appstoreconnect.apple.com" + path, { ...init, headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" } });
+            const t = await r.text(); const j = t ? JSON.parse(t) : {}; if (!r.ok) { console.log(`ERROR ${r.status} ${path}: ${JSON.stringify(j.errors || j)}`); process.exit(1); } return j; };
+          const { VER, BUILD, MODE } = process.env;
+          const app = (await api("/v1/apps?filter[bundleId]=app.ecrinprotocol.wallet")).data[0]; if (!app) { console.log("ERROR app not found"); process.exit(1); }
+          const vs = (await api(`/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=10&include=build`)).data;
+          for (const v of vs) console.log(`VERSION ${v.attributes.versionString} state=${v.attributes.appStoreState || v.attributes.appVersionState} id=${v.id}`);
+          const edit = vs.find((v) => ["PREPARE_FOR_SUBMISSION", "REJECTED", "DEVELOPER_REJECTED", "METADATA_REJECTED", "INVALID_BINARY"].includes(v.attributes.appStoreState));
+          if (!edit) { console.log("ERROR no editable App Store version"); process.exit(1); }
+          const bs = (await api(`/v1/builds?filter[app]=${app.id}&filter[version]=${encodeURIComponent(BUILD)}&limit=5`)).data;
+          const bd = bs[0]; if (!bd) { console.log(`ERROR build ${BUILD} not found (still processing?)`); process.exit(1); }
+          console.log(`BUILD ${bd.attributes.version} state=${bd.attributes.processingState} encryption=${bd.attributes.usesNonExemptEncryption}`);
+          if (bd.attributes.processingState !== "VALID") { console.log("ERROR the build isn't processed yet; try again in a few minutes"); process.exit(1); }
+          if (MODE !== "apply") { console.log(`CHECK would set ${edit.attributes.versionString} → ${VER} and attach ${BUILD}`); process.exit(0); }
+          if (edit.attributes.versionString !== VER) { await api(`/v1/appStoreVersions/${edit.id}`, { method: "PATCH", body: JSON.stringify({ data: { type: "appStoreVersions", id: edit.id, attributes: { versionString: VER } } }) }); console.log(`SET version ${VER}`); }
+          await api(`/v1/appStoreVersions/${edit.id}/relationships/build`, { method: "PATCH", body: JSON.stringify({ data: { type: "builds", id: bd.id } }) });
+          console.log(`ATTACHED build ${BUILD} to version ${VER}. Reply to App Review and press Submit in App Store Connect.`);
+          JS
+          node s.mjs

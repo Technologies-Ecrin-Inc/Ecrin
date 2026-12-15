@@ -6169,3 +6169,57 @@ html .sb .sb-hero.in .sb-in { animation-name: sb-tx3; }
 @keyframes sb-tx3 { from { transform: translateY(calc(50% + 13px)); opacity: .65; } }
 html .sb .sb-nets { font-size: 12px; letter-spacing: .02em; }
 @media (max-width: 380px) { html .sb .sb-st { font-size: 10px; letter-spacing: .08em; } html .sb .sb-tot.xs { font-size: min(25px, 6.6vw); } }
+
+/* ================================================================== Protect / Withdraw / Review, high end (0.30.116) */
+html { --he-ink: #F5F7FF; --he-mut: rgba(214, 222, 255, .6); --he-dim: rgba(214, 222, 255, .42); --he-line: rgba(255, 255, 255, .08);
+  --he-glass: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .018)); --he-solid: #F4F6FF; --he-solid-ink: #0A1238; }
+html[data-theme="light"] { --he-ink: #0A1545; --he-mut: rgba(10, 21, 69, .58); --he-dim: rgba(10, 21, 69, .4); --he-line: rgba(10, 21, 69, .1);
+  --he-glass: linear-gradient(180deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .6)); --he-solid: #0A1545; --he-solid-ink: #FFFFFF; }
+/* where the money goes: two quiet glass tiles */
+html .mv2 .rt { background: var(--he-glass); box-shadow: inset 0 0 0 1px var(--he-line); border-radius: 16px; }
+html .mv2 .rt-n { font-size: 11px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--he-mut); }
+html .mv2 .rt b { font-weight: 400; letter-spacing: -.01em; color: var(--he-ink); } html .mv2 .rt small { color: var(--he-dim); }
+html .mv2 .rt-ic svg { stroke-width: 1.5; opacity: .8; }
+/* coin and destination: glass rows on hairlines */
+html .mv2 .mv-src > *, html .mv2 .mv-to { background: var(--he-glass) !important; box-shadow: inset 0 0 0 1px var(--he-line) !important; border: 0 !important; border-radius: 16px !important; }
+html .mv2 .mv-to > span { font-size: 11px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--he-mut); }
+html .mv2 .mv-to b { font-weight: 500; color: var(--he-ink); } html .mv2 .mv-to i { font-style: normal; font-size: 14.5px; color: var(--he-mut); }
+/* the amount: one large light figure */
+html .mv2 .mv-amt b, html .mv2 .mv-amt input { font-weight: 400 !important; letter-spacing: -.03em; color: var(--he-ink); }
+html .mv2 .mv-sub { color: var(--he-mut); font-variant-numeric: tabular-nums; }
+html .mv2 .fx-sw { background: transparent; box-shadow: inset 0 0 0 1px var(--he-line); color: var(--he-ink); font-weight: 500; }
+/* notes: icon on the first line, text aligned with it, as one quiet block */
+html #panel .mv-note { display: flex; align-items: flex-start; justify-content: center; gap: 9px; max-width: 320px; margin-left: auto; margin-right: auto; text-align: left; font-size: 14px; line-height: 1.45; color: var(--he-mut); }
+html #panel .mv-note > svg { flex: none; width: 15px; height: 15px; margin-top: 2px; opacity: .75; stroke-width: 1.6; }
+html #panel .mv-note > span { flex: 0 1 auto; } html #panel .mv-note b { color: var(--he-ink); font-weight: 500; }
+/* percent chips and keypad */
+html .mv2 .kp-pcts button, html .mv2 .mv-pcts button { background: transparent !important; box-shadow: inset 0 0 0 1px var(--he-line) !important; color: var(--he-ink) !important; font-weight: 500; }
+html .mv2 .kp button { font-weight: 400; color: var(--he-ink); }
+/* review */
+html .rv .rv-amt b { font-weight: 400; letter-spacing: -.025em; color: var(--he-ink); } html .rv .rv-amt small { color: var(--he-mut); }
+html .rv .rv-card { background: var(--he-glass); box-shadow: inset 0 0 0 1px var(--he-line); border: 0; border-radius: 18px; }
+html .rv .rv-r + .rv-r { border-top: 1px solid var(--he-line); }
+html .rv .rv-r > span { font-size: 11px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--he-mut); }
+html .rv .rv-r > b { font-weight: 400; color: var(--he-ink); } html .rv .rv-r small { color: var(--he-dim); }
+/* the slider: a hairline track, a white knob, a quiet label */
+html #panel .mv-foot .slide { background: var(--he-glass); box-shadow: inset 0 0 0 1px var(--he-line); height: 58px; }
+html #panel .mv-foot .slide::before { background: color-mix(in srgb, var(--he-ink) 8%, transparent); }
+html #panel .mv-foot .sl-k { width: 50px; height: 50px; background: var(--he-solid); color: var(--he-solid-ink); box-shadow: 0 6px 18px -8px rgba(0, 0, 30, .6); }
+html #panel .mv-foot .sl-k svg { stroke-width: 1.6; }
+html #panel .mv-foot .sl-t { font-weight: 500; font-size: 15.5px; letter-spacing: .02em; color: var(--he-mut); }
+/* History: the line runs inside the card and every dot sits on it, level with its title */
+html .sb .sx-tl { position: relative; padding: 4px 18px 4px 44px; margin: 0 0 10px; }
+html .sb .sx-tl::before { left: 26px; top: 26px; bottom: 26px; width: 1px; background: linear-gradient(var(--he-line), color-mix(in srgb, var(--he-ink) 22%, transparent), var(--he-line)); }
+html .sb .sx-tl li { margin: 0; padding: 14px 0; }
+html .sb .sx-tl li + li { border-top: 1px solid var(--he-line); }
+html .sb .sx-tl li i { left: -21.5px; top: 20px; width: 7px; height: 7px; border-radius: 1.5px; background: var(--he-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--he-ink) 8%, transparent); }
+html .sb .sx-tl li.c i { background: var(--he-dim); } html .sb .sx-tl li.a i { background: var(--he-ink); }
+html .sb .sx-tl b { font-size: 15.5px; font-weight: 500; line-height: 19px; color: var(--he-ink); } html .sb .sx-tl small { color: var(--he-dim); margin-top: 2px; }
+html .sb .sx-tl em { font-size: 13px; color: var(--he-dim); line-height: 19px; }
+html .sb .sz-kept { font-size: 11px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--he-mut); }
+html .sb .sx-tl li i { left: -21px; }
+html #panel .mv2 .mv-note { display: flex !important; align-items: flex-start !important; justify-content: flex-start !important; width: auto !important; max-width: 300px !important; margin-left: auto !important; margin-right: auto !important; text-align: left !important; }
+html #panel .mv2 .mv-note > span { text-align: left !important; }
+html .sb .sz-kept { font-size: 13.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--he-mut); }
+html .sb .sz-kept b { font-weight: 500; color: var(--he-ink); }
+html:root[data-theme] #panel .mv2 .mv-note:not(#z) { display: flex !important; align-items: flex-start !important; justify-content: flex-start !important; max-width: 300px !important; margin: 0 auto !important; text-align: left !important; }

@@ -41,7 +41,7 @@ jobs:
           const bd = bs[0]; if (!bd) { console.log(`ERROR build ${BUILD} not found (still processing?)`); process.exit(1); }
           console.log(`BUILD ${bd.attributes.version} state=${bd.attributes.processingState} encryption=${bd.attributes.usesNonExemptEncryption}`);
           if (bd.attributes.processingState !== "VALID") { console.log("ERROR the build isn't processed yet; try again in a few minutes"); process.exit(1); }
-          if (MODE !== "apply") { console.log(`CHECK would set ${edit.attributes.versionString} → ${VER} and attach ${BUILD}`); process.exit(0); }
+          if (MODE === "check") { console.log(`CHECK would set ${edit.attributes.versionString} → ${VER} and attach ${BUILD}`); process.exit(0); }
           if (edit.attributes.versionString !== VER) { await api(`/v1/appStoreVersions/${edit.id}`, { method: "PATCH", body: JSON.stringify({ data: { type: "appStoreVersions", id: edit.id, attributes: { versionString: VER } } }) }); console.log(`SET version ${VER}`); }
           await api(`/v1/appStoreVersions/${edit.id}/relationships/build`, { method: "PATCH", body: JSON.stringify({ data: { type: "builds", id: bd.id } }) });
           console.log(`ATTACHED build ${BUILD} to version ${VER}`);

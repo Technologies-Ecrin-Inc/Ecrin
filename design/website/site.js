@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id)
 let fr = location.hash==='#fr' || new URLSearchParams(location.search).get('lang')==='fr'
-let chapter=0, tab=2, hours=24, cancelled=false, confirming=false
+let chapter=0, tab=0, hours=24, cancelled=false, confirming=false
 let until=Date.now()+66240000
 const T=(en,ca)=>fr?ca:en
 const mark=`<svg viewBox="0 0 32 32" aria-hidden="true"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="currentColor"/></svg>`
@@ -106,7 +106,13 @@ function render(){
  <div id="stage"><canvas id="reel" width="960" height="960" aria-hidden="true"></canvas><div id="caption"></div></div><div id="chapters">${chapters().map(([label],i)=>`<button data-ch="${i}"><span>0${i+1}</span>${label}</button>`).join('')}</div></div></div></section>
  <section id="wallet" class="wrap duo block"><div class="copy"><div class="over">01　 /　 ${T('The app','L’application')}</div><h2>${T('One Wallet.<br>One Safe.','Un portefeuille.<br>Un Safe.')}</h2><div class="switch">${tabs().map((v,i)=>`<button data-tab="${i}">${v}</button>`).join('')}</div><p id="tabnote"></p>
  <a class="link" href="${site}/wallet-demo/" target="_blank" rel="noopener">${T('Try the full wallet demo','Essayer la démo complète')}${ic('out')}</a></div>
- <div class="phones"><div class="storeShot" id="phone"></div></div></section>
+ <div class="phones"><button class="storeShot" id="phone" aria-label="${T('Enlarge screenshot','Agrandir la capture')}"></button>
+ <button id="enlarge">${ic('plus')}${T('View larger','Agrandir')}</button></div></section>
+ <dialog id="viewer" aria-label="${T('App screenshots','Captures de l’application')}">
+ <div class="viewTools"><button id="less" aria-label="${T('Previous','Précédent')}">${ic('back')}</button>
+ <strong id="viewTitle"></strong><button id="more" aria-label="${T('Next','Suivant')}">${ic('arrow')}</button>
+ <button id="dismiss" aria-label="${T('Close','Fermer')}">${ic('close')}</button></div>
+ <div class="largeScreen"></div></dialog>
  <section id="try"><div class="wrap duo block"><div class="copy"><div class="over"><i></i>${T('Interactive demo','Démo interactive')}</div>
  <h2>${T('Try the<br><em>undo button.</em>','Essayez le<br><em>bouton Annuler.</em>')}</h2>
  <p>${T('A withdrawal to a new address is waiting. Stop it before it leaves your Safe.','Un retrait vers une nouvelle adresse est en attente. Arrêtez-le avant que les fonds ne quittent votre Safe.')}</p>
@@ -159,7 +165,15 @@ function render(){
  $('menu').onclick=()=>menu(!$('nav').classList.contains('on'))
  $('nav').onclick=()=>menu(false)
  document.querySelectorAll('[data-get]').forEach(b=>b.onclick=()=>{menu(false);$('downloads').showModal()})
- document.querySelector('dialog .x').onclick=()=>$('downloads').close()
+ document.querySelector('#downloads .x').onclick=()=>$('downloads').close()
+ const viewer=$('viewer')
+ $('phone').onclick=$('enlarge').onclick=()=>{viewer.showModal();showPhone()}
+ $('dismiss').onclick=()=>viewer.close()
+ viewer.onclick=e=>{if(e.target===viewer)viewer.close()}
+ function changeShot(delta){tab=(tab+delta+3)%3;showPhone();viewer.scrollTop=0}
+ $('less').onclick=()=>changeShot(-1)
+ $('more').onclick=()=>changeShot(1)
+ viewer.onkeydown=e=>{if(e.key==='ArrowLeft')changeShot(-1);if(e.key==='ArrowRight')changeShot(1)}
  $('downloads').onclick=e=>{if(e.target===$('downloads'))$('downloads').close()}
  document.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>jump(+b.dataset.ch))
  document.querySelectorAll('[data-hours]').forEach(b=>b.onclick=()=>{hours=+b.dataset.hours;showTime()})
@@ -234,7 +248,7 @@ function showPhone(){
  $('tabnote').textContent=[T('Send, receive, swap and bridge across networks. Wallet transfers have no Safe delay.','Envoyez, recevez et échangez des cryptos sur plusieurs réseaux. Le délai du Safe ne s’applique pas aux envois du portefeuille.'),T('Choose your withdrawal delay when you open your Safe. You can make it longer right away. A shorter delay has to wait.','Choisissez votre délai de retrait à l’ouverture du Safe. Vous pouvez l’allonger immédiatement. Pour le raccourcir, il faut attendre.'),T('Spot a withdrawal you didn’t request? Cancel it from Activity while it’s still waiting.','Un retrait que vous n’avez pas demandé? Annulez-le dans Activité pendant le délai.')][tab]
  const host=$('phone')
  if(!host.children.length){
-  host.innerHTML='<div class="glass"><div class="island"></div><div class="viewport"></div></div>'
+  host.innerHTML='<span class="glass"><span class="island"></span><span class="viewport"></span></span>'
   const viewport=host.querySelector('.viewport')
   for(const [i,file] of ['1-home2','3-protect','2-activity'].entries()){
    const img=new Image()
@@ -245,6 +259,12 @@ function showPhone(){
   }
  }
  host.querySelectorAll('img').forEach((img,i)=>img.setAttribute('aria-hidden',String(i!==tab)))
+ const selected=document.querySelector('[data-tab][aria-pressed=true]')
+ selected.parentElement.style.setProperty('--active',tab)
+ if($('viewer').open){
+  $('viewTitle').textContent=tabs()[tab]
+  $('viewer').querySelector('.largeScreen').replaceChildren(host.querySelectorAll('img')[tab].cloneNode())
+ }
 }
 function showTime(){
  selectButtons('hours',hours)

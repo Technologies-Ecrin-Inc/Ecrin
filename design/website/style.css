@@ -300,3 +300,42 @@ footer>div:last-child{gap:13px}
 @media(max-width:810px){.keyart .safe{scale:1.18}.toast{bottom:-1%}#reel{height:110%}}
 
 #chapters button{transition:border-color .32s var(--ease),color .32s var(--ease)}
+
+/* Product gallery */
+#wallet{position:relative;isolation:isolate;padding-block:clamp(56px,6vw,104px)}
+#wallet .copy{justify-self:center;width:min(100%,490px)}
+#wallet .switch{display:inline-grid;grid-template-columns:repeat(3,1fr);position:relative;isolation:isolate;background:#e9edf7;gap:0;border:0;padding:4px}
+#wallet .switch:before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/3);background:#fff;box-shadow:0 2px 6px #17275d18,0 1px 1px #11265714;border-radius:30px;z-index:-1;transform:translateX(calc(100% * var(--active,0)));transition:transform .44s var(--ease)}
+#wallet .switch button{color:#515d77;padding-inline:clamp(12px,1.25vw,20px)}
+#wallet .switch [aria-pressed=true]{background:none;color:#153ad9}
+#wallet .link{margin-top:14px;color:#183cc9;border-color:#183cc94a}
+#wallet .phones{background:none;isolation:isolate;padding:12px 0 6px}
+.phones:before{content:"";position:absolute;inset:0 -6%;z-index:-1;background:radial-gradient(ellipse 47% 51% at 54% 47%,#799af2aa,#b9ceff61 68%,transparent 100%)}
+.phones:after{content:"";position:absolute;inset:auto 12% 7%;height:7%;background:radial-gradient(ellipse,#06164945,transparent 65%);filter:blur(10px);z-index:-1}
+.storeShot{cursor:zoom-in;width:min(88%,clamp(282px,34svh,376px));display:block;transition:transform .6s var(--ease);aspect-ratio:auto;box-sizing:content-box;padding:0;
+ background:linear-gradient(90deg,#626777,#e4e6ec 1%,#777c89 2.4%,#343643 4%,#e5ebf5 12%,#8d919f 50%,#edf0f5 93%,#767b88 98%,#d3d9e3 99%,#626578);
+ box-shadow:0 0 0 1px #3a4052,0 1px 0 1px #a2aab9,0 9px 16px -5px #07103028,0 30px 64px -20px #0d215d61}
+@media(hover:hover){.storeShot:hover{transform:translateY(-4px)}}
+.glass{position:relative;display:block;inset:auto;margin:4px;padding:15.6cqw 6px 7.8cqw;box-shadow:0 0 0 1px #161924,inset 0 0 0 1px #30323c}
+.glass:before{background:linear-gradient(#152776,#0b1644 56%,#071137)}
+.viewport{display:block;position:relative;inset:auto;width:100%;aspect-ratio:1/2.175}
+.viewport .capture{transition:opacity .32s var(--ease)}
+.viewport .capture[aria-hidden=false]{z-index:1}
+#enlarge{display:flex;align-items:center;gap:6px;font-size:14px;color:#465272;margin-top:19px;min-height:44px}
+#enlarge .ic{width:17px;height:17px}
+#viewer{width:min(94vw,572px);max-height:94dvh;background:#081239;color:white;border-radius:24px;overscroll-behavior:contain;scrollbar-width:thin}
+#viewer::backdrop{background:#030922c9}
+body:has(#viewer[open]){overflow:hidden}
+#viewer .viewTools{position:sticky;top:0;background:#091335;z-index:1;padding:10px;display:grid;grid-template-columns:44px 1fr 44px 44px;align-items:center;gap:6px;text-align:center}
+.viewTools button{height:44px;display:grid;place-items:center;border-radius:50%;background:#ffffff10}
+.viewTools button:hover{background:#ffffff25}
+#viewer .largeScreen{width:100%;aspect-ratio:1/2.175;position:relative;overflow:hidden;padding:0}
+@media(max-width:810px){
+ #wallet .switch{width:100%;max-width:357px}
+ #wallet .switch button{padding-inline:3px;font-size:clamp(13px,3.65vw,15px)}
+ #wallet .copy{max-width:410px}
+ #wallet .storeShot{width:min(91%,332px)}
+ #wallet .phones:before{inset:0 -4%}
+ #wallet{gap:25px}
+ #tabnote{min-height:0}
+}

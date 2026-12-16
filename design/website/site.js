@@ -1,0 +1,186 @@
+const $ = id => document.getElementById(id)
+let fr = location.hash==='#fr' || new URLSearchParams(location.search).get('lang')==='fr'
+let chapter=0, tab=1, hours=24, cancelled=false, confirming=false, playing=false, movie
+let until=Date.now()+66240000
+const T=(en,ca)=>fr?ca:en
+const mark=`<svg viewBox="0 0 32 32" aria-hidden="true"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="currentColor"/></svg>`
+const paths={arrow:'M4 12h16m-7-7 7 7-7 7',out:'M5 19 19 5M6 5h13v13',play:'M7 4v16l13-8Z',pause:'M8 5v14M16 5v14',clock:'M12 6v6l4 2 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',back:'M20 12H4m7 7-7-7 7-7',menu:'M3 9h18M3 15h18',close:'M5 5l14 14M5 19 19 5',check:'M4 12l5 5L20 6',bell:'M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3zM10 20h4',down:'M12 3v18M5 14l7 7 7-7',plus:'M5 12h14M12 5v14',lock:'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3',screen:'M2 4h20v13H2zM8 21h8M12 17v4',mobile:'M6 2H18V22H6zM11 19h2',globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20'}
+const ic=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`
+const logo=()=>`<a href="#top" class="logo"><i>${mark}</i>Ecrin</a>`
+const notice=()=>T('Public beta · Code not audited','Bêta publique · Code non audité')
+const get=()=>T('Get Ecrin','Obtenir Ecrin')
+const safe=()=>'<img class="safe" alt="" src="safe.png">'
+const coin=k=>`<i class="coin" aria-hidden="true">${coins[k]}</i>`
+const ticker=()=>`<span class="timer"></span>`
+const addr='<span class="address"><b>0x7A</b>92…<b>8F21</b></span>'
+const site='https://ecrinprotocol.app'
+const tabs=()=>[T('Wallet','Portefeuille'),'Safe',T('Activity','Activité')]
+const chapters=()=>[
+ [T('Set the delay','Fixez le délai'),T('Give yourself time.','Donnez-vous du temps.'),T('You choose how long a withdrawal to a new address waits. In this example, it’s 24 hours.','Vous choisissez le délai de retrait vers une nouvelle adresse. Ici, il est de 24 heures.')],
+ [T('Get an alert','Recevez une alerte'),T('See what’s leaving.','Voyez ce qui va sortir.'),T('Turn on alerts to see a withdrawal request on your phone. Check the amount, network and destination.','Activez les alertes pour voir les demandes de retrait sur votre téléphone. Vérifiez le montant, le réseau et la destination.')],
+ [T('Cancel','Annulez'),T('Changed your mind?','Vous avez changé d’avis?'),T('Cancel the withdrawal while it waits. Once confirmed, the funds stay in your Safe.','Annulez le retrait pendant le délai. Une fois l’annulation confirmée, les fonds restent dans votre Safe.')],
+ [T('Your rules','Vos règles'),T('Your rules hold.','Vos règles s’appliquent.'),T('Tighten a rule and it applies right away. Loosen it and the change has to wait. Even Ecrin can’t skip the delay.','Une règle plus stricte s’applique immédiatement. Pour l’assouplir, il faut attendre. Même Ecrin ne peut pas sauter le délai.')]
+]
+function accordion(rows){
+ return rows.map(([q,a])=>`<details><summary>${q}${ic('plus')}</summary><p>${a}</p></details>`).join('')
+}
+function render(){
+ document.documentElement.lang=fr?'fr-CA':'en'
+ const nav=[['story',T('How it works','Fonctionnement')],['wallet',T('The wallet','Portefeuille')],['security',T('Security','Sécurité')],['faq','FAQ']]
+ const networks={eth:'Ethereum',base:'Base',arb:'Arbitrum',op:'Optimism',pol:'Polygon',bnb:'BNB Chain',avax:'Avalanche',hype:'HyperEVM',sol:'Solana',sui:'Sui',tron:'Tron',btc:'Bitcoin',xrp:'XRP'}
+ $('page').innerHTML=`
+ <header><div class="wrap bar">${logo()}<nav id="nav">${nav.map(([id,label])=>`<a href="#${id}">${label}</a>`).join('')}</nav>
+ <div class="tools"><button id="lang" lang="${fr?'en':'fr'}">${fr?'EN':'FR'}</button><button class="pill small" data-get>${get()}${ic('out')}</button>
+ <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav">${ic('menu')}</button></div></div></header>
+ <main>
+ <section id="top"><div class="wrap hero">
+ <div class="intro">
+ <div class="over"><i></i>${T('Wallet + Safe','Portefeuille + Safe')}</div>
+ <h1>${T('Crypto has no<br>undo button.<br><em>Ecrin adds one.</em>','La crypto n’a pas<br>de bouton Annuler.<br><em>Ecrin en ajoute un.</em>')}</h1>
+ <p>${T('A wallet for everyday use. A Safe for the rest. Choose how long withdrawals wait and cancel them before they leave.','Un portefeuille pour le quotidien. Un Safe pour le reste. Choisissez le délai de retrait et annulez un retrait avant son départ.')}</p>
+ <div class="buttons"><button class="pill blue" data-get>${get()}${ic('arrow')}</button><a href="#try" class="pill ghost">${ic('play')}${T('Try the Safe','Essayer le Safe')}</a></div>
+ <small>${notice()}</small></div>
+ <div class="sculpture" aria-hidden="true"><div class="dial"></div><div class="shade"></div><div class="floater">${safe()}</div></div>
+ </div><div class="wrap below"><a href="#story">${ic('down')}${T('Discover the Safe','Découvrir le Safe')}</a><span>${T('You hold the keys','Vous gardez vos clés')}</span></div></section>
+ <section class="night" id="story"><div class="wrap story">
+ <div class="storycopy"><div class="over">Ecrin Safe <span id="count"></span></div><div id="script"></div>
+ <div class="controls"><button id="prev" aria-label="${T('Previous','Précédent')}">${ic('back')}</button><button id="play" aria-label="${T('Play','Lire')}">${ic('play')}</button><button id="next" aria-label="${T('Next','Suivant')}">${ic('arrow')}</button></div></div>
+ <div id="stage"></div><div id="chapters">${chapters().map(([label],i)=>`<button data-ch="${i}"><span>0${i+1}</span>${label}</button>`).join('')}</div></div></section>
+ <section id="wallet" class="wrap duo block"><div class="copy"><div class="over">01　 /　 ${T('The app','L’application')}</div><h2>${T('One Wallet.<br>One Safe.','Un portefeuille.<br>Un Safe.')}</h2><div class="switch">${tabs().map((v,i)=>`<button data-tab="${i}">${v}</button>`).join('')}</div><p id="tabnote"></p>
+ <a class="link" href="${site}/wallet-demo/" target="_blank" rel="noopener">${T('Try the full wallet demo','Essayer la démo complète')}${ic('out')}</a></div>
+ <div class="phones"><div class="handset" id="phone"></div></div></section>
+ <section id="try"><div class="wrap duo block"><div class="copy"><div class="over"><i></i>${T('Interactive demo','Démo interactive')}</div>
+ <h2>${T('Try the<br><em>undo button.</em>','Essayez le<br><em>bouton Annuler.</em>')}</h2>
+ <p>${T('A withdrawal to a new address is waiting. Stop it before it leaves your Safe.','Un retrait vers une nouvelle adresse est en attente. Arrêtez-le avant que les fonds ne quittent votre Safe.')}</p>
+ <small>${T('Simulated funds · No wallet needed','Fonds fictifs · Aucun portefeuille requis')}</small></div>
+ <div id="receipt"></div></div></section>
+ <section id="time" class="night"><div class="wrap block duo">
+ <div class="copy"><div class="over">02　 /　 ${T('A moment to pause','Un temps de réflexion')}</div><h2>${T('An urge can pass.<br><em>Give it time.</em>','Une envie peut passer.<br><em>Donnez-vous du temps.</em>')}</h2>
+ <p>${T('Decide on a calm day how much time you want. If you feel the urge to spend later, you’ll have room to reconsider a waiting withdrawal.','Dans un moment calme, choisissez le temps qu’il vous faut. Si l’envie de dépenser revient, vous aurez le temps de reconsidérer un retrait en attente.')}</p>
+ <div class="switch">${[24,72,168].map((v,i)=>`<button data-hours="${v}">${[T('24 hours','24 heures'),T('3 days','3 jours'),T('7 days','7 jours')][i]}</button>`).join('')}</div></div>
+ <div id="clock" aria-live="polite"></div></div></section>
+ <section class="wrap block duo rules"><div class="copy"><div class="over">03　 /　 ${T('Protection','Protection')}</div><h2>${T('Make the Safe<br>your own.','Votre Safe,<br>vos règles.')}</h2>
+ <p>${T('Choose the rules that fit your life. You can make them stricter right away.','Choisissez les règles qui vous conviennent. Vous pouvez les renforcer immédiatement.')}</p></div>
+ <div>${accordion([
+ [T('Daily limit','Limite quotidienne'),T('Set how much can leave each day. Lower the limit immediately. Raising it takes time.','Fixez le montant qui peut sortir chaque jour. Vous pouvez le réduire immédiatement. Pour l’augmenter, il faut attendre.')],
+ [T('Trusted addresses','Adresses de confiance'),T('Send instantly to addresses you approved in advance, within your daily limit. Adding a trusted address takes time.','Envoyez des fonds sans délai à une adresse déjà approuvée, dans la limite quotidienne. Ajouter une adresse de confiance prend du temps.')],
+ [T('Freeze','Gel'),T('Pause withdrawals until the date you choose. Review the freeze terms in your Safe before you confirm.','Suspendez les retraits jusqu’à la date choisie. Vérifiez les conditions du gel dans votre Safe avant de confirmer.')],
+ [T('Guardian','Gardien'),T('Choose someone you trust to help release or block withdrawal requests. They cannot start a withdrawal for you.','Choisissez une personne de confiance pour vous aider à libérer ou à bloquer vos demandes de retrait. Elle ne peut pas demander un retrait à votre place.')],
+ [T('Withdrawal alerts','Alertes de retrait'),T('Turn on phone or Telegram alerts to check a request while there’s still time to cancel.','Activez les alertes sur votre téléphone ou sur Telegram pour vérifier une demande pendant le délai.')]])}</div></section>
+ <section class="wrap research"><div class="keyart" aria-hidden="true"><div class="keycard">${mark}<span>Ecrin</span><div>${'<i></i>'.repeat(12)}</div></div></div>
+ <div class="copy"><div class="over"><i></i>${T('In development · Testnet only','En développement · Réseau de test')}</div>
+ <h2>${T('A rescue key<br>for your Safe.','Une clé de secours<br>pour votre Safe.')}</h2>
+ <p>${T('We’re testing a rescue key designed to resist quantum attacks. If your wallet is stolen, the key starts a seven-day transfer of your Safe to a new wallet.','Nous testons une clé de secours conçue pour résister aux attaques quantiques. Si votre portefeuille est volé, la clé lance le transfert de votre Safe vers un nouveau portefeuille après un délai de sept jours.')}</p>
+ <p>${T('Twelve words, kept on paper. They can’t open a wallet or send money.','Douze mots à garder sur papier. Ils ne permettent ni d’ouvrir un portefeuille ni d’envoyer des fonds.')}</p></div></section>
+ <section class="wrap block networks"><div class="over">04　 /　 ${T('Networks','Réseaux')}</div><h2>${T('13 networks. One wallet.','13 réseaux. Un portefeuille.')}</h2><p>${T('Safe availability varies by network. Check in Ecrin before moving funds.','La disponibilité du Safe varie selon le réseau. Vérifiez dans Ecrin avant de transférer des fonds.')}</p>
+ <div class="coins">${Object.entries(networks).map(([id,v])=>`<div>${coin(id)}${v}</div>`).join('')}</div></section>
+ <section id="security" class="night"><div class="wrap block duo"><div class="copy"><div class="over">05　 /　 ${T('Security','Sécurité')}</div>
+ <h2>${T('Your keys.<br>Your rules.','Vos clés.<br>Vos règles.')}</h2>
+ <p>${T('Ecrin never holds your funds or your keys. The Safe’s rules are enforced on the blockchain.','Ecrin ne détient ni vos fonds ni vos clés. La chaîne de blocs applique les règles du Safe.')}</p>
+ <a class="link" href="${site}/security">${T('Read about security','En savoir plus sur la sécurité')}${ic('out')}</a></div>
+ <div class="trust"><h3>${T('Open source','Code source ouvert')}</h3><p>${T('You can read the code and see how the rules work.','Vous pouvez consulter le code et voir comment les règles fonctionnent.')}</p><a class="link" href="https://github.com/lecrabe5000-droid/Ecrin">GitHub ${ic('out')}</a>
+ <h3>${notice()}</h3><p>${T('The Safe has not had an independent audit. Start with test coins or keep amounts small.','Le Safe n’a pas fait l’objet d’un audit indépendant. Commencez avec des jetons de test ou de petits montants.')}</p></div></div></section>
+ <section id="faq" class="wrap block duo"><div class="copy"><h2>${T('Questions?','Des questions?')}</h2><a class="link" href="${site}/support">${T('Visit support','Obtenir de l’aide')}${ic('out')}</a></div>
+ <div>${accordion([
+ [T('Can I undo any transfer?','Puis-je annuler tous les transferts?'),T('No. You can cancel a Safe withdrawal while it waits. Wallet sends and instant transfers to trusted addresses don’t have that waiting period. Ecrin cannot reverse a completed transfer.','Non. Vous pouvez annuler un retrait du Safe pendant le délai. Les envois du portefeuille et les transferts instantanés aux adresses de confiance ne passent pas par cette attente. Ecrin ne peut pas inverser un transfert terminé.')],
+ [T('What happens when the timer ends?','Que se passe-t-il à la fin du délai?'),T('Open Ecrin to review the withdrawal and release it when it’s eligible. The countdown itself does not send funds.','Ouvrez Ecrin pour vérifier le retrait et le libérer si les conditions sont remplies. Le décompte seul ne déclenche pas l’envoi.')],
+ [T('What if someone gets my keys?','Et si quelqu’un obtient mes clés?'),T('Funds in the Wallet are at risk. A Safe withdrawal to a new address still has to wait. If you have access, check pending requests, cancel suspicious ones and review your freeze options.','Les fonds du portefeuille sont à risque. Un retrait du Safe vers une nouvelle adresse doit toujours attendre. Si vous avez accès au Safe, vérifiez les demandes, annulez les retraits suspects et consultez les options de gel.')],
+ [T('Can I try Ecrin without funds?','Puis-je essayer Ecrin sans argent?'),T('Yes. Try the simulation here or open the full wallet demo. Both use pretend money. Testnet mode in the app uses test coins.','Oui. Essayez la simulation ici ou la démo du portefeuille. Les deux utilisent des fonds fictifs. Dans l’application, le mode Testnet utilise des jetons de test.')],
+ [T('Is the rescue key available today?','La clé de secours est-elle disponible?'),T('Only on test networks. It is still in development and separate from the recovery phrase that opens your Wallet.','Uniquement sur les réseaux de test. Elle est en développement et reste distincte de la phrase de récupération qui ouvre votre portefeuille.')]])}</div></section>
+ <section class="end"><div class="wrap block"><i>${mark}</i><h2>${T('Time to think twice.','Le temps de réfléchir.')}</h2><button class="pill white" data-get>${get()}${ic('arrow')}</button><small>${notice()}</small></div></section></main>
+ <footer class="wrap"><div>${logo()}<small>© 2026 Technologies Ecrin Inc. · Canada</small></div><div>${[['security',T('Security','Sécurité')],['support',T('Support','Aide')],['terms',T('Terms','Conditions')],['privacy',T('Privacy','Confidentialité')]].map(([k,v])=>`<a href="${site}/${k}">${v}</a>`).join('')}<button id="lang2">${fr?'English':'Français'}</button></div></footer>
+ <dialog aria-labelledby="getheading" id="downloads"><div><button class="x" aria-label="${T('Close','Fermer')}">${ic('close')}</button><h3 id="getheading">${get()}</h3><small>${notice()}</small>
+ ${[['mobile',T('iPhone · TestFlight beta','iPhone · Bêta TestFlight'),'https://testflight.apple.com/join/mX13B43e'],['screen',T('Chrome extension','Extension Chrome'),'https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd'],['globe',T('Open the web wallet','Ouvrir le portefeuille web'),site+'/app'],['play',T('Explore with demo funds','Essayer avec des fonds fictifs'),site+'/wallet-demo/']].map(([k,v,u])=>`<a href="${u}" target="_blank" rel="noopener">${ic(k)}${v}${ic('out')}</a>`).join('')}
+ </div></dialog>`
+ $('lang').onclick=$('lang2').onclick=()=>{
+  const here=[...document.querySelectorAll('main>section,footer')].findIndex(s=>s.getBoundingClientRect().bottom>100)
+  const before=document.querySelectorAll('main>section,footer')[here]?.getBoundingClientRect().top
+  fr=!fr;render()
+  if(here>0)window.scrollBy({top:document.querySelectorAll('main>section,footer')[here].getBoundingClientRect().top-before,behavior:'instant'})
+ }
+ $('menu').onclick=()=>menu(!$('nav').classList.contains('on'))
+ $('nav').onclick=()=>menu(false)
+ document.querySelectorAll('[data-get]').forEach(b=>b.onclick=()=>{menu(false);$('downloads').showModal()})
+ document.querySelector('dialog .x').onclick=()=>$('downloads').close()
+ $('downloads').onclick=e=>{if(e.target===$('downloads'))$('downloads').close()}
+ document.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>jump(+b.dataset.ch))
+ $('prev').onclick=()=>jump((chapter+3)%4)
+ $('next').onclick=()=>jump((chapter+1)%4)
+ $('play').onclick=()=>{if(playing)stop();else{if(chapter===3)chapter=0;playing=true;showFilm()}}
+ document.querySelectorAll('[data-hours]').forEach(b=>b.onclick=()=>{hours=+b.dataset.hours;showTime()})
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;showPhone()})
+ showFilm();showPhone();showTime();showDemo();tick()
+}
+function menu(on){
+ $('nav').classList.toggle('on',on);$('menu').setAttribute('aria-expanded',String(on));$('menu').innerHTML=ic(on?'close':'menu')
+}
+function jump(i){chapter=i;stop()}
+function stop(){playing=false;clearTimeout(movie);showFilm()}
+function showFilm(){
+ clearTimeout(movie)
+ const [,title,copy]=chapters()[chapter]
+ $('count').textContent='0'+(chapter+1)+' / 04'
+ $('script').innerHTML=`<h2>${title}</h2><p>${copy}</p>`
+ $('play').innerHTML=ic(playing?'pause':'play')
+ $('play').setAttribute('aria-label',playing?'Pause':T('Play','Lire'))
+ document.querySelectorAll('[data-ch]').forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===chapter));b.classList.toggle('running',playing&&i===chapter)})
+ const subtitles=[
+ [ic('clock'),T('Withdrawal delay','Délai de retrait'),T('24 hours','24 heures')],
+ [ic('bell'),T('Withdrawal requested','Demande de retrait'),'850 USDC · Ethereum'],
+ [ic('check'),T('Withdrawal cancelled','Retrait annulé'),T('850 USDC stayed in your Safe','850 USDC restent dans votre Safe')],
+ [ic('lock'),T('Shorter delay requested','Réduction du délai demandée'),T('Change pending','Modification en attente')]][chapter]
+ $('stage').innerHTML=`<div class="scene s${chapter}"><div class="orbit"></div><div class="object">${safe()}</div><div class="moving">${coin('usdc')}</div>
+ <div class="toast">${subtitles[0]}<div><strong>${subtitles[1]}</strong><small>${subtitles[2]}</small></div></div></div>`
+ if(playing)movie=setTimeout(()=>{if(chapter===3){playing=false;$('play').innerHTML=ic('play');$('play').setAttribute('aria-label',T('Replay','Revoir'));document.querySelector('.running')?.classList.remove('running')}else{chapter++;showFilm()}},5200)
+}
+function selectButtons(name,n){
+ document.querySelectorAll('[data-'+name+']').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset[name]===n)))
+}
+function showPhone(){
+ selectButtons('tab',tab)
+ $('tabnote').textContent=[T('Send, receive, swap and bridge across networks. Your Wallet sends without a Safe delay.','Envoyez, recevez, échangez et transférez entre réseaux. Les envois du portefeuille sont immédiats.'),T('See your total across networks. Check the destination and cancel a withdrawal while it waits.','Voyez votre solde sur tous les réseaux. Vérifiez la destination et annulez un retrait pendant le délai.'),T('Follow each transfer from request to confirmation. See what you stopped and what went through.','Suivez chaque transfert jusqu’à sa confirmation. Voyez les retraits annulés et les envois terminés.')][tab]
+ const amount=T('$12,480.00','12 480,00 $')
+ const line=(sym,a,b,c)=>`<div class="line">${coin(sym)}<div>${a}<small>${b}</small></div><b>${c}</b></div>`
+ const jewel=`<div class="jewel">${mark}<span>${tab?T('1 withdrawal pending','1 retrait en attente'):T('Total value','Valeur totale')}</span><b>${tab?amount:T('$14,700.00','14 700,00 $')}</b><small>${tab?'Ethereum, Base, Solana':'Wallet + Safe'}</small></div>`
+ const actions=tab?[T('Protect','Protéger'),T('Withdraw','Retirer')]:[T('Send','Envoyer'),T('Receive','Recevoir'),T('Swap','Échanger')]
+ $('phone').innerHTML=`<div class="status">9:41 <i></i><span>▮▮▮　▰</span></div><div class="screen">
+ <div class="ptitle">${ic('back')}${tabs()[tab]}${mark}</div>
+ ${tab===2?`<h4>${T('Today','Aujourd’hui')}</h4>${line('usdc',T('Withdrawal','Retrait'),T('Waiting','En attente'),'850 USDC')}${line('eth',T('Received','Reçu'),'Ethereum','+0.4 ETH')}${line('sol',T('Sent','Envoyé'),'Solana','−2 SOL')}<h4>${T('Yesterday','Hier')}</h4>${line('btc',T('Received','Reçu'),'Bitcoin','+0.01 BTC')}${line('usdc',T('Cancelled','Annulé'),'Base','300 USDC')}`:`
+ ${jewel}
+ ${tab?`<div class="mini"><div>Ethereum<b>${T('18h 24m left','Encore 18 h 24')}</b></div><strong>850 USDC</strong>${addr}<span>${T('Cancel','Annuler')}</span></div>`:''}
+ <div class="pills">${actions.map(v=>'<span>'+v+'</span>').join('')}</div>
+ ${tab?`<div class="line">${T('Rules','Règles')}<small>${T('3 days · 2 trusted addresses','3 jours · 2 adresses de confiance')}</small>›</div>`:line('eth','Ethereum','ETH',T('$1,200','1 200 $'))+line('usdc','USD Coin','USDC',T('$1,020','1 020 $'))}`}
+ </div><div class="beta">${notice()}</div>`
+}
+function showTime(){
+ selectButtons('hours',hours)
+ const day=hours===24?T('Tuesday','Mardi'):hours===72?T('Thursday','Jeudi'):T('Next Monday','Lundi suivant')
+ $('clock').innerHTML=`<div class="dusk"><div class="sky"></div><div class="stars"></div><div class="moon"></div><div class="horizon"></div>
+ <div class="dates"><span>${T('Monday · 3 am','Lundi · 3 h')}</span>${ic('arrow')}<span>${day} · ${T('3 am','3 h')}</span></div>
+ <small>${T('Example · Earliest release','Exemple · Première libération possible')}</small></div>`
+}
+function showDemo(){
+ $('receipt').innerHTML=`<div class="paper ${cancelled?'ok':''}">
+ <div class="row"><b>${mark} Safe</b><span>${T('Simulation','Simulation')}</span></div>
+ ${cancelled?`<div role="status" class="success"><i>${ic('check')}</i><h3>${T('Withdrawal cancelled','Retrait annulé')}</h3><p>${T('850 USDC stayed in your Safe.','850 USDC restent dans votre Safe.')}</p></div><button class="pill ghost" id="again">${T('Try again','Recommencer')}</button>`:`
+ <div class="amount">${coin('usdc')}850 USDC</div>
+ <div class="row">${T('Network','Réseau')}<b>${coin('eth')} Ethereum</b></div>
+ <div class="row">${T('To','Vers')}${addr}</div>
+ ${confirming?`<h3>${T('Cancel this withdrawal?','Annuler ce retrait?')}</h3><p>${T('The funds will stay in your Safe.','Les fonds resteront dans votre Safe.')}</p>
+ <button id="confirm" class="pill blue">${T('Confirm cancellation','Confirmer l’annulation')}</button><button id="back">${T('Go back','Retour')}</button>`:`
+ <div class="row left">${T('Time left','Temps restant')}<b>${ticker()}</b></div><div class="meter"><i></i></div>
+ <button id="cancel" class="pill blue">${T('Cancel withdrawal','Annuler le retrait')}</button>`}`}</div>`
+ function step(next,done,id){confirming=next;cancelled=done;showDemo();tick();$(id)?.focus({preventScroll:true})}
+ if($('cancel'))$('cancel').onclick=()=>step(true,false,'confirm')
+ if($('confirm'))$('confirm').onclick=()=>step(false,true,'again')
+ if($('back'))$('back').onclick=()=>step(false,false,'cancel')
+ if($('again'))$('again').onclick=()=>{until=Date.now()+66240000;step(false,false,'cancel')}
+}
+function tick(){
+ const seconds=Math.max(0,Math.ceil((until-Date.now())/1000))
+ document.querySelectorAll('.timer').forEach(el=>el.textContent=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':'))
+ const meter=document.querySelector('.meter i');if(meter)meter.style.width=(100-seconds/864)+'%'
+}
+render()
+setInterval(tick,1000)
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})

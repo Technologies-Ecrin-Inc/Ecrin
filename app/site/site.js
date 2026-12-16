@@ -28,6 +28,14 @@ function loadFrame(i){
  img.decode().then(()=>{if(Math.round(position)===i)requestPaint()}).catch(()=>{})
  return img
 }
+// After the page has loaded, fetch the whole film quietly (into the browser's cache, not decoded), so scrolling
+// never waits on the network. Skipped when the phone asks to save data.
+function prefetchFilm(){
+ const c=navigator.connection;if(c&&(c.saveData||/2g/.test(c.effectiveType||'')))return
+ let n=0;const next=()=>{if(n>100)return;const i=n++;fetch(frame(i),{priority:'low'}).catch(()=>{}).finally(next)}
+ for(let k=0;k<4;k++)next()
+}
+addEventListener('load',()=>setTimeout(prefetchFilm,600))
 function warmFilm(){
  if(still.matches)return
  const n=Math.round(position), direction=target>=position?1:-1
@@ -99,7 +107,7 @@ function render(){
  <p>${T('A wallet for everyday use. A Safe for the rest. Choose how long withdrawals wait and cancel them before they leave.','Un portefeuille pour le quotidien. Un Safe pour le reste. Choisissez le délai de retrait et annulez un retrait avant son départ.')}</p>
  <div class="buttons"><button class="pill blue" data-get>${get()}${mark}</button><a href="#try" class="pill ghost">${T('Try the Safe','Essayer le Safe')}</a></div>
  <small>${notice()}</small></div>
- <div class="sculpture" aria-hidden="true"><div class="floater"><img class="safe" alt="" src="${frame(86,'xl')}"></div></div>
+ <div class="sculpture" aria-hidden="true"><div class="floater"><img class="safe" alt="" src="${frame(86,innerWidth<700?'hi':'xl')}"></div></div>
  </div><div class="wrap below"><a href="#story">${ic('down')}${T('Discover the Safe','Découvrir le Safe')}</a><span>${T('You hold the keys','Vous gardez vos clés')}</span></div></section>
  <section class="night" id="story"><div class="cinema"><div class="wrap story">
  <div class="storycopy"><div class="over">Ecrin Safe <span id="count"></span></div><div id="script"></div>

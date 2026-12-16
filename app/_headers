@@ -7,3 +7,16 @@
 
 /coins.json
   Access-Control-Allow-Origin: *
+
+# The homepage film and its images never change at the same address: keep them on the device (no check per frame)
+/preview/seat4/*
+  Cache-Control: public, max-age=31536000, immutable
+/site/shots/*
+  Cache-Control: public, max-age=2592000
+/site/*.jpg
+  Cache-Control: public, max-age=2592000
+# The site's code is versioned in the page (?v=), so a day is safe
+/site/*.js
+  Cache-Control: public, max-age=86400
+/site/*.css
+  Cache-Control: public, max-age=86400

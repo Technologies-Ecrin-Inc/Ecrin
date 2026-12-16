@@ -6,7 +6,9 @@ Google, Astra, a build) right after it unblocks, owner tasks inside the owner's 
 Claude and You, and move nothing down without a reason. Mark items done here as they ship.
 
 ## Timing facts
-- Owner's time zone: Eastern (Quebec). Plan arrives at 8 AM. Late-night window ends around midnight.
+- Owner's time zone: Eastern (Quebec). Plan arrives at 8 AM.
+- Owner's hours: 8–9 AM for setup and decisions; through the day only small tasks (a quick test on the phone, a yes/no, a screenshot); 5–10 PM for heavier work (long tests, store forms, reviews, Astra hand-offs).
+- Claude works whenever it's unblocked: anything needing the owner's go gets asked in the 8–9 AM block, so the day isn't lost waiting.
 - Astra's usage resets around 10 PM Eastern; anything for Astra goes into the evening block.
 - iOS build about 40 min, Android about 20 min after a push: ship in the morning so the owner tests at midday.
 - Apple review: check every morning; answer the same day.

@@ -7179,7 +7179,7 @@ function rulesView() {
   const row = (k, ic, title, v) => `<button class="srow" data-act="rule-open" data-k="${k}"><span>${ic}${title}</span><span class="sv">${esc(v)} ${I.arrow}</span></button>`;
   const gSet = gFams.filter((f) => guard(f)).length;
   return `${phead("Rules")}${busy}
-    <div class="rl-who"><span class="rl-coins">${(() => { const ks = [...new Set(vs.map((r) => r.k))]; return ks.slice(0, 3).map((k) => coin(k)).join("") + (ks.length > 3 ? `<i class="rl-more">+${ks.length - 3}</i>` : ""); })()}</span><b>${vs.length === 1 ? `${esc(NETS[vs[0].k].name)} Safe` : "Your Safe on all networks"}</b></div>
+    <div class="rl-who"><span class="rl-coins">${["btc", "eth", "sol"].map((k) => `<span class="coin logo c-${k}" aria-hidden="true">${LOGOS[k]}</span>`).join("")}<i class="rl-more">+</i></span><b>Your Safe on all networks</b></div>
     <div class="sets">
       ${row("delay", I.clock, "Withdrawal delay", delay(m.withdrawDelay))}
       ${row("limit", I.out, "Daily limit", (() => { const l = vs.map(fmtLim).filter((x, i, a) => a.indexOf(x) === i); return l.length > 2 ? `${vs.filter((r) => r.v.main.dailyLimit).length} set` : l.join(" · "); })())}

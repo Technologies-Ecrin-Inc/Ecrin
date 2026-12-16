@@ -30,6 +30,7 @@ private enum C {
     static func wait(_ s: ColorScheme) -> Color { s == .dark ? Color(red: 1, green: 0xCF / 255, blue: 0x85 / 255) : Color(red: 0x89 / 255, green: 0x46 / 255, blue: 0x09 / 255) }
     static func ready(_ s: ColorScheme) -> Color { s == .dark ? Color(red: 0x76 / 255, green: 0xE6 / 255, blue: 0xC0 / 255) : Color(red: 0x09 / 255, green: 0x62 / 255, blue: 0x46 / 255) }
     static func track(_ s: ColorScheme) -> Color { s == .dark ? Color(red: 0x30 / 255, green: 0x40 / 255, blue: 0x77 / 255) : Color(red: 0xD2 / 255, green: 0xD7 / 255, blue: 0xE6 / 255) }
+    static let ecrin1 = Color(red: 0x2F / 255, green: 0x5B / 255, blue: 1), ecrin2 = Color(red: 0x1A / 255, green: 0x3A / 255, blue: 0xD6 / 255)
     static let islandTrack = Color(red: 0x28 / 255, green: 0x2C / 255, blue: 0x36 / 255)
 }
 
@@ -96,27 +97,25 @@ private struct Mark: View { let color: Color; var body: some View { EcrinMark(he
 /// The Lock Screen banner.
 struct LockView: View {
     let a: SafeWithdrawalAttributes; let s: SafeWithdrawalAttributes.ContentState
-    @Environment(\.colorScheme) var scheme
+    // Always on Ecrin blue, light or dark mode: white type, amber countdown.
+    let scheme: ColorScheme = .dark
     var body: some View {
-        let ink = C.ink(scheme), mut = C.mut(scheme)
+        let ink = Color.white, mut = Color.white.opacity(0.72)
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Mark(color: ink); Caps(text: "Ecrin", color: ink, size: 11)
-                Spacer()
-                Caps(text: a.beta ? (fr(a) ? "Bêta · code non audité" : "Beta · code not audited") : (fr(a) ? "Code non audité" : "Code not audited"), color: mut, size: 9.5)
-            }
+            HStack(spacing: 8) { Mark(color: ink); Caps(text: "Ecrin", color: ink, size: 11); Spacer() }
             Caps(text: s.count > 1 ? (fr(a) ? "\(s.count) retraits · \(s.network)" : "\(s.count) withdrawals · \(s.network)") : (fr(a) ? "Retrait · \(s.network)" : "Withdrawal · \(s.network)"), color: mut).padding(.top, 12)
             HStack(alignment: .bottom, spacing: 12) { Details(a: a, s: s, ink: ink, mut: mut); Spacer(minLength: 8); CancelButton(a: a, s: s, ink: ink) }.padding(.top, 6)
             Track(s: s, scheme: scheme).padding(.top, 14)
             HStack { Caps(text: ready(s) ? (fr(a) ? "Prêt · libérer dans Ecrin" : "Ready · release in Ecrin") : (fr(a) ? "Part dans" : "Leaves in"), color: ready(s) ? C.ready(scheme) : mut); Spacer(); if !ready(s) { Clock(a: a, s: s, scheme: scheme) } }.padding(.top, 10)
         }.padding(.horizontal, 18).padding(.vertical, 16)
+        .background(LinearGradient(colors: [C.ecrin1, C.ecrin2], startPoint: .topLeading, endPoint: .bottomTrailing))
     }
 }
 
 struct EcrinLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SafeWithdrawalAttributes.self) { ctx in
-            LockView(a: ctx.attributes, s: ctx.state).activityBackgroundTint(nil).widgetURL(URL(string: "ecrin://safe"))
+            LockView(a: ctx.attributes, s: ctx.state).activityBackgroundTint(C.ecrin2).activitySystemActionForegroundColor(.white).widgetURL(URL(string: "ecrin://safe"))
         } dynamicIsland: { ctx in
             let a = ctx.attributes, s = ctx.state
             return DynamicIsland {

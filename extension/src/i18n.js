@@ -804,3 +804,5 @@ Object.assign(FR, { ". You can cancel any time before.": ". Vous pouvez annuler 
 Object.assign(FR, { "It was sent, but the network hasn't confirmed it yet. Check Activity in a minute before trying again.": "C'est envoyé, mais le réseau ne l'a pas encore confirmé. Vérifiez l'Activité dans une minute avant de réessayer." });
 Object.assign(FR, { "In your Safe": "Dans votre Safe", "Leaving": "En sortie", "1 withdrawal": "1 retrait", "Release it now": "Libérez-le maintenant", "Release": "Libérer", "Cancel": "Annuler" });
 FR_RE.push([/^(\d+) withdrawals$/, "$1 retraits"]);
+Object.assign(FR, { "All protected": "Tout est protégé" });
+FR_RE.push([/^Next one leaves (.+)$/, "Prochain départ $1"]);

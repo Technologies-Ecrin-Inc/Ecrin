@@ -46,6 +46,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     - "Needs my guardian to loosen": any loosening needs the guardian's approval on top of the rule delay.
     - Recommended default for anyone who chooses protection against urges. Draft the exact rules for the owner's approval before building; contract tests; in scope for the audit. The live Ethereum v1 contract is fixed and stays as is.
     - Meanwhile (wallet only): new Safes start with "Trusted sends also wait" on.
+10b. **[P3] Safe screen polish, next round** (with the any-token work): hide the "100%" share when there's one coin; "Protect on another network" as a quiet text link; coin-coloured diamonds in "In your Safe" and in History to match the withdrawal rows; a soft haptic and glow when a withdrawal becomes ready; "See all" in History after six entries.
 10a. **[P2] Any token in the Safe** (approved Dec 16, start next): the contract already accepts any ERC-20; let Protect pick any token held on the network (warn on rebasing tokens like stETH, hide unknown tokens behind "Show all").
     - Must first: the Safe client keeps token amounts as JS numbers, which lose precision past 2^53 base units (an 18-decimal token above ~0.009 units). Switch Safe token amounts to exact BigInt end to end before allowing any 18-decimal token. Money correctness, so tests on the local chain with an 18-decimal token, deposit, withdraw, cancel, release.
     - Token discovery: tokens held in the wallet + tokens remembered from deposits + TokenDeposited events for this owner.

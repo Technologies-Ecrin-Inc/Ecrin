@@ -6305,6 +6305,8 @@ html .sb .sq-acts { justify-content: flex-end; margin-top: 10px; }
 @media (max-width: 380px) { html .sb .sb-in .sb-tot { font-size: min(28px, 7.6vw); } html .sb .sb-in .sb-tot.sm { font-size: min(24px, 6.6vw); } html .sb .sb-in .sb-tot.xs { font-size: min(21px, 5.8vw); } html .sb .sb-lbl { font-size: 11px; letter-spacing: .14em; } html .sb .sb-in { gap: 6px; } }
 html .sb .sq-db { fill: color-mix(in srgb, var(--he-ink) 4%, transparent); }
 html .sb .sq-mk { width: 24px; height: 24px; } html .sb .sq-mk .coin { width: 24px; height: 24px; display: block; } html .sb .sq-mk .coin svg { width: 24px; height: 24px; display: block; }
+html .sb .sq-mk { width: 25px; height: 25px; } html .sb .sq-mk > svg { width: 25px; height: 25px; display: block; }
+html .sb .sq-dp { stroke-width: 1.6; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

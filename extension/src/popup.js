@@ -153,8 +153,8 @@ const logoKey = (k) => (LOGOS[k] ? k : NETS[k]?.real && LOGOS[k.slice(0, -1)] ? 
 const MARK_TINT = { sol: "#9945FF", xrp: "#C9D4FF", hype: "#50D2C1", rh: "#CCFF00", arb: "#28A0F0" };
 const coinMark = (k) => { const L = logoKey(k), src = LOGOS[L] || LOGOS.eth;
   const bg = src.match(/<circle cx="(?:16|32)" cy="(?:16|32)" r="(?:16|32)" fill="(#[0-9A-Fa-f]{3,6})"\/>|<path fill="(#[0-9A-Fa-f]{3,6})" d="M24 0H0v24h24z"\/>/);
-  let svg = bg ? src.replace(bg[0], "") : src; if (L === "rh") svg = svg.replace(/fill="#1C180D"/g, 'fill="#CCFF00"');
-  return { svg, tint: MARK_TINT[L] || (bg && (bg[1] || bg[2])) || "#5B84FF" }; };
+  const svg = bg ? src.replace(bg[0], "") : src;
+  return { svg, bg: (bg && (bg[1] || bg[2])) || "#5B84FF", tint: MARK_TINT[L] || (bg && (bg[1] || bg[2])) || "#5B84FF" }; };
 const coin = (k, cls = "") => { const L = logoKey(k); return `<span class="coin logo c-${L} ${cls}" aria-hidden="true">${LOGOS[L] || LOGOS.eth}</span>`; };
 const netCoin = (n = S.net) => coin(n);
 const assetCoin = (a) => (a === "usdc" ? coin("usdc") : netCoin());
@@ -3432,9 +3432,9 @@ function vaultView() {
     const to = own ? "your Wallet" : cname ? `<b class="sb-cn">${esc(cname)}</b>` : x.dest === undefined ? esc(x.ds || "") : `<span class="mono">${addr(x.dest)}</span>`;
     const off = x.r.stale ? " disabled" : "";
     const dl = x.r.v.main.withdrawDelay || 86400, rem = ready ? 1 : Math.max(0, Math.min(1, left / dl));
-    const ck = x.a === "usdc" ? "usdc" : unit === "ETH" ? "eth" : x.r.k;
+    const ck = x.a === "usdc" ? "usdc" : unit === "ETH" ? "eth" : x.r.k, mk = coinMark(ck);
     const D = "M26 3L49 30L26 57L3 30Z";
-    const icon = `<span class="sq-ic" aria-hidden="true"><svg viewBox="0 0 52 60"><path class="sq-db" d="${D}"/><path class="sq-dp" d="${D}" pathLength="100" ${ready ? "" : `data-ru="${x.readyAt}" data-rd="${dl}"`} style="stroke-dasharray:${(rem * 100).toFixed(2)} 100"/></svg><span class="sq-mk">${coin(ck)}</span></span>`;
+    const icon = `<span class="sq-ic" aria-hidden="true"><svg viewBox="0 0 52 60"><path d="${D}" fill="${mk.bg}" stroke="${mk.bg}" stroke-width="1" stroke-linejoin="round"/><path class="sq-dp" d="${D}" pathLength="100" ${ready ? "" : `data-ru="${x.readyAt}" data-rd="${dl}"`} style="stroke-dasharray:${(rem * 100).toFixed(2)} 100"/></svg><span class="sq-mk">${mk.svg}</span></span>`;
     return `<li class="sq-r${ready ? " ready" : ""}" style="--d:${i}">${icon}<div class="sq-m">
       <div class="sq-1"><b class="sq-a">${mask(amt(x.amount, x.a))} <span class="sq-u">${unit}</span></b><b class="sq-t">${ready ? "Ready" : `<span class="cd" data-fmt="dim" data-until="${x.readyAt}">${dimSec(clockTxt(left))}</span>`}</b></div>
       ${(() => { const line = `<span>To ${to}${multiNet ? ` · ${esc(N.name)}` : ""}</span>`, cx = `<button class="sq-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>`;
@@ -7029,7 +7029,7 @@ function upgradeCard() {
   const nets = upNets();
   if (!nets.length) { const vs = openVaults(); if (!vs.length || vs.some((r) => r.v?.v2)) return "";
     const names = andList([...new Set(vs.map((r) => NETS[r.k].name))]);
-    return `<p class="fine up-none">${I.shield}<span>Safe v2 (rescue key, watcher, lost access protection) isn't on ${esc(names)} yet.</span></p>`; }
+    return ""; }
   return `<article class="sx-card rs-card up-card"><div class="sx-row"><span class="sx-k">Upgrade your Safe</span><i class="qr-badge">Safe v2</i></div>
     <small class="sx-mut">Get a quantum-ready rescue key, a watcher and lost access protection. Your coins move to the new Safe after your usual delay, and you can cancel until then.</small>
     <div class="sx-row sz-foot"><button class="sz-b pri" data-act="up-start">Upgrade</button></div></article>`;

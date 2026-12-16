@@ -1,11 +1,12 @@
 const $ = id => document.getElementById(id)
 let fr = location.hash==='#fr' || new URLSearchParams(location.search).get('lang')==='fr'
-let chapter=0, tab=2, hours=24, cancelled=false, confirming=false, playing=false, movie
+let chapter=0, tab=2, hours=24, cancelled=false, confirming=false
 let until=Date.now()+66240000
 const T=(en,ca)=>fr?ca:en
 const mark=`<svg viewBox="0 0 32 32" aria-hidden="true"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="currentColor"/></svg>`
-const paths={arrow:'M4 12h16m-7-7 7 7-7 7',out:'M5 19 19 5M6 5h13v13',play:'M7 4v16l13-8Z',pause:'M8 5v14M16 5v14',clock:'M12 6v6l4 2 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',back:'M20 12H4m7 7-7-7 7-7',menu:'M3 9h18M3 15h18',close:'M5 5l14 14M5 19 19 5',check:'M4 12l5 5L20 6',bell:'M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3zM10 20h4',down:'M12 3v18M5 14l7 7 7-7',plus:'M5 12h14M12 5v14',lock:'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3',screen:'M2 4h20v13H2zM8 21h8M12 17v4',mobile:'M6 2H18V22H6zM11 19h2',globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20'}
-const ic=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`
+const paths={arrow:'M4 12h16m-7-7 7 7-7 7',out:'M5 19 19 5M6 5h13v13',demo:'M8 3h8M10 3v7L4 20q0 1 1 1h14q1 0 1-1l-6-10V3M8 14h8',clock:'M12 6v6l4 2 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',back:'M20 12H4m7 7-7-7 7-7',menu:'M3 9h18M3 15h18',close:'M5 5l14 14M5 19 19 5',check:'M4 12l5 5L20 6',bell:'M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3zM10 20h4',down:'M12 3v18M5 14l7 7 7-7',plus:'M5 12h14M12 5v14',lock:'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3',screen:'M2 4h20v13H2zM8 21h8M12 17v4',mobile:'M6 2H18V22H6zM11 19h2',globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20'}
+const platforms={apple:'<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.7c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9s-2-.9-3.3-.9c-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.2-1.2 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.8-1-2.8-4.1zM13.9 5.2c.7-.8 1.2-2 1-3.2-1 .1-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.5 2.9-1.3z"/></svg>',chrome:'<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8.4h8.6M8.9 13.8 4.6 6.4M15.1 13.8l-4.3 7.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>'}
+const ic=k=>platforms[k]||`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`
 const logo=()=>`<a href="#top" class="logo"><i>${mark}</i>Ecrin</a>`
 const notice=()=>T('Public beta · Code not audited','Bêta publique · Code non audité')
 const get=()=>T('Get Ecrin','Obtenir Ecrin')
@@ -16,41 +17,56 @@ const safe=(n=0)=>'<img class="safe" alt="" src="'+frame(n)+'">'
 const still=matchMedia('(prefers-reduced-motion: reduce)')
 const stops=[0,50,86,100]
 let target=0, position=0, raf=0, last=0
+// All frames are native 960px. Keep a short decoded window around the playhead.
 const cache=new Map()
+function loadFrame(i){
+ if(cache.has(i))return cache.get(i)
+ const img=new Image()
+ cache.set(i,img)
+ img.src=frame(i)
+ img.decode().then(()=>{if(Math.round(position)===i)requestPaint()}).catch(()=>{})
+ return img
+}
+function warmFilm(){
+ if(still.matches)return
+ const n=Math.round(position), direction=target>=position?1:-1
+ for(let offset=0;offset<=14;offset++) {
+  const i=n+direction*offset
+  if(i>=0&&i<=100)loadFrame(i)
+ }
+ for(const i of cache.keys())if(Math.abs(i-n)>17)cache.delete(i)
+}
+let drawn=-1,previousCanvas
 function paint(now){
  raf=0
- const delta=Math.min(50,now-last)
+ const delta=Math.min(25,now-last)
  last=now
- position+=(target-position)*(1-Math.exp(-delta/120))
- if(Math.abs(target-position)<.08||still.matches)position=target
- const n=Math.round(position)
- const sharp=target===position&&stops.includes(n)
- const key=sharp?'hi'+n:n
- if(!cache.has(key)){
-  const img=new Image()
-  img.onload=requestPaint
-  img.src=frame(n,sharp?'hi':'lo')
-  cache.set(key,img)
- }
- const img=cache.get(key), canvas=$('reel')
- if(canvas&&img.naturalWidth){
-  const ctx=canvas.getContext('2d')
-  ctx.clearRect(0,0,960,960)
-  ctx.drawImage(img,0,0,960,960)
+ const gap=target-position
+ // Limit the speed of fast wheel gestures and ease into each resting frame.
+ const step=Math.min(delta*.085,Math.abs(gap)*(1-Math.exp(-delta/105)))
+ position=still.matches||Math.abs(gap)<.04?target:position+Math.sign(gap)*step
+ const n=Math.round(position), canvas=$('reel')
+ if(canvas&&(n!==drawn||canvas!==previousCanvas)){
+  const img=loadFrame(n)
+  if(img.complete&&img.naturalWidth){
+   const ctx=canvas.getContext('2d')
+   ctx.clearRect(0,0,960,960)
+   ctx.drawImage(img,0,0)
+   drawn=n
+   previousCanvas=canvas
+   warmFilm()
+  }
  }
  if(position!==target)requestPaint()
 }
 function requestPaint(){if(!raf)raf=requestAnimationFrame(paint)}
-function seek(n){target=n;requestPaint()}
-function warmFilm(){
- if(still.matches)return
- for(let i=0;i<=100;i++)if(!cache.has(i)){
-  const img=new Image()
-  img.fetchPriority='low'
-  img.onload=requestPaint
-  img.src=frame(i,'lo')
-  cache.set(i,img)
+function seek(n){
+ if(target!==n&&Math.sign(n-position)!==Math.sign(target-position)){
+  target=n
+  warmFilm()
  }
+ target=n
+ requestPaint()
 }
 const coin=k=>`<i class="coin" aria-hidden="true">${coins[k]}</i>`
 const ticker=()=>`<span class="timer"></span>`
@@ -80,13 +96,13 @@ function render(){
  <div class="over"><i></i>${T('Wallet + Safe','Portefeuille + Safe')}</div>
  <h1>${T('Crypto has no<br>undo button.<br><em>Ecrin adds one.</em>','La crypto n’a pas<br>de bouton Annuler.<br><em>Ecrin en ajoute un.</em>')}</h1>
  <p>${T('A wallet for everyday use. A Safe for the rest. Choose how long withdrawals wait and cancel them before they leave.','Un portefeuille pour le quotidien. Un Safe pour le reste. Choisissez le délai de retrait et annulez un retrait avant son départ.')}</p>
- <div class="buttons"><button class="pill blue" data-get>${get()}${ic('arrow')}</button><a href="#try" class="pill ghost">${ic('play')}${T('Try the Safe','Essayer le Safe')}</a></div>
+ <div class="buttons"><button class="pill blue" data-get>${get()}${ic('arrow')}</button><a href="#try" class="pill ghost">${T('Try the Safe','Essayer le Safe')}</a></div>
  <small>${notice()}</small></div>
- <div class="sculpture" aria-hidden="true"><div class="dial"></div><div class="floater">${safe()}</div></div>
+ <div class="sculpture" aria-hidden="true"><div class="floater"><img class="safe" alt="" src="${frame(86,'xl')}"></div></div>
  </div><div class="wrap below"><a href="#story">${ic('down')}${T('Discover the Safe','Découvrir le Safe')}</a><span>${T('You hold the keys','Vous gardez vos clés')}</span></div></section>
  <section class="night" id="story"><div class="cinema"><div class="wrap story">
  <div class="storycopy"><div class="over">Ecrin Safe <span id="count"></span></div><div id="script"></div>
- <div class="controls"><button id="prev" aria-label="${T('Previous','Précédent')}">${ic('back')}</button><button id="play" aria-label="${T('Play','Lire')}">${ic('play')}</button><button id="next" aria-label="${T('Next','Suivant')}">${ic('arrow')}</button></div></div>
+ </div>
  <div id="stage"><canvas id="reel" width="960" height="960" aria-hidden="true"></canvas><div id="caption"></div></div><div id="chapters">${chapters().map(([label],i)=>`<button data-ch="${i}"><span>0${i+1}</span>${label}</button>`).join('')}</div></div></div></section>
  <section id="wallet" class="wrap duo block"><div class="copy"><div class="over">01　 /　 ${T('The app','L’application')}</div><h2>${T('One Wallet.<br>One Safe.','Un portefeuille.<br>Un Safe.')}</h2><div class="switch">${tabs().map((v,i)=>`<button data-tab="${i}">${v}</button>`).join('')}</div><p id="tabnote"></p>
  <a class="link" href="${site}/wallet-demo/" target="_blank" rel="noopener">${T('Try the full wallet demo','Essayer la démo complète')}${ic('out')}</a></div>
@@ -132,7 +148,7 @@ function render(){
  <section class="end"><div class="wrap block"><i>${mark}</i><h2>${T('Time to think twice.','Le temps de réfléchir.')}</h2><button class="pill white" data-get>${get()}${ic('arrow')}</button><small>${notice()}</small></div></section></main>
  <footer class="wrap"><div>${logo()}<small>© 2026 Technologies Ecrin Inc. · Canada</small></div><div>${[['security',T('Security','Sécurité')],['support',T('Support','Aide')],['terms',T('Terms','Conditions')],['privacy',T('Privacy','Confidentialité')]].map(([k,v])=>`<a href="${site}/${k}">${v}</a>`).join('')}<button id="lang2">${fr?'English':'Français'}</button></div></footer>
  <dialog aria-labelledby="getheading" id="downloads"><div><button class="x" aria-label="${T('Close','Fermer')}">${ic('close')}</button><h3 id="getheading">${get()}</h3><small>${notice()}</small>
- ${[['mobile',T('iPhone · TestFlight beta','iPhone · Bêta TestFlight'),'https://testflight.apple.com/join/mX13B43e'],['screen',T('Chrome extension','Extension Chrome'),'https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd'],['globe',T('Open the web wallet','Ouvrir le portefeuille web'),site+'/app'],['play',T('Explore with demo funds','Essayer avec des fonds fictifs'),site+'/wallet-demo/']].map(([k,v,u])=>`<a href="${u}" target="_blank" rel="noopener">${ic(k)}${v}${ic('out')}</a>`).join('')}
+ ${[['apple',T('iPhone · TestFlight beta','iPhone · Bêta TestFlight'),'https://testflight.apple.com/join/mX13B43e'],['chrome',T('Chrome extension','Extension Chrome'),'https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd'],['globe',T('Open the web wallet','Ouvrir le portefeuille web'),site+'/app'],['demo',T('Explore with demo funds','Essayer avec des fonds fictifs'),site+'/wallet-demo/']].map(([k,v,u])=>`<a href="${u}" target="_blank" rel="noopener">${ic(k)}${v}${ic('out')}</a>`).join('')}
  </div></dialog>`
  $('lang').onclick=$('lang2').onclick=()=>{
   const here=[...document.querySelectorAll('main>section,footer')].findIndex(s=>s.getBoundingClientRect().bottom>100)
@@ -146,9 +162,6 @@ function render(){
  document.querySelector('dialog .x').onclick=()=>$('downloads').close()
  $('downloads').onclick=e=>{if(e.target===$('downloads'))$('downloads').close()}
  document.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>jump(+b.dataset.ch))
- $('prev').onclick=()=>jump((chapter+3)%4)
- $('next').onclick=()=>jump((chapter+1)%4)
- $('play').onclick=()=>{if(playing)stop();else{if(chapter===3)chapter=0;playing=true;showFilm();alignFilm()}}
  document.querySelectorAll('[data-hours]').forEach(b=>b.onclick=()=>{hours=+b.dataset.hours;showTime()})
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;showPhone()})
  showFilm();showPhone();showTime();showDemo();tick()
@@ -156,7 +169,7 @@ function render(){
 function menu(on){
  $('nav').classList.toggle('on',on);$('menu').setAttribute('aria-expanded',String(on));$('menu').innerHTML=ic(on?'close':'menu')
 }
-function jump(i){chapter=i;stop();alignFilm()}
+function jump(i){chapter=i;showFilm();alignFilm()}
 function alignFilm(){
  const track=$('story'), screen=track.firstElementChild
  const distance=track.offsetHeight-screen.offsetHeight
@@ -170,13 +183,12 @@ function scrollFilm(){
  if(!distance)return
  const top=track.getBoundingClientRect().top
  if(top>innerHeight || top+track.offsetHeight<0){
-  if(playing)stop()
   return
  }
  const progress=Math.min(1,Math.max(0,(document.querySelector('header').offsetHeight-top)/distance))
  const current=Math.min(3,Math.floor(progress*4))
- if(current!==chapter){chapter=current;stop()}
- if(!playing){
+ if(current!==chapter){chapter=current;showFilm()}
+ {
   const p=Math.max(0,Math.min(3,progress*4-.5)), i=Math.min(2,Math.floor(p))
   const t=Math.min(1,Math.max(0,(p-i-.16)/.68))
   seek(stops[i]+(stops[i+1]-stops[i])*t*t*(3-2*t))
@@ -186,24 +198,33 @@ function scrollFilm(){
 function queueFilm(){if(!scheduled){scheduled=true;requestAnimationFrame(scrollFilm)}}
 addEventListener('scroll',queueFilm,{passive:true})
 addEventListener('resize',queueFilm)
-function stop(){playing=false;clearTimeout(movie);showFilm()}
+function swapScene(el,markup){
+ if(el.dataset.scene===String(chapter))return
+ el.dataset.scene=chapter
+ const old=el.firstElementChild
+ const layer=document.createElement('div')
+ layer.innerHTML=markup
+ el.prepend(layer)
+ if(!old)return
+ if(still.matches){old.remove();return}
+ old.setAttribute('aria-hidden','true')
+ const ease='cubic-bezier(.22,1,.36,1)'
+ old.animate([{opacity:getComputedStyle(old).opacity},{opacity:0,transform:'translateY(-6px)'}],{duration:185,easing:ease,fill:'forwards'}).onfinish=()=>old.remove()
+ layer.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:390,delay:75,easing:ease,fill:'backwards'})
+}
 function showFilm(){
- clearTimeout(movie)
  const [,title,copy]=chapters()[chapter]
  $('count').textContent='0'+(chapter+1)+' / 04'
- $('script').innerHTML=`<h2>${title}</h2><p>${copy}</p>`
- $('play').innerHTML=ic(playing?'pause':'play')
- $('play').setAttribute('aria-label',playing?'Pause':T('Play','Lire'))
- document.querySelectorAll('[data-ch]').forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===chapter));b.classList.toggle('running',playing&&i===chapter)})
+ swapScene($('script'),`<h2>${title}</h2><p>${copy}</p>`)
+ document.querySelectorAll('[data-ch]').forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===chapter))})
  const subtitles=[
  [ic('clock'),T('Withdrawal delay','Délai de retrait'),T('24 hours','24 heures')],
  [ic('bell'),T('Withdrawal requested','Demande de retrait'),'850 USDC · Ethereum'],
  [ic('check'),T('Withdrawal cancelled','Retrait annulé'),T('850 USDC stayed in your Safe','850 USDC restent dans votre Safe')],
  [ic('lock'),T('Shorter delay requested','Réduction du délai demandée'),T('Change pending','Modification en attente')]][chapter]
  seek(stops[chapter])
- $('caption').innerHTML=`<div class="scene s${chapter}">
- <div class="toast">${subtitles[0]}<div><strong>${subtitles[1]}</strong><small>${subtitles[2]}</small></div></div></div>`
- if(playing)movie=setTimeout(()=>{if(chapter===3){playing=false;$('play').innerHTML=ic('play');$('play').setAttribute('aria-label',T('Replay','Revoir'));document.querySelector('.running')?.classList.remove('running')}else{chapter++;showFilm();alignFilm()}},5200)
+ swapScene($('caption'),`<div class="scene s${chapter}">
+ <div class="toast">${subtitles[0]}<div><strong>${subtitles[1]}</strong><small>${subtitles[2]}</small></div></div></div>`)
 }
 function selectButtons(name,n){
  document.querySelectorAll('[data-'+name+']').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset[name]===n)))
@@ -211,8 +232,19 @@ function selectButtons(name,n){
 function showPhone(){
  selectButtons('tab',tab)
  $('tabnote').textContent=[T('Send, receive, swap and bridge across networks. Wallet transfers have no Safe delay.','Envoyez, recevez et échangez des cryptos sur plusieurs réseaux. Le délai du Safe ne s’applique pas aux envois du portefeuille.'),T('Choose your withdrawal delay when you open your Safe. You can make it longer right away. A shorter delay has to wait.','Choisissez votre délai de retrait à l’ouverture du Safe. Vous pouvez l’allonger immédiatement. Pour le raccourcir, il faut attendre.'),T('Spot a withdrawal you didn’t request? Cancel it from Activity while it’s still waiting.','Un retrait que vous n’avez pas demandé? Annulez-le dans Activité pendant le délai.')][tab]
- const file=['1-home2','3-protect','2-activity'][tab]
- $('phone').innerHTML='<img class="capture" alt="Ecrin · '+tabs()[tab]+'" src="'+shot(file)+'">'
+ const host=$('phone')
+ if(!host.children.length){
+  host.innerHTML='<div class="glass"><div class="island"></div><div class="viewport"></div></div>'
+  const viewport=host.querySelector('.viewport')
+  for(const [i,file] of ['1-home2','3-protect','2-activity'].entries()){
+   const img=new Image()
+   img.alt='Ecrin · '+tabs()[i]
+   img.className='capture'
+   img.src=shot(file)
+   viewport.append(img)
+  }
+ }
+ host.querySelectorAll('img').forEach((img,i)=>img.setAttribute('aria-hidden',String(i!==tab)))
 }
 function showTime(){
  selectButtons('hours',hours)
@@ -243,33 +275,7 @@ function tick(){
  document.querySelectorAll('.timer').forEach(el=>el.textContent=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':'))
  const meter=document.querySelector('.meter i');if(meter)meter.style.width=(100-seconds/864)+'%'
 }
-function introduce(){
- if(still.matches||scrollY>20)return
- const host=document.querySelector('.floater')
- const frames=Array.from({length:24},(_,i)=>{
-  const img=new Image()
-  img.src=media?.intro[i]||'../../app/preview/seat4/intro/hi/f-'+String(i).padStart(3,'0')+'.webp'
-  return img
- })
- const started=performance.now()
- Promise.all(frames.map(img=>img.decode())).then(()=>{
-  if(!host.isConnected||scrollY>20||performance.now()-started>700)return
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=960
-  const ctx=canvas.getContext('2d')
-  const begin=performance.now()
-  host.replaceChildren(canvas)
-  function run(now){
-   const t=Math.min(1,(now-begin)/1200)
-   ctx.clearRect(0,0,960,960)
-   ctx.drawImage(frames[Math.max(0,Math.round(t*23))],0,0,960,960)
-   if(t<1&&host.isConnected)requestAnimationFrame(run)
-  }
-  run(begin)
- }).catch(()=>{}) // Keep the still if a frame isn't available.
-}
 render()
-introduce()
 setTimeout(warmFilm,350)
 setInterval(tick,1000)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})

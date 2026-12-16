@@ -271,13 +271,23 @@ function queueFilm(){if(!scheduled){scheduled=true;requestAnimationFrame(scrollF
 // previous) still, and the film plays between them. Before the first still and after the last, the page scrolls
 // as usual.
 let glide=null,quietUntil=0
+// The scroll-driven section on screen now, if any: where its steps sit on the page.
 function filmSpot(){
- const track=$('story');if(!track)return null
- const screen=track.querySelector('.cinema'),d=track.offsetHeight-screen.offsetHeight
- if(d<innerHeight*.5||getComputedStyle(screen).position!=='sticky')return null
- const r=track.getBoundingClientRect(),top=scrollY+r.top
- if(r.top>2||r.bottom<innerHeight-2)return null
- return {top,d,p:((scrollY-top)/d)*4-.5}
+ const y=scrollY
+ const story=$('story')
+ if(story){const screen=story.querySelector('.cinema'),d=story.offsetHeight-screen.offsetHeight,r=story.getBoundingClientRect()
+  if(d>innerHeight*.5&&getComputedStyle(screen).position==='sticky'&&r.top<=2&&r.bottom>=innerHeight-2)return {top:y+r.top,d,n:4,p:((-r.top)/d)*4-.5}}
+ for(const id of ['wallet','time','protection']){
+  const track=$(id);if(!track)continue
+  const pin=track.querySelector('.pin');if(!pin||getComputedStyle(pin).position!=='sticky')continue
+  const intro=track.querySelector('.lead')?.offsetHeight||0,d=track.offsetHeight-pin.offsetHeight-intro
+  if(d<innerHeight*.3)continue
+  const edge=parseFloat(getComputedStyle(pin).top)||0,start=y+track.getBoundingClientRect().top+intro-edge
+  if(y<start-2||y>start+d+2)continue
+  const n=id==='protection'?ruleSteps.length:3
+  return {top:start,d,n,p:((y-start)/d)*n-.5}
+ }
+ return null
 }
 function glideTo(y){
  const from=scrollY,t0=performance.now(),dur=820,ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2
@@ -290,15 +300,15 @@ function filmStep(dir){
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return false
  const f=filmSpot();if(!f)return false
  if(glide||performance.now()<quietUntil)return true
- const target=dir>0?Math.floor(f.p+.02)+1:Math.ceil(f.p-.02)-1
- if(target<0||(target>3&&f.p>3.2))return false
- glideTo(target>3?f.top+f.d+2:f.top+f.d*(target+.5)/4)
+ const last=f.n-1,target=dir>0?Math.floor(f.p+.02)+1:Math.ceil(f.p-.02)-1
+ if(target<0||(target>last&&f.p>last+.2))return false
+ glideTo(target>last?f.top+f.d+2:f.top+f.d*(target+.5)/f.n)
  return true
 }
 addEventListener('wheel',e=>{if(Math.abs(e.deltaY)<4||e.ctrlKey)return;if(filmStep(Math.sign(e.deltaY))){e.preventDefault();quietUntil=Math.max(quietUntil,performance.now()+(glide?0:160))}},{passive:false})
 let ty=null
 addEventListener('touchstart',e=>{ty=filmSpot()?e.touches[0].clientY:null},{passive:true})
-addEventListener('touchmove',e=>{if(ty!=null&&filmSpot()&&(glide||Math.abs(e.touches[0].clientY-ty)>6)){const dir=Math.sign(ty-e.touches[0].clientY);const f=filmSpot();const t=dir>0?Math.floor(f.p+.02)+1:Math.ceil(f.p-.02)-1;if(t>=0)e.preventDefault()}},{passive:false})
+addEventListener('touchmove',e=>{if(ty!=null&&filmSpot()&&(glide||Math.abs(e.touches[0].clientY-ty)>6)){const dir=Math.sign(ty-e.touches[0].clientY);const f=filmSpot();const t=dir>0?Math.floor(f.p+.02)+1:Math.ceil(f.p-.02)-1;if(t>=0&&!(t>f.n-1&&f.p>f.n-.8))e.preventDefault()}},{passive:false})
 addEventListener('touchend',e=>{if(ty==null)return;const dy=ty-(e.changedTouches[0]?.clientY??ty);ty=null;if(Math.abs(dy)>24)filmStep(Math.sign(dy))},{passive:true})
 addEventListener('keydown',e=>{const k={ArrowDown:1,PageDown:1,' ':1,ArrowUp:-1,PageUp:-1}[e.key];if(k&&!e.target.closest?.('input,textarea,button,a')&&filmStep(e.shiftKey&&e.key===' '?-1:k))e.preventDefault()})
 addEventListener('scroll',queueFilm,{passive:true})

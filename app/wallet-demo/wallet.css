@@ -6303,3 +6303,5 @@ html .sb .sq-x.pri { background: var(--he-solid); color: var(--he-solid-ink); bo
 @media (prefers-reduced-motion: reduce) { html .sb .sq-dp { transition: none; } }
 html .sb .sq-acts { justify-content: flex-end; margin-top: 10px; }
 @media (max-width: 380px) { html .sb .sb-in .sb-tot { font-size: min(28px, 7.6vw); } html .sb .sb-in .sb-tot.sm { font-size: min(24px, 6.6vw); } html .sb .sb-in .sb-tot.xs { font-size: min(21px, 5.8vw); } html .sb .sb-lbl { font-size: 10.5px; letter-spacing: .14em; } html .sb .sb-in { gap: 6px; } }
+html .sb .sq-db { fill: color-mix(in srgb, var(--he-ink) 4%, transparent); }
+html .sb .sq-mk { width: 24px; height: 24px; } html .sb .sq-mk .coin { width: 24px; height: 24px; display: block; } html .sb .sq-mk .coin svg { width: 24px; height: 24px; display: block; }

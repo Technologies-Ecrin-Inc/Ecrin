@@ -3423,7 +3423,7 @@ function vaultView() {
     </svg>
     <div class="sb-in"><span class="sb-lbl">In your Safe</span><b class="sb-tot${totCls}">${totTxt}</b></div>
   </section>
-  <p class="sb-sub"><span class="sb-st ${state[0]}">${state[0] ? `<i class="sb-dot"></i>` : ""}${esc(state[1])}</span>${netLine ? `<span class="sb-nets">${esc(netLine)}</span>` : ""}</p>`;
+  <p class="sb-sub"><span class="sb-st ${state[0]}">${state[0] ? `<i class="sb-dot"></i>` : ""}${esc(state[1])}</span></p>`;
   // what is leaving: one card each, Cancel right there; Release only once it's ready
   const addr = (d) => { const a2 = String(d); return a2.length > 12 ? `<b>${esc(a2.slice(0, 6))}</b>…<b>${esc(a2.slice(-4))}</b>` : esc(a2); };
   const multiNet = new Set(pend.map((x) => x.r.k)).size > 1;
@@ -3432,10 +3432,9 @@ function vaultView() {
     const to = own ? "your Wallet" : cname ? `<b class="sb-cn">${esc(cname)}</b>` : x.dest === undefined ? esc(x.ds || "") : `<span class="mono">${addr(x.dest)}</span>`;
     const off = x.r.stale ? " disabled" : "";
     const dl = x.r.v.main.withdrawDelay || 86400, rem = ready ? 1 : Math.max(0, Math.min(1, left / dl));
-    const mk = coinMark(x.a === "usdc" ? "usdc" : unit === "ETH" ? "eth" : x.r.k), gid = `sqg${i}`;
+    const ck = x.a === "usdc" ? "usdc" : unit === "ETH" ? "eth" : x.r.k;
     const D = "M26 3L49 30L26 57L3 30Z";
-    const icon = `<span class="sq-ic" aria-hidden="true"><svg viewBox="0 0 52 60"><defs><radialGradient id="${gid}" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="${mk.tint}" stop-opacity=".55"/><stop offset="1" stop-color="${mk.tint}" stop-opacity=".06"/></radialGradient></defs>
-      <path d="${D}" fill="url(#${gid})"/><path class="sq-db" d="${D}"/><path class="sq-dp" d="${D}" pathLength="100" ${ready ? "" : `data-ru="${x.readyAt}" data-rd="${dl}"`} style="stroke-dasharray:${(rem * 100).toFixed(2)} 100"/></svg><span class="sq-mk">${mk.svg}</span></span>`;
+    const icon = `<span class="sq-ic" aria-hidden="true"><svg viewBox="0 0 52 60"><path class="sq-db" d="${D}"/><path class="sq-dp" d="${D}" pathLength="100" ${ready ? "" : `data-ru="${x.readyAt}" data-rd="${dl}"`} style="stroke-dasharray:${(rem * 100).toFixed(2)} 100"/></svg><span class="sq-mk">${coin(ck)}</span></span>`;
     return `<li class="sq-r${ready ? " ready" : ""}" style="--d:${i}">${icon}<div class="sq-m">
       <div class="sq-1"><b class="sq-a">${mask(amt(x.amount, x.a))} <span class="sq-u">${unit}</span></b><b class="sq-t">${ready ? "Ready" : `<span class="cd" data-fmt="dim" data-until="${x.readyAt}">${dimSec(clockTxt(left))}</span>`}</b></div>
       ${(() => { const line = `<span>To ${to}${multiNet ? ` · ${esc(N.name)}` : ""}</span>`, cx = `<button class="sq-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>`;

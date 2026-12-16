@@ -36,7 +36,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 7. **[P1] Multisig**: needs 3 signer addresses from the owner.
 8. **[P3] Safe v2 phase 3** (Testnet app screens + rescue relay) to finish; then phases 4 and 5.
 9. **[P3] Safe v2 live test**: day-10 check on Dec 21 (scheduled).
-10a. **[P2] Any token in the Safe**: the contract already accepts any ERC-20; let Protect pick any token held on the network (warn on rebasing tokens like stETH, hide unknown tokens behind "Show all"). About a day plus a phone test.
+10a. **[P2] Any token in the Safe** (approved Dec 16, start next): the contract already accepts any ERC-20; let Protect pick any token held on the network (warn on rebasing tokens like stETH, hide unknown tokens behind "Show all").
+    - Must first: the Safe client keeps token amounts as JS numbers, which lose precision past 2^53 base units (an 18-decimal token above ~0.009 units). Switch Safe token amounts to exact BigInt end to end before allowing any 18-decimal token. Money correctness, so tests on the local chain with an 18-decimal token, deposit, withdraw, cancel, release.
+    - Token discovery: tokens held in the wallet + tokens remembered from deposits + TokenDeposited events for this owner.
+    - About a day, then a phone test.
 10. **[P2] MoonPay** on/off ramp.
 
 ## Later

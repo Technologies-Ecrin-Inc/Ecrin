@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id)
 let fr = location.hash==='#fr' || new URLSearchParams(location.search).get('lang')==='fr'
 let chapter=0, tab=0, hours=24, cancelled=false, confirming=false
+let rule=0
 let until=Date.now()+66240000
 const T=(en,ca)=>fr?ca:en
 const mark=`<svg viewBox="0 0 32 32" aria-hidden="true"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="currentColor"/></svg>`
@@ -88,7 +89,7 @@ function render(){
  const networks={eth:'Ethereum',base:'Base',arb:'Arbitrum',op:'Optimism',pol:'Polygon',bnb:'BNB Chain',avax:'Avalanche',hype:'HyperEVM',sol:'Solana',sui:'Sui',tron:'Tron',btc:'Bitcoin',xrp:'XRP'}
  $('page').innerHTML=`
  <header><div class="wrap bar">${logo()}<nav id="nav">${nav.map(([id,label])=>`<a href="#${id}">${label}</a>`).join('')}</nav>
- <div class="tools"><button id="lang" lang="${fr?'en':'fr'}">${fr?'EN':'FR'}</button><button class="pill small" data-get>${get()}${ic('out')}</button>
+ <div class="tools"><button id="lang" lang="${fr?'en':'fr'}">${fr?'EN':'FR'}</button><button class="pill small" data-get>${get()}${mark}</button>
  <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav">${ic('menu')}</button></div></div></header>
  <main>
  <section id="top"><div class="wrap hero">
@@ -96,7 +97,7 @@ function render(){
  <div class="over"><i></i>${T('Wallet + Safe','Portefeuille + Safe')}</div>
  <h1>${T('Crypto has no<br>undo button.<br><em>Ecrin adds one.</em>','La crypto n’a pas<br>de bouton Annuler.<br><em>Ecrin en ajoute un.</em>')}</h1>
  <p>${T('A wallet for everyday use. A Safe for the rest. Choose how long withdrawals wait and cancel them before they leave.','Un portefeuille pour le quotidien. Un Safe pour le reste. Choisissez le délai de retrait et annulez un retrait avant son départ.')}</p>
- <div class="buttons"><button class="pill blue" data-get>${get()}${ic('arrow')}</button><a href="#try" class="pill ghost">${T('Try the Safe','Essayer le Safe')}</a></div>
+ <div class="buttons"><button class="pill blue" data-get>${get()}${mark}</button><a href="#try" class="pill ghost">${T('Try the Safe','Essayer le Safe')}</a></div>
  <small>${notice()}</small></div>
  <div class="sculpture" aria-hidden="true"><div class="floater"><img class="safe" alt="" src="${frame(86,'xl')}"></div></div>
  </div><div class="wrap below"><a href="#story">${ic('down')}${T('Discover the Safe','Découvrir le Safe')}</a><span>${T('You hold the keys','Vous gardez vos clés')}</span></div></section>
@@ -104,33 +105,27 @@ function render(){
  <div class="storycopy"><div class="over">Ecrin Safe <span id="count"></span></div><div id="script"></div>
  </div>
  <div id="stage"><canvas id="reel" width="960" height="960" aria-hidden="true"></canvas><div id="caption"></div></div><div id="chapters">${chapters().map(([label],i)=>`<button data-ch="${i}"><span>0${i+1}</span>${label}</button>`).join('')}</div></div></div></section>
- <section id="wallet" class="wrap duo block"><div class="copy"><div class="over">01　 /　 ${T('The app','L’application')}</div><h2>${T('One Wallet.<br>One Safe.','Un portefeuille.<br>Un Safe.')}</h2><div class="switch">${tabs().map((v,i)=>`<button data-tab="${i}">${v}</button>`).join('')}</div><p id="tabnote"></p>
+ <section id="wallet" class="sequence"><div class="wrap duo block pin"><div class="copy"><div class="over">01　 /　 ${T('The app','L’application')}</div><h2>${T('One Wallet.<br>One Safe.','Un portefeuille.<br>Un Safe.')}</h2><div class="switch">${tabs().map((v,i)=>`<button data-tab="${i}">${v}</button>`).join('')}</div><p id="tabnote"></p>
  <a class="link" href="${site}/wallet-demo/" target="_blank" rel="noopener">${T('Try the full wallet demo','Essayer la démo complète')}${ic('out')}</a></div>
- <div class="phones"><button class="storeShot" id="phone" aria-label="${T('Enlarge screenshot','Agrandir la capture')}"></button>
- <button id="enlarge">${ic('plus')}${T('View larger','Agrandir')}</button></div></section>
- <dialog id="viewer" aria-label="${T('App screenshots','Captures de l’application')}">
- <div class="viewTools"><button id="less" aria-label="${T('Previous','Précédent')}">${ic('back')}</button>
- <strong id="viewTitle"></strong><button id="more" aria-label="${T('Next','Suivant')}">${ic('arrow')}</button>
- <button id="dismiss" aria-label="${T('Close','Fermer')}">${ic('close')}</button></div>
- <div class="largeScreen"></div></dialog>
+ <div class="phones"><div class="storeShot" id="phone"></div></div></div></section>
  <section id="try"><div class="wrap duo block"><div class="copy"><div class="over"><i></i>${T('Interactive demo','Démo interactive')}</div>
  <h2>${T('Try the<br><em>undo button.</em>','Essayez le<br><em>bouton Annuler.</em>')}</h2>
  <p>${T('A withdrawal to a new address is waiting. Stop it before it leaves your Safe.','Un retrait vers une nouvelle adresse est en attente. Arrêtez-le avant que les fonds ne quittent votre Safe.')}</p>
  <small>${T('Simulated funds · No wallet needed','Fonds fictifs · Aucun portefeuille requis')}</small></div>
  <div id="receipt"></div></div></section>
- <section id="time" class="night"><div class="wrap block duo">
+ <section id="time" class="night sequence"><div class="wrap block duo pin">
  <div class="copy"><div class="over">02　 /　 ${T('A moment to pause','Un temps de réflexion')}</div><h2>${T('An urge can pass.<br><em>Give it time.</em>','Une envie peut passer.<br><em>Donnez-vous du temps.</em>')}</h2>
  <p>${T('Decide on a calm day how much time you want. If you feel the urge to spend later, you’ll have room to reconsider a waiting withdrawal.','Dans un moment calme, choisissez le temps qu’il vous faut. Si l’envie de dépenser revient, vous aurez le temps de reconsidérer un retrait en attente.')}</p>
  <div class="switch">${[24,72,168].map((v,i)=>`<button data-hours="${v}">${[T('24 hours','24 heures'),T('3 days','3 jours'),T('7 days','7 jours')][i]}</button>`).join('')}</div></div>
  <div id="clock" aria-live="polite"></div></div></section>
- <section class="wrap block duo rules"><div class="copy"><div class="over">03　 /　 ${T('Protection','Protection')}</div><h2>${T('Make the Safe<br>your own.','Votre Safe,<br>vos règles.')}</h2>
- <p>${T('Choose the rules that fit your life. You can make them stricter right away.','Choisissez les règles qui vous conviennent. Vous pouvez les renforcer immédiatement.')}</p></div>
- <div>${accordion([
- [T('Daily limit','Limite quotidienne'),T('Set how much can leave each day. Lower the limit immediately. Raising it takes time.','Fixez le montant qui peut sortir chaque jour. Vous pouvez le réduire immédiatement. Pour l’augmenter, il faut attendre.')],
- [T('Trusted addresses','Adresses de confiance'),T('Send instantly to addresses you approved in advance, within your daily limit. Adding a trusted address takes time.','Envoyez des fonds sans délai à une adresse déjà approuvée, dans la limite quotidienne. Ajouter une adresse de confiance prend du temps.')],
- [T('Freeze','Gel'),T('Pause withdrawals until the date you choose. Review the freeze terms in your Safe before you confirm.','Suspendez les retraits jusqu’à la date choisie. Vérifiez les conditions du gel dans votre Safe avant de confirmer.')],
- [T('Guardian','Gardien'),T('Choose someone you trust to help release or block withdrawal requests. They cannot start a withdrawal for you.','Choisissez une personne de confiance pour vous aider à libérer ou à bloquer vos demandes de retrait. Elle ne peut pas demander un retrait à votre place.')],
- [T('Withdrawal alerts','Alertes de retrait'),T('Turn on phone or Telegram alerts to check a request while there’s still time to cancel.','Activez les alertes sur votre téléphone ou sur Telegram pour vérifier une demande pendant le délai.')]])}</div></section>
+ <section id="protection" class="sequence"><div class="wrap duo pin">
+ <div class="copy"><div class="over">03　 /　 Protection</div><h2>${T('Your Safe.<br><em>Your rules.</em>','Votre Safe.<br><em>Vos règles.</em>')}</h2>
+ <p>${T('Stricter rules apply right away. Looser rules have to wait. Try a change below.','Les règles plus strictes s’appliquent tout de suite. Les assouplir prend du temps. Essayez une modification.')}</p>
+ <div class="topics">${examples().map(([name],i)=>`<button data-topic="${i}">${name}</button>`).join('')}</div></div>
+ <div class="limit"><div class="row"><b></b><small>Simulation</small></div>
+ <div class="limitValue"></div><div class="gauge" aria-hidden="true"></div>
+ <div class="options"></div><div class="effect" aria-live="polite" aria-atomic="true"><b></b><p></p></div>
+ </div></div></section>
  <section class="wrap research"><div class="keyart" aria-hidden="true">${safe(100)}</div>
  <div class="copy"><div class="over"><i></i>${T('In development · Testnet only','En développement · Réseau de test')}</div>
  <h2>${T('A rescue key<br>for your Safe.','Une clé de secours<br>pour votre Safe.')}</h2>
@@ -151,7 +146,7 @@ function render(){
  [T('What if someone gets my keys?','Et si quelqu’un obtient mes clés?'),T('Funds in the Wallet are at risk. A Safe withdrawal to a new address still has to wait. If you have access, check pending requests, cancel suspicious ones and review your freeze options.','Les fonds du portefeuille sont à risque. Un retrait du Safe vers une nouvelle adresse doit toujours attendre. Si vous avez accès au Safe, vérifiez les demandes, annulez les retraits suspects et consultez les options de gel.')],
  [T('Can I try Ecrin without funds?','Puis-je essayer Ecrin sans argent?'),T('Yes. Try the simulation here or open the full wallet demo. Both use pretend money. Testnet mode in the app uses test coins.','Oui. Essayez la simulation ici ou la démo du portefeuille. Les deux utilisent des fonds fictifs. Dans l’application, le mode Testnet utilise des jetons de test.')],
  [T('Is the rescue key available today?','La clé de secours est-elle disponible?'),T('Only on test networks. It is still in development and separate from the recovery phrase that opens your Wallet.','Uniquement sur les réseaux de test. Elle est en développement et reste distincte de la phrase de récupération qui ouvre votre portefeuille.')]])}</div></section>
- <section class="end"><div class="wrap block"><i>${mark}</i><h2>${T('Time to think twice.','Le temps de réfléchir.')}</h2><button class="pill white" data-get>${get()}${ic('arrow')}</button><small>${notice()}</small></div></section></main>
+ <section class="end"><div class="wrap block"><i>${mark}</i><h2>${T('Time to think twice.','Le temps de réfléchir.')}</h2><button class="pill white" data-get>${get()}${mark}</button><small>${notice()}</small></div></section></main>
  <footer class="wrap"><div>${logo()}<small>© 2026 Technologies Ecrin Inc. · Canada</small></div><div>${[['security',T('Security','Sécurité')],['support',T('Support','Aide')],['terms',T('Terms','Conditions')],['privacy',T('Privacy','Confidentialité')]].map(([k,v])=>`<a href="${site}/${k}">${v}</a>`).join('')}<button id="lang2">${fr?'English':'Français'}</button></div></footer>
  <dialog aria-labelledby="getheading" id="downloads"><div><button class="x" aria-label="${T('Close','Fermer')}">${ic('close')}</button><h3 id="getheading">${get()}</h3><small>${notice()}</small>
  ${[['apple',T('iPhone · TestFlight beta','iPhone · Bêta TestFlight'),'https://testflight.apple.com/join/mX13B43e'],['chrome',T('Chrome extension','Extension Chrome'),'https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd'],['globe',T('Open the web wallet','Ouvrir le portefeuille web'),site+'/app'],['demo',T('Explore with demo funds','Essayer avec des fonds fictifs'),site+'/wallet-demo/']].map(([k,v,u])=>`<a href="${u}" target="_blank" rel="noopener">${ic(k)}${v}${ic('out')}</a>`).join('')}
@@ -159,26 +154,29 @@ function render(){
  $('lang').onclick=$('lang2').onclick=()=>{
   const here=[...document.querySelectorAll('main>section,footer')].findIndex(s=>s.getBoundingClientRect().bottom>100)
   const before=document.querySelectorAll('main>section,footer')[here]?.getBoundingClientRect().top
+  const active=document.querySelectorAll('main>section,footer')[here]
+  const step=active?.dataset.step
   fr=!fr;render()
   if(here>0)window.scrollBy({top:document.querySelectorAll('main>section,footer')[here].getBoundingClientRect().top-before,behavior:'instant'})
+  if(step!==undefined&&before<100){
+   const track=$(active.id),pin=track.querySelector('.pin')
+   pin.style.setProperty('--panel',pin.offsetHeight+'px')
+   syncStep(active.id,Number(step),true)
+  }
  }
  $('menu').onclick=()=>menu(!$('nav').classList.contains('on'))
  $('nav').onclick=()=>menu(false)
  document.querySelectorAll('[data-get]').forEach(b=>b.onclick=()=>{menu(false);$('downloads').showModal()})
  document.querySelector('#downloads .x').onclick=()=>$('downloads').close()
- const viewer=$('viewer')
- $('phone').onclick=$('enlarge').onclick=()=>{viewer.showModal();showPhone()}
- $('dismiss').onclick=()=>viewer.close()
- viewer.onclick=e=>{if(e.target===viewer)viewer.close()}
- function changeShot(delta){tab=(tab+delta+3)%3;showPhone();viewer.scrollTop=0}
- $('less').onclick=()=>changeShot(-1)
- $('more').onclick=()=>changeShot(1)
- viewer.onkeydown=e=>{if(e.key==='ArrowLeft')changeShot(-1);if(e.key==='ArrowRight')changeShot(1)}
  $('downloads').onclick=e=>{if(e.target===$('downloads'))$('downloads').close()}
  document.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>jump(+b.dataset.ch))
- document.querySelectorAll('[data-hours]').forEach(b=>b.onclick=()=>{hours=+b.dataset.hours;showTime()})
- document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;showPhone()})
- showFilm();showPhone();showTime();showDemo();tick()
+ document.querySelectorAll('[data-hours]').forEach(b=>b.onclick=()=>{hours=+b.dataset.hours;showTime();syncStep('time',[24,72,168].indexOf(hours))})
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;showPhone();syncStep('wallet',tab)})
+ document.querySelectorAll('[data-topic]').forEach((b,i)=>b.onclick=()=>{topic=i;const n=i?i+2:0;rule=ruleSteps[n][1];showRule();syncStep('protection',n)})
+ pinSize.disconnect()
+ splitPanels()
+ document.querySelectorAll('.pin').forEach(pin=>pinSize.observe(pin))
+ showFilm();showPhone();showTime();showRule();showDemo();tick();queueFilm()
 }
 function menu(on){
  $('nav').classList.toggle('on',on);$('menu').setAttribute('aria-expanded',String(on));$('menu').innerHTML=ic(on?'close':'menu')
@@ -190,8 +188,59 @@ function alignFilm(){
  if(distance>0)window.scrollBy({top:track.getBoundingClientRect().top-document.querySelector('header').offsetHeight+distance*(chapter+.5)/4,behavior:'instant'})
 }
 let scheduled=false
+// Native sticky tracks. Never intercept wheel, touch or keyboard scrolling.
+function splitPanels(){
+ for(const panel of document.querySelectorAll('.sequence')){
+  const wallet=panel.id==='wallet'
+  const split=innerWidth<=810&&(wallet||innerHeight<825)
+  const copy=panel.querySelector('.pin .copy')
+  const lead=panel.querySelector('.lead')
+  if(split&&!lead){
+   const box=document.createElement('div')
+   box.className='lead wrap copy'
+   panel.prepend(box)
+   for(const item of copy.querySelectorAll(wallet?'.over,h2,.link':'.over,h2,p'))box.append(item)
+  }else if(!split&&lead){
+   const link=lead.querySelector('.link')
+   if(link)copy.append(link)
+   copy.prepend(...lead.children)
+   lead.remove()
+  }
+ }
+}
+addEventListener('resize',splitPanels)
+function syncStep(id,i,restore=false){
+ const track=$(id), pin=track.querySelector('.pin')
+ const intro=track.querySelector('.lead')?.offsetHeight||0
+ const travel=track.offsetHeight-pin.offsetHeight-intro
+ if(travel<2)return
+ const y=pin.getBoundingClientRect().top
+ const edge=parseFloat(getComputedStyle(pin).top)
+ if(restore||Math.abs(y-edge)<3)scrollBy({top:track.getBoundingClientRect().top+intro-edge+travel*(i+.5)/(id==='protection'?ruleSteps.length:3),behavior:'instant'})
+ track.dataset.step=i
+}
+function trackSteps(){
+ for(const id of ['wallet','time','protection']){
+  const track=$(id),pin=track.querySelector('.pin')
+  const intro=track.querySelector('.lead')?.offsetHeight||0
+  const travel=track.offsetHeight-pin.offsetHeight-intro
+  if(travel<2)continue
+  const rect=track.getBoundingClientRect()
+  if(rect.top>innerHeight||rect.bottom<0)continue
+  const edge=parseFloat(getComputedStyle(pin).top)
+  const p=Math.max(0,Math.min(1,(edge-rect.top-intro)/travel))
+  const count=id==='protection'?ruleSteps.length:3
+  const i=Math.min(count-1,Math.floor(p*count))
+  if(track.dataset.step===String(i))continue
+  track.dataset.step=i
+  if(id==='wallet'){tab=i;showPhone()}
+  else if(id==='time'){hours=[24,72,168][i];showTime()}
+  else{[topic,rule]=ruleSteps[i];showRule()}
+ }
+}
 function scrollFilm(){
  scheduled=false
+ trackSteps()
  const track=$('story'), screen=track.firstElementChild
  const distance=track.offsetHeight-screen.offsetHeight
  if(!distance)return
@@ -245,35 +294,111 @@ function selectButtons(name,n){
 }
 function showPhone(){
  selectButtons('tab',tab)
- $('tabnote').textContent=[T('Send, receive, swap and bridge across networks. Wallet transfers have no Safe delay.','Envoyez, recevez et échangez des cryptos sur plusieurs réseaux. Le délai du Safe ne s’applique pas aux envois du portefeuille.'),T('Choose your withdrawal delay when you open your Safe. You can make it longer right away. A shorter delay has to wait.','Choisissez votre délai de retrait à l’ouverture du Safe. Vous pouvez l’allonger immédiatement. Pour le raccourcir, il faut attendre.'),T('Spot a withdrawal you didn’t request? Cancel it from Activity while it’s still waiting.','Un retrait que vous n’avez pas demandé? Annulez-le dans Activité pendant le délai.')][tab]
+ $('tabnote').textContent=[
+  T('Keep everyday money in your Wallet. Send, receive, swap and bridge without a Safe delay.','Gardez vos fonds du quotidien dans le portefeuille. Envoyez et échangez sans le délai du Safe.'),
+  T('Set aside what you want to keep. A withdrawal delay gives you time to change your mind.','Mettez de côté ce que vous souhaitez garder. Le délai de retrait vous laisse le temps de changer d’avis.'),
+  T('Spot a withdrawal you didn’t request? Cancel it from Activity while it’s still waiting.','Un retrait que vous n’avez pas demandé? Annulez-le dans Activité pendant le délai.')
+ ][tab]
  const host=$('phone')
  if(!host.children.length){
-  host.innerHTML='<span class="glass"><span class="island"></span><span class="viewport"></span></span>'
-  const viewport=host.querySelector('.viewport')
-  for(const [i,file] of ['1-home2','3-protect','2-activity'].entries()){
+  host.innerHTML='<span class="glass"><span class="island"></span><span class="sizing"></span><span class="displayMask"><span class="strip"></span></span></span>'
+  for(const [i,file] of ['1-home2','safe.jpg','2-activity'].entries()){
    const img=new Image()
    img.alt='Ecrin · '+tabs()[i]
    img.className='capture'
-   img.src=shot(file)
-   viewport.append(img)
+   img.src=i===1?(media?.safe||file):shot(file)
+   const pane=document.createElement('span')
+   pane.className='pane'
+   host.querySelector('.strip').append(pane)
+   if(i===1){
+    img.classList.add('openSafe')
+    img.lang='en'
+    pane.append(img)
+   }else{
+    const viewport=document.createElement('span')
+    viewport.className='viewport'
+    viewport.append(img)
+    pane.append(viewport)
+   }
+   img.dataset.view=i
   }
  }
- host.querySelectorAll('img').forEach((img,i)=>img.setAttribute('aria-hidden',String(i!==tab)))
+ host.querySelectorAll('img').forEach(img=>img.setAttribute('aria-hidden',String(+img.dataset.view!==tab)))
+ host.style.setProperty('--screen',tab)
  const selected=document.querySelector('[data-tab][aria-pressed=true]')
  selected.parentElement.style.setProperty('--active',tab)
- if($('viewer').open){
-  $('viewTitle').textContent=tabs()[tab]
-  $('viewer').querySelector('.largeScreen').replaceChildren(host.querySelectorAll('img')[tab].cloneNode())
- }
+
 }
 function showTime(){
  selectButtons('hours',hours)
  const day=hours===24?T('Tuesday','Mardi'):hours===72?T('Thursday','Jeudi'):T('Next Monday','Lundi suivant')
- $('clock').innerHTML=`<div class="dusk">${safe(220)}
- <div class="dates"><span>${T('Monday · 3 am','Lundi · 3 h')}</span>${ic('arrow')}<span>${day} · ${T('3 am','3 h')}</span></div>
- <small>${T('Example · Earliest release','Exemple · Première libération possible')}</small></div>`
+ const active=[24,72,168].indexOf(hours)
+ const clock=$('clock')
+ $('time').querySelector('.switch').style.setProperty('--active',active)
+ if(!clock.firstElementChild){
+  clock.innerHTML=`<div class="dusk"><div class="timepiece">${safe(220)}
+    <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="94" pathLength="7"/><circle class="arc" cx="100" cy="100" r="94" pathLength="7"/></svg>
+    <div class="hand"></div></div>
+    <div class="dates"><span>${T('Monday · 3 am','Lundi · 3 h')}</span>${ic('arrow')}<strong></strong></div>
+    <small>${T('Example · Earliest release','Exemple · Première libération possible')}</small></div>`
+ }
+ const date=clock.querySelector('strong')
+ date.textContent=day+' · '+T('3 am','3 h')
+ clock.style.setProperty('--days',hours/24)
+ if(!still.matches)date.animate([{opacity:.2,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:440,easing:'cubic-bezier(.22,1,.36,1)'})
+}
+const ruleSteps=[[0,0],[0,1],[0,2],[1,1],[2,0],[3,1],[4,0],[5,0]]
+const examples=()=>[
+ [T('Daily limit','Limite quotidienne'),[
+  [T('Current','Actuelle'),'500 USDC',T('Current limit','Limite actuelle'),T('Up to 500 USDC can leave each day.','Vous pouvez retirer jusqu’à 500 USDC par jour.')],
+  [T('Lower','Réduire'),'250 USDC',T('Applies immediately','Effet immédiat'),T('A lower limit takes effect as soon as you confirm.','La limite passe à 250 USDC dès votre confirmation.')],
+  [T('Raise','Augmenter'),'750 USDC',T('Change pending','En attente'),T('The limit stays at 500 USDC while the increase waits.','La limite reste à 500 USDC en attendant la hausse à 750 USDC.'),'wait']]],
+ [T('Withdrawal delay','Délai de retrait'),[
+  [T('Lengthen','Allonger'),T('1 → 3 days','1 → 3 jours'),T('Applies immediately','Effet immédiat'),T('New withdrawals to unapproved addresses will wait three days.','Les nouveaux retraits vers une adresse non approuvée attendront trois jours.')],
+  [T('Shorten','Réduire'),T('3 → 1 day','3 → 1 jour'),T('Change pending','En attente'),T('The three-day rule stays in place while the shorter delay waits. Even Ecrin can’t skip the wait.','Le délai reste de trois jours en attendant la réduction. Même Ecrin ne peut pas écourter cette attente.'),'wait']]],
+ [T('Trusted addresses','Adresses de confiance'),[
+  [T('Add','Ajouter'),'0x7A92…8F21',T('Approval pending','Approbation en attente'),T('Adding an address takes time. Until then, withdrawals to it still have to wait.','L’ajout prend du temps. En attendant, les retraits vers cette adresse restent soumis au délai.'),'wait'],
+  [T('Already trusted','Déjà approuvée'),'0x7A92…8F21',T('No withdrawal delay','Sans délai de retrait'),T('Transfers to a pre-approved address can leave immediately, within your daily limit.','Les envois vers une adresse déjà approuvée peuvent partir immédiatement, dans la limite quotidienne.')]]],
+ [T('Freeze','Gel'),[
+  [T('Before','Avant'),'850 USDC',T('Waiting','En attente'),T('A withdrawal is waiting. You can still cancel it.','Un retrait est en attente. Vous pouvez encore l’annuler.'),'wait'],
+  [T('Freeze','Geler'),T('Frozen','Gelé'),T('Withdrawals paused','Retraits suspendus'),T('Funds can’t leave during a freeze. Review the end date before you confirm.','Aucun fonds ne peut sortir pendant le gel. Vérifiez la date de fin avant de confirmer.')]]],
+ [T('Guardian','Gardien'),[
+  [T('Block','Bloquer'),'850 USDC',T('Withdrawal blocked','Retrait bloqué'),T('A guardian can block a suspicious withdrawal. They can’t start one for you.','Votre gardien peut bloquer un retrait suspect. Il ne peut pas demander un retrait à votre place.')],
+  [T('Release','Libérer'),'850 USDC',T('Once the wait ends','Une fois le délai écoulé'),T('A guardian can release a ready withdrawal. They can’t shorten the delay.','Votre gardien peut libérer un retrait prêt. Il ne peut pas raccourcir le délai.')]]],
+ [T('Withdrawal alerts','Alertes de retrait'),[
+  [T('Phone','Téléphone'),'850 USDC',T('Phone alert','Alerte sur le téléphone'),T('Get notified when a withdrawal starts. Open Ecrin to check it and cancel while it waits.','Recevez une alerte dès la demande. Ouvrez Ecrin pour vérifier le retrait et l’annuler pendant le délai.')],
+  ['Telegram','850 USDC',T('Telegram alert','Alerte Telegram'),T('Get a second alert on Telegram. Check the amount and destination in Ecrin.','Recevez aussi une alerte sur Telegram. Vérifiez le montant et la destination dans Ecrin.')]]]
+]
+let topic=0
+function showRule(){
+ const [title,choices]=examples()[topic]
+ const [,value,state,body,tone]=choices[rule]
+ const card=document.querySelector('.limit')
+ selectButtons('topic',topic)
+ card.querySelector('.row b').innerHTML=mark+title
+ const valueBox=card.querySelector('.limitValue')
+ valueBox.textContent=value
+ const options=card.querySelector('.options')
+ if(options.dataset.group!==String(topic)){
+  options.dataset.group=topic
+  options.innerHTML=choices.map(([label],i)=>`<button data-choice="${i}">${label}</button>`).join('')
+  options.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{rule=i;showRule();if(topic===0)syncStep('protection',rule)})
+ }
+ selectButtons('choice',rule)
+ card.dataset.tone=tone||'active'
+ card.style.setProperty('--level',topic===0?[.5,.25,.75][rule]:topic===1?[1,.33][rule]:rule ? .94 : .45)
+ card.querySelector('.effect b').textContent=state
+ card.querySelector('.effect p').textContent=body
+ if(!still.matches)for(const node of [valueBox,card.querySelector('.effect')]){
+  node.animate([{opacity:.25,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:400,easing:'cubic-bezier(.22,1,.36,1)'})
+ }
 }
 function showDemo(){
+ if(!cancelled&&Date.now()>=until){
+  $('receipt').innerHTML=`<div class="paper"><div class="row"><b>${mark} Safe</b><span>Simulation</span></div><h3>${T('Ready to release','Retrait prêt')}</h3><p>${T('The delay has ended. This demo moves no funds.','Le délai est écoulé. Cette démo ne déplace aucun fonds.')}</p><button class="pill blue" id="again">${T('Try again','Recommencer')}</button></div>`
+  $('again').onclick=()=>{until=Date.now()+66240000;confirming=false;showDemo();tick()}
+  return
+ }
  $('receipt').innerHTML=`<div class="paper ${cancelled?'ok':''}">
  <div class="row"><b>${mark} Safe</b><span>${T('Simulation','Simulation')}</span></div>
  ${cancelled?`<div role="status" class="success"><i>${ic('check')}</i><h3>${T('Withdrawal cancelled','Retrait annulé')}</h3><p>${T('850 USDC stayed in your Safe.','850 USDC restent dans votre Safe.')}</p></div><button class="pill ghost" id="again">${T('Try again','Recommencer')}</button>`:`
@@ -292,9 +417,16 @@ function showDemo(){
 }
 function tick(){
  const seconds=Math.max(0,Math.ceil((until-Date.now())/1000))
+ if(!seconds&&!cancelled&&!$('again'))showDemo()
  document.querySelectorAll('.timer').forEach(el=>el.textContent=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':'))
  const meter=document.querySelector('.meter i');if(meter)meter.style.width=(100-seconds/864)+'%'
 }
+const pinSize=new ResizeObserver(entries=>{
+ for(const {target} of entries){
+  target.style.setProperty('--panel',target.offsetHeight+'px')
+ }
+ queueFilm()
+})
 render()
 setTimeout(warmFilm,350)
 setInterval(tick,1000)

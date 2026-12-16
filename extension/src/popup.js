@@ -3784,6 +3784,7 @@ const GAS_RE = /insufficient funds|INSUFFICIENT_FUNDS|insufficient balance for (
 const gasText = (k = S.net) => { const N = NETS[k] || NETS[S.net]; return `Not enough ${N.unit} on ${N.name} to pay the network fee. Nothing was sent. ${isMain() ? `Add a little ${N.unit} on ${N.name}, or try a smaller amount.` : "Use Receive to get free test coins."}`; };
 const errText = (e, k = S.net) => { // k: the network the transaction was on (a swap from Polygon while Solana is selected)
   const raw = String(e?.shortMessage || e?.message || e);
+  if (raw === "UNCONFIRMED") return "It was sent, but the network hasn't confirmed it yet. Check Activity in a minute before trying again.";
   if (globalThis.navigator && navigator.onLine === false) return "You're offline. Nothing was sent. Reconnect, then try again.";
   if (GAS_RE.test(raw)) return gasText(k);
   if (/block height exceeded|blockhash not found|transaction expired|TransactionExpired/i.test(raw)) return "This took too long to reach the network, so it expired and nothing was sent. Try again.";
@@ -3813,8 +3814,13 @@ async function txRun(fn, after, log) {
     // Show it done now and move the numbers on screen at once; the network's own numbers replace them a moment later.
     if (log && S.bal && (log.t === "send" || log.t === "protect") && log.n) { const k = log.a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - Number(log.n)) }; }
     renderPanel(); refresh().then(() => { loadActivity(); loadAll(); }); return; }
-  catch (e) { console.warn(e); txEvents.sent = null; P.mo = null; P.step = "form"; toast(errText(e), "err"); }
-  renderPanel();
+  catch (e) {
+    console.warn(e); txEvents.sent = null;
+    // Sent but not confirmed yet: never offer the form again (a second tap would send twice). Back to where it started.
+    if (String(e?.message) === "UNCONFIRMED") { closePanel(); toast(errText(e), "warn"); refresh().then(() => { loadActivity(); loadAll(); }); return; }
+    P.mo = null; P.step = "form"; toast(errText(e), "err");
+  }
+  if (S.panel === P) renderPanel(true);
 }
 
 /** Addresses you already trust on this kind of network: sent to before (on any network of the same family: an

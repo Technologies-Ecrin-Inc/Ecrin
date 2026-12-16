@@ -800,3 +800,5 @@ FR_RE.push([/^Withdrawal · (.+)$/, "Retrait · $1"], [/^ready (.+)$/, "prêt $1
 Object.assign(FR, { "Your Safe needed a one-time update to work with the latest version. Try again: Ecrin now includes it.": "Votre Safe avait besoin d'une mise à jour unique pour fonctionner avec la dernière version. Réessayez : Ecrin l'inclut maintenant.",
   "The network refused this, so nothing was sent. Try again in a moment.": "Le réseau a refusé, donc rien n'a été envoyé. Réessayez dans un instant." });
 Object.assign(FR, { ". You can cancel any time before.": ". Vous pouvez annuler d'ici là." });
+
+Object.assign(FR, { "It was sent, but the network hasn't confirmed it yet. Check Activity in a minute before trying again.": "C'est envoyé, mais le réseau ne l'a pas encore confirmé. Vérifiez l'Activité dans une minute avant de réessayer." });

@@ -155,11 +155,36 @@ function solEngine({ web3, acct, N, dev }) {
     const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
     const tx = new web3.Transaction({ feePayer: me, blockhash, lastValidBlockHeight }).add(...list);
     tx.sign(kp);
-    const sig = await conn.sendRawTransaction(tx.serialize(), { maxRetries: 5 });
+    const raw = tx.serialize();
+    const sig = await conn.sendRawTransaction(raw, { maxRetries: 5 });
     emitSent(sig);
-    const r = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-    if (r.value.err) throw new Error("The transaction failed on-chain.");
+    await confirmSol(sig, raw, lastValidBlockHeight);
     return sig;
+  }
+  // Confirms by asking the network directly (no websocket, which the proxy doesn't carry), re-sending while the
+  // transaction can still land. It only reports "expired" after the chain has passed its last valid block AND a
+  // full history lookup still can't find it, so a transaction that landed is never shown as failed.
+  async function confirmSol(sig, raw, lastValid) {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    let seen = false; // did the network answer at least once at the end? if not, we can't say it expired
+    const look = async (full) => { try { const v = (await conn.getSignatureStatuses([sig], { searchTransactionHistory: full }))?.value?.[0] || null; if (full) seen = true; return v; } catch (_) { return null; } };
+    const done = (st) => {
+      if (st.err) throw new Error("The transaction failed on-chain.");
+      return st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized";
+    };
+    for (let i = 0; ; i++) {
+      const st = await look(false);
+      if (st && done(st)) return;
+      if (i % 3 === 2) {
+        const h = await conn.getBlockHeight("confirmed").catch(() => 0);
+        if (h > lastValid) {
+          for (let k = 0; k < 3; k++) { const f = await look(true); if (f && done(f)) return; if (f) { await sleep(2000); continue; } await sleep(1500); }
+          throw new Error(seen ? "block height exceeded" : "UNCONFIRMED");
+        }
+        if (!st) conn.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 }).catch(() => {});
+      }
+      await sleep(1500);
+    }
   }
   const key = (s) => { try { const k = new web3.PublicKey(String(s).trim()); return k; } catch (_) { return null; } };
 
@@ -373,7 +398,9 @@ function evmEngine({ ethers, acct, N, dev }) {
     emitSent(t.hash);
     let r; try { r = await t.wait(); } catch (e) {
       if (e?.code === "TRANSACTION_REPLACED") { if (e.cancelled || e.reason === "cancelled") throw new Error("Cancelled: nothing was sent, only a small network fee."); r = e.receipt; return r?.hash || t.hash; }
-      throw e;
+      // the network stopped answering while we waited: ask for the receipt directly before saying anything
+      for (let k = 0; k < 4 && !r; k++) { await new Promise((ok) => setTimeout(ok, 2500)); r = await provider.getTransactionReceipt(t.hash).catch(() => null); }
+      if (!r) throw new Error("UNCONFIRMED");
     }
     if (!r || r.status !== 1) throw new Error("The transaction failed on-chain."); return t.hash;
   };

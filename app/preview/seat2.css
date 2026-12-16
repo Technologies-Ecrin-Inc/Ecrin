@@ -237,3 +237,7 @@ html { overflow-x: clip; }
 .beat .alt { margin-top: 14px; font-size: 14.5px; }
 .beat .alt a { color: var(--soft); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(128,132,150,.5); }
 .beat .alt a:hover { color: var(--ink); }
+
+/* Cancel chapter: readable over the blue scene */
+.b3 .k, .b3 .sub { color: rgba(255,255,255,.9); }
+.b3 h2, .b3 .sub, .b3 .k { text-shadow: 0 1px 2px rgba(4,10,40,.35), 0 2px 28px rgba(4,10,40,.6); }

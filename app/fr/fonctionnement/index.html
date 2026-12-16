@@ -7,7 +7,7 @@
   <meta name="description" content="Ce que le code du Safe Ecrin permet exactement : un retrait étape par étape, qui peut faire quoi, et ce qui peut encore changer." />
   <meta name="theme-color" content="#05070f" />
   <meta property="og:title" content="Fonctionnement on-chain · Ecrin" />
-  <meta property="og:description" content="An on-chain vault for Solana and Ethereum. Every way out takes time, and you can cancel any time." />
+  <meta property="og:description" content="A wallet with an on-chain Safe, on every major network. Anything leaving your Safe waits, and you can cancel any time." />
   <link rel="canonical" href="https://ecrinprotocol.app/fr/fonctionnement/" />
   <link rel="alternate" hreflang="en" href="https://ecrinprotocol.app/how-it-works/" />
   <link rel="alternate" hreflang="fr" href="https://ecrinprotocol.app/fr/fonctionnement/" />
@@ -19,7 +19,7 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Fonctionnement on-chain · Ecrin" />
-  <meta name="twitter:description" content="An on-chain vault for Solana and Ethereum. Every way out waits, and you can cancel any time." />
+  <meta name="twitter:description" content="A wallet with an on-chain Safe, on every major network. Anything leaving your Safe waits, and you can cancel any time." />
   <meta name="twitter:image" content="https://ecrinprotocol.app/og.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7.5' fill='%232F5BFF'/%3E%3Cpolygon points='16,6.91 23.7,16 16,25.09 8.3,16' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpolygon points='16,12.19 19.23,16 16,19.81 12.77,16' fill='%23fff'/%3E%3C/svg%3E" />
   <link rel="preload" href="/fonts/inter-tight-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -82,8 +82,8 @@
     <section id="ecrin" class="doc-sec">
       <h2>Ce qu'Ecrin elle-même ne peut pas faire</h2>
       <div class="sgrid">
-        <div class="scell"><span class="sdot ok"></span><b>Aucune clé d'administration</b><p>Ni le programme Solana ni le contrat Ethereum n'ont de propriétaire, d'administrateur ou d'opérateur.</p></div>
-        <div class="scell"><span class="sdot ok"></span><b>Aucun bouton pause</b><p>Personne ne peut geler les fonds de tout le monde, ni les vôtres. Vous seul pouvez geler votre Safe.</p></div>
+        <div class="scell"><span class="sdot ok"></span><b>Aucun contrôle sur vos cryptos</b><p>Personne chez Ecrin ne peut déplacer, prendre ou geler ce qui est dans votre Safe. Aucun rôle dans le code ne le peut.</p></div>
+        <div class="scell"><span class="sdot ok"></span><b>Un frein aux dépôts, rien de plus</b><p>En cas d'urgence, un frein peut bloquer les <i>nouveaux</i> dépôts. Retraits, annulations et vos règles continuent de fonctionner : il ne peut jamais bloquer votre argent. Vous seul pouvez geler votre Safe.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Aucun frais prélevé sur le Safe</b><p>Le code n'a ni frais ni trésorerie. Vous ne payez que les frais du réseau.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Fonctionne sans nous</b><p>Le site et le wallet ne sont que des fenêtres sur la blockchain. S'ils disparaissaient, votre Safe et ses règles fonctionneraient encore depuis n'importe quel outil.</p></div>
       </div>
@@ -94,7 +94,7 @@
       <div class="sgrid">
         <div class="scell"><span class="sdot ok"></span><b>Contrat Ethereum : définitif</b><p>Il n'a aucun mécanisme de mise à jour. Le code déployé est celui qui tourne, pour de bon.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>Programme Solana : modifiable pendant les tests</b><p>Un programme Solana peut être mis à jour par la clé qui l'a déployé. Avant le mainnet, après l'audit, cette clé passe à une clé à plusieurs personnes, puis le programme devient définitif.</p></div>
-        <div class="scell"><span class="sdot warn"></span><b>Pas encore audité</b><p>Un audit indépendant, avec le rapport publié ici, vient avant tout argent réel. Jetons de test uniquement d'ici là.</p></div>
+        <div class="scell"><span class="sdot warn"></span><b>Pas encore audité</b><p>Un audit indépendant, avec le rapport publié ici, est prévu. D'ici là, ne gardez dans votre Safe que ce que vous pourriez vous permettre de perdre.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>Prime aux bugs au mainnet</b><p>D'ici là, signalez les failles en privé depuis la <a href="/fr/securite/#report">page sécurité</a>.</p></div>
       </div>
     </section>

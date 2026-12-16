@@ -533,7 +533,7 @@
 
   // ---- read everything: the subjects and their chapters, kept in /preview/read.html
   const list = document.querySelector("[data-read]");
-  if (list) fetch("/preview/read.html?v=1", { credentials: "omit" }).then((r) => r.text()).then((html) => {
+  if (list) fetch("/preview/read.html?v=2", { credentials: "omit" }).then((r) => r.text()).then((html) => {
     const doc = new DOMParser().parseFromString(html, "text/html"), arts = [...doc.querySelectorAll("article.subj")];
     if (!arts.length) return;
     list.innerHTML = arts.map((a, i) => {

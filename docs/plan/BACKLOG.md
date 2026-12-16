@@ -1,8 +1,18 @@
 # Ecrin backlog
 
-The single list the daily plan is built from. Each morning: pick 2–3 hours of work from the top,
-split into what Claude does and what the owner does, and move nothing down without a reason.
-Mark items done here as they ship.
+The single list the daily plan is built from. Each morning: pick only what is actionable today and
+place it at the time it's relevant: dated checks on their date, work that waits on someone (Apple,
+Google, Astra, a build) right after it unblocks, owner tasks inside the owner's hours. Split into
+Claude and You, and move nothing down without a reason. Mark items done here as they ship.
+
+## Timing facts
+- Owner's time zone: Eastern (Quebec). Plan arrives at 8 AM. Late-night window ends around midnight.
+- Astra's usage resets around 10 PM Eastern; anything for Astra goes into the evening block.
+- iOS build about 40 min, Android about 20 min after a push: ship in the morning so the owner tests at midday.
+- Apple review: check every morning; answer the same day.
+
+## Dated
+- Dec 21, 05:30 UTC: Safe v2 live test, day-10 check (scheduled).
 
 ## Now (this week)
 1. **App Store review of 0.30.110** (waiting for review since Dec 14). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.

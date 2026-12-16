@@ -259,6 +259,40 @@ function scrollFilm(){
  $('stage').style.setProperty('--zoom',1+.09*Math.sin(progress*Math.PI))
 }
 function queueFilm(){if(!scheduled){scheduled=true;requestAnimationFrame(scrollFilm)}}
+// One scroll, one chapter: while the film is pinned, each wheel flick, swipe or arrow key glides to the next (or
+// previous) still, and the film plays between them. Before the first still and after the last, the page scrolls
+// as usual.
+let glide=null,quietUntil=0
+function filmSpot(){
+ const track=$('story');if(!track)return null
+ const screen=track.querySelector('.cinema'),d=track.offsetHeight-screen.offsetHeight
+ if(d<innerHeight*.5||getComputedStyle(screen).position!=='sticky')return null
+ const r=track.getBoundingClientRect(),top=scrollY+r.top
+ if(r.top>2||r.bottom<innerHeight-2)return null
+ return {top,d,p:((scrollY-top)/d)*4-.5}
+}
+function glideTo(y){
+ const from=scrollY,t0=performance.now(),dur=820,ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2
+ document.documentElement.style.scrollBehavior='auto'
+ const step=n=>{const k=Math.min(1,(n-t0)/dur);window.scrollTo(0,from+(y-from)*ease(k));if(k<1)glide=requestAnimationFrame(step);else{glide=null;quietUntil=performance.now()+260;document.documentElement.style.scrollBehavior=''}}
+ cancelAnimationFrame(glide);glide=requestAnimationFrame(step)
+}
+// true when the gesture was handled here (the page must not scroll by itself)
+function filmStep(dir){
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return false
+ const f=filmSpot();if(!f)return false
+ if(glide||performance.now()<quietUntil)return true
+ const target=dir>0?Math.floor(f.p+.02)+1:Math.ceil(f.p-.02)-1
+ if(target<0||(target>3&&f.p>3.2))return false
+ glideTo(target>3?f.top+f.d+2:f.top+f.d*(target+.5)/4)
+ return true
+}
+addEventListener('wheel',e=>{if(Math.abs(e.deltaY)<4||e.ctrlKey)return;if(filmStep(Math.sign(e.deltaY))){e.preventDefault();quietUntil=Math.max(quietUntil,performance.now()+(glide?0:160))}},{passive:false})
+let ty=null
+addEventListener('touchstart',e=>{ty=filmSpot()?e.touches[0].clientY:null},{passive:true})
+addEventListener('touchmove',e=>{if(ty!=null&&filmSpot()&&(glide||Math.abs(e.touches[0].clientY-ty)>6)){const dir=Math.sign(ty-e.touches[0].clientY);const f=filmSpot();const t=dir>0?Math.floor(f.p+.02)+1:Math.ceil(f.p-.02)-1;if(t>=0)e.preventDefault()}},{passive:false})
+addEventListener('touchend',e=>{if(ty==null)return;const dy=ty-(e.changedTouches[0]?.clientY??ty);ty=null;if(Math.abs(dy)>24)filmStep(Math.sign(dy))},{passive:true})
+addEventListener('keydown',e=>{const k={ArrowDown:1,PageDown:1,' ':1,ArrowUp:-1,PageUp:-1}[e.key];if(k&&!e.target.closest?.('input,textarea,button,a')&&filmStep(e.shiftKey&&e.key===' '?-1:k))e.preventDefault()})
 addEventListener('scroll',queueFilm,{passive:true})
 addEventListener('resize',queueFilm)
 function swapScene(el,markup){

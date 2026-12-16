@@ -31,6 +31,7 @@ private enum C {
     static func ready(_ s: ColorScheme) -> Color { s == .dark ? Color(red: 0x76 / 255, green: 0xE6 / 255, blue: 0xC0 / 255) : Color(red: 0x09 / 255, green: 0x62 / 255, blue: 0x46 / 255) }
     static func track(_ s: ColorScheme) -> Color { s == .dark ? Color(red: 0x30 / 255, green: 0x40 / 255, blue: 0x77 / 255) : Color(red: 0xD2 / 255, green: 0xD7 / 255, blue: 0xE6 / 255) }
     static let ecrin1 = Color(red: 0x2F / 255, green: 0x5B / 255, blue: 1), ecrin2 = Color(red: 0x1A / 255, green: 0x3A / 255, blue: 0xD6 / 255)
+    static let islandBlue = Color(red: 0x5B / 255, green: 0x84 / 255, blue: 1) // Ecrin blue, bright enough on the island's black
     static let islandTrack = Color(red: 0x28 / 255, green: 0x2C / 255, blue: 0x36 / 255)
 }
 
@@ -119,7 +120,7 @@ struct EcrinLiveActivity: Widget {
         } dynamicIsland: { ctx in
             let a = ctx.attributes, s = ctx.state
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { HStack(spacing: 7) { Mark(color: .white); Caps(text: "Ecrin", color: .white, size: 11) }.padding(.leading, 8).padding(.top, 4) }
+                DynamicIslandExpandedRegion(.leading) { HStack(spacing: 7) { Mark(color: C.islandBlue); Caps(text: "Ecrin", color: .white, size: 11) }.padding(.leading, 8).padding(.top, 4) }
                 DynamicIslandExpandedRegion(.trailing) { Clock(a: a, s: s, scheme: .dark).padding(.trailing, 8).padding(.top, 4) }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 12) {
@@ -128,11 +129,11 @@ struct EcrinLiveActivity: Widget {
                     }.padding(.horizontal, 8).padding(.bottom, 6)
                 }
             } compactLeading: {
-                Mark(color: .white).padding(.leading, 2)
+                Mark(color: C.islandBlue).padding(.leading, 2)
             } compactTrailing: {
                 Clock(a: a, s: s, scheme: .dark, size: 13).frame(maxWidth: 56)
             } minimal: {
-                Mark(color: .white)
+                Mark(color: C.islandBlue)
             }.widgetURL(URL(string: "ecrin://safe"))
         }
     }

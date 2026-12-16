@@ -148,6 +148,13 @@ const SOLP = "M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62
 let gid = 0;
 // A network's logo: mainnet keys are the test key plus "m" (solm, basem…) and share its logo.
 const logoKey = (k) => (LOGOS[k] ? k : NETS[k]?.real && LOGOS[k.slice(0, -1)] ? k.slice(0, -1) : k);
+// The coin's own mark, exactly as in its official logo, without the logo's background: the background colour becomes
+// a soft glow behind it (dark backgrounds use the brand's accent instead, so the glow stays visible).
+const MARK_TINT = { sol: "#9945FF", xrp: "#C9D4FF", hype: "#50D2C1", rh: "#CCFF00", arb: "#28A0F0" };
+const coinMark = (k) => { const L = logoKey(k), src = LOGOS[L] || LOGOS.eth;
+  const bg = src.match(/<circle cx="(?:16|32)" cy="(?:16|32)" r="(?:16|32)" fill="(#[0-9A-Fa-f]{3,6})"\/>|<path fill="(#[0-9A-Fa-f]{3,6})" d="M24 0H0v24h24z"\/>/);
+  let svg = bg ? src.replace(bg[0], "") : src; if (L === "rh") svg = svg.replace(/fill="#1C180D"/g, 'fill="#CCFF00"');
+  return { svg, tint: MARK_TINT[L] || (bg && (bg[1] || bg[2])) || "#5B84FF" }; };
 const coin = (k, cls = "") => { const L = logoKey(k); return `<span class="coin logo c-${L} ${cls}" aria-hidden="true">${LOGOS[L] || LOGOS.eth}</span>`; };
 const netCoin = (n = S.net) => coin(n);
 const assetCoin = (a) => (a === "usdc" ? coin("usdc") : netCoin());
@@ -204,8 +211,13 @@ const fig = (str) => {
   return `${esc(sg)}${sym ? `<span class="cur">${esc(sym)}</span>` : ""}${esc(whole)}${dec ? `<span class="dec${money ? " cents" : ""}">${esc(dec)}</span>` : ""}${suf ? `<span class="cur suf">${esc(suf)}</span>` : ""}`;
 };
 /** A countdown people read at a glance: "6 d 23 h" while it's days away, then 05:42:10 on the last day. */
+// 23:40:17 with the seconds quieter (the minutes are what matter; the seconds show it's alive)
+const dimSec = (t) => /^\d\d:\d\d:\d\d$/.test(t) ? `${t.slice(0, 5)}<s>${t.slice(5)}</s>` : esc(t);
+// Calm countdown for the Safe's rows: "2 d 4 h", "23 h 40 m", "12 m" (no ticking seconds).
+const hmTxt = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.max(1, Math.ceil((sec % 3600) / 60) % 60 || (sec % 3600 ? 60 : 0)), fr = S.lang === "fr";
+  if (d) return h ? `${d} ${fr ? "j" : "d"} ${h} h` : `${d} ${fr ? "j" : "d"}`; if (h) return `${h} h ${Math.floor((sec % 3600) / 60)} ${fr ? "min" : "m"}`; return `${Math.max(1, Math.ceil(sec / 60))} ${fr ? "min" : "m"}`; };
 const clockTxt = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
-  return d ? `${d}d ${h}h` : `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}`; };
+  return d ? `${d}${S.lang === "fr" ? "j" : "d"} ${h}h` : `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}`; };
 // One coin in your chosen currency (USD, EUR, …), or null when there's no price yet.
 const fxRate = (a) => { if (a === "usdc") return curRate(); const px = S.prices[NETS[S.net].cg]?.usd; return px != null ? px * curRate() : null; };
 // Currency typing is offered when there's a price, and for USDC only when your currency isn't the dollar.
@@ -1111,6 +1123,8 @@ function scrollWatch() {
 }
 // Prices refresh every 30 seconds while the home screen is open.
 setInterval(() => { if (S.screen === "home" && !document.hidden && ACCT) loadPrices(); }, 30_000);
+// The Safe screen keeps itself current: every 30 s while it's open (never mid-transaction)
+setInterval(() => { if (document.hidden || !ACCT || S.panel?.p !== "vault" || S.panel?.step === "sending") return; Promise.allSettled([loadAll(), loadPrices()]); }, 30_000);
 // Balances stay fresh while the wallet is open, so money arriving shows (and animates) within seconds:
 // this network every 15 s, every network every minute, and straight away when you come back to the app.
 let polls = 0;
@@ -3404,28 +3418,29 @@ function vaultView() {
       <ellipse cx="195" cy="165" rx="160" ry="150" fill="url(#sbGlow)"/>
       <g mask="url(#sbFade)"><g class="sb-echoes">${echoes}</g></g>
       <g class="sb-face"><path class="sb-fill" d="${face}"/><path class="sb-rim" d="${face}" fill="none" stroke="url(#sbRim)" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
-        <path class="sb-inner" d="${dP(HH - 16, HW - 13.55)}" fill="none" vector-effect="non-scaling-stroke"/>
-        <polygon class="sb-mk" points="195,47 206.5,61 195,75 183.5,61" fill="none" stroke-width="1.3" stroke-linejoin="round"/><polygon class="sb-mkf" points="195,55 199.8,61 195,67 190.2,61"/></g>
+        <path class="sb-inner" d="${dP(HH - 16, HW - 13.55)}" fill="none" vector-effect="non-scaling-stroke"/></g>
       <g class="zd-run">${[9, 5, 2.5, 1].map((l) => `<path class="zd-rn" d="${face}" pathLength="100" style="stroke-dasharray:0 ${100 - l} ${l} 0;animation-delay:-${((Date.now() % 8000) / 1000).toFixed(2)}s"/>`).join("")}</g>
     </svg>
-    <div class="sb-in"><span class="sb-st ${state[0]}">${state[0] ? `<i class="sb-dot"></i>` : ""}${esc(state[1])}</span><b class="sb-tot${totCls}">${totTxt}</b>${netLine ? `<small class="sb-nets">${esc(netLine)}</small>` : ""}</div>
-  </section>`;
+    <div class="sb-in"><span class="sb-lbl">In your Safe</span><b class="sb-tot${totCls}">${totTxt}</b></div>
+  </section>
+  <p class="sb-sub"><span class="sb-st ${state[0]}">${state[0] ? `<i class="sb-dot"></i>` : ""}${esc(state[1])}</span>${netLine ? `<span class="sb-nets">${esc(netLine)}</span>` : ""}</p>`;
   // what is leaving: one card each, Cancel right there; Release only once it's ready
-  const compact = pend.length > 1, addr = (d) => { const a2 = String(d); return a2.length > 12 ? `<b>${esc(a2.slice(0, 6))}</b>…<b>${esc(a2.slice(-4))}</b>` : esc(a2); };
-  const cards = pend.map((x, i) => { const N = NETS[x.r.k], left = x.readyAt - t, ready = left <= 0, unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
+  const addr = (d) => { const a2 = String(d); return a2.length > 12 ? `<b>${esc(a2.slice(0, 6))}</b>…<b>${esc(a2.slice(-4))}</b>` : esc(a2); };
+  const multiNet = new Set(pend.map((x) => x.r.k)).size > 1;
+  const rowsW = pend.map((x, i) => { const N = NETS[x.r.k], left = x.readyAt - t, ready = left <= 0, unit = x.a === "usdc" ? "USDC" : N.unit;
     const own = x.dest === undefined ? x.own : isMine(x.dest), cname = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
     const to = own ? "your Wallet" : cname ? `<b class="sb-cn">${esc(cname)}</b>` : x.dest === undefined ? esc(x.ds || "") : `<span class="mono">${addr(x.dest)}</span>`;
-    const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
     const off = x.r.stale ? " disabled" : "";
-    const cancel = `<button class="sb-b${compact && !ready ? " sm" : ""}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>${compact || ready ? "Cancel" : "Cancel withdrawal"}</button>`;
-    const release = ready ? `<button class="sb-b pri" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button>` : "";
-    const dl = x.r.v.main.withdrawDelay || 86400, el = Math.max(0, Math.min(1, 1 - left / dl));
-    return `<article class="sb-card sb-w${ready ? " ready" : ""}${compact && !ready ? " cmp" : ""}" style="--d:${i}">
-      <div class="sb-wh"><span class="sb-lab">Withdrawal · ${esc(N.name)}</span><b class="sb-cd">${ready ? "Ready" : `<span class="cd" data-until="${x.readyAt}">${hms(left)}</span>`}</b></div>
-      <div class="sb-wm"><div class="sb-wl"><div class="sb-amt">${x.a === "usdc" ? coin("usdc") : coin(x.r.k)}<b>${mask(amt(x.amount, x.a))} ${unit}</b>${usd >= 1 ? `<small>≈ ${mask(money(usd))}</small>` : ""}</div>
-        <div class="sb-to"><span>To ${to}</span>${ready ? "" : `<span class="sb-when">ready ${when}</span>`}</div></div>${compact && !ready ? cancel : ""}</div>
-      <i class="sb-pl" aria-hidden="true"><i style="width:${(el * 100).toFixed(1)}%"></i></i>
-      ${compact && !ready ? "" : `<div class="sb-btns${ready ? " two" : ""}">${cancel}${release}</div>`}</article>`; }).join("");
+    const dl = x.r.v.main.withdrawDelay || 86400, rem = ready ? 1 : Math.max(0, Math.min(1, left / dl));
+    const mk = coinMark(x.a === "usdc" ? "usdc" : unit === "ETH" ? "eth" : x.r.k), gid = `sqg${i}`;
+    const D = "M26 3L49 30L26 57L3 30Z";
+    const icon = `<span class="sq-ic" aria-hidden="true"><svg viewBox="0 0 52 60"><defs><radialGradient id="${gid}" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="${mk.tint}" stop-opacity=".55"/><stop offset="1" stop-color="${mk.tint}" stop-opacity=".06"/></radialGradient></defs>
+      <path d="${D}" fill="url(#${gid})"/><path class="sq-db" d="${D}"/><path class="sq-dp" d="${D}" pathLength="100" ${ready ? "" : `data-ru="${x.readyAt}" data-rd="${dl}"`} style="stroke-dasharray:${(rem * 100).toFixed(2)} 100"/></svg><span class="sq-mk">${mk.svg}</span></span>`;
+    return `<li class="sq-r${ready ? " ready" : ""}" style="--d:${i}">${icon}<div class="sq-m">
+      <div class="sq-1"><b class="sq-a">${mask(amt(x.amount, x.a))} <span class="sq-u">${unit}</span></b><b class="sq-t">${ready ? "Ready" : `<span class="cd" data-fmt="dim" data-until="${x.readyAt}">${dimSec(clockTxt(left))}</span>`}</b></div>
+      ${(() => { const line = `<span>To ${to}${multiNet ? ` · ${esc(N.name)}` : ""}</span>`, cx = `<button class="sq-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>`;
+        return ready ? `<div class="sq-2">${line}</div><div class="sq-2 sq-acts"><span class="sq-3">${cx}<button class="sq-x pri" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button></span></div>` : `<div class="sq-2">${line}<span class="sq-3">${cx}</span></div>`; })()}</div></li>`; }).join("");
+  const leavingSec = pend.length ? `<div class="sb-h"><b>Leaving</b><span>${pend.length === 1 ? "1 withdrawal" : `${pend.length} withdrawals`}</span></div><ol class="sq-rows">${rowsW}</ol>` : "";
   const fzCard = frozen.length ? `<article class="sb-card sb-fz"><div class="sb-fzh">${I.lock}<b>${allFrozen ? (safes.length === 1 ? `${esc(NETS[safes[0].k].name)} frozen` : safes.length === 2 ? "Both networks frozen" : `All ${safes.length === 3 ? "three" : safes.length} networks frozen`) : `${esc(andList(frozen.map((r) => NETS[r.k].name)))} frozen`}</b></div>
     <p>${sameFz ? "" : frozen.map((r) => `${esc(NETS[r.k].name)} until ${fzDate(r.v.main.lockedUntil)}. `).join("")}Funds can't leave during the freeze. Check the freeze in Rules.</p>
     <button class="sb-b" data-act="panel" data-p="rules">View rules</button></article>` : "";
@@ -3440,10 +3455,11 @@ function vaultView() {
   return `${phead("Safe")}
   <div class="sx sz sb${first ? " in" : ""}">
     ${hero}
-    ${cards}${fzCard}${emptyCard}
     ${acts}
-    ${rulesRow}
+    ${fzCard}${emptyCard}
+    ${leavingSec}
     ${safes.length ? `<div class="sb-h"><b>In your Safe</b><span>All networks</span></div>${coins.length ? `<section class="sb-card sb-list">${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : `<p class="sb-none">No assets yet</p>`}` : ""}
+    ${rulesRow}
     ${upgradeCard()}${ownerCards()}${rescueCards()}${peopleCards()}
     ${rescueNets().length ? `<button class="sx-card sx-set" data-act="panel" data-p="rescue"><span class="sx-ic">${I.key}</span><span class="t"><b>Rescue a Safe</b><small>Move a Safe here with your rescue key</small></span><span class="sx-chev">${I.arrow}</span></button>` : ""}
     ${hist ? `<div class="sb-h"><b>History</b></div><ol class="sx-tl">${hist}</ol>` : ""}
@@ -5232,7 +5248,7 @@ document.addEventListener("submit", async (e) => {
 // coin's page. When one reaches zero, its screen redraws once so it says it's ready (and offers what to do).
 setInterval(() => {
   if (document.hidden) return; const t = now() + (S.clockOff || 0); let ended = false;
-  document.querySelectorAll("[data-until]").forEach((n) => { const s = Math.floor(Number(n.dataset.until) - t); const txt = s <= 0 ? "Ready" : clockTxt(s); if (n.textContent !== txt) { n.textContent = txt; if (s <= 0) ended = true; } });
+  document.querySelectorAll("[data-until]").forEach((n) => { const s = Math.floor(Number(n.dataset.until) - t); const txt = s <= 0 ? "Ready" : n.dataset.fmt === "hm" ? hmTxt(s) : clockTxt(s); if (n.textContent !== txt) { if (n.dataset.fmt === "dim" && s > 0) n.innerHTML = dimSec(txt); else n.textContent = txt; if (s <= 0) ended = true; } });
   if (ended) { if (S.panel) renderPanel(); else if (S.screen === "home") render(); }
   document.querySelectorAll("[data-hu]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.hu) - t - 1) / Number(c.dataset.hd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
   if (S.panel?.p !== "vault") return;
@@ -6115,18 +6131,16 @@ if (globalThis.ECRIN_WEB) {
   // The Safe screen has its own pull: the diamond follows the finger a little, and its light runs faster while the
   // Safe refreshes (the same light, sped up, never a separate spinner).
   { let sy = null, sd = 0, sbusy = false;
-    const pane = () => [...document.querySelectorAll("#panel .pane")].at(-1), hero = () => pane()?.querySelector(".sb-hero");
-    const speed = (r) => hero()?.querySelectorAll(".orb-turn").forEach((g) => g.getAnimations().forEach((a) => { a.playbackRate = r; }));
-    const put = (y, glide) => { const h = hero(); if (!h) return; h.style.transition = glide ? "transform .35s cubic-bezier(.22, 1, .36, 1)" : "none"; h.style.transform = y ? `translateY(${y}px)` : ""; };
+    const pane = () => [...document.querySelectorAll("#panel .pane")].at(-1);
+    const spin = (on) => { let el = document.querySelector("#sb-spin"); if (on && !el) { el = document.createElement("i"); el.id = "sb-spin"; el.setAttribute("aria-hidden", "true"); document.querySelector("#panel")?.append(el); } el?.classList.toggle("on", !!on); };
     document.addEventListener("touchstart", (e) => { const pn = pane(); sy = !sbusy && S.panel?.p === "vault" && pn && pn.scrollTop <= 0 && e.target.closest("#panel") ? e.touches[0].clientY : null; sd = 0; }, { passive: true });
-    document.addEventListener("touchmove", (e) => { if (sy == null) return; sd = Math.max(0, e.touches[0].clientY - sy); const y = Math.min(70, sd * 0.4);
-      put(y, false); speed(1 + Math.min(1, sd / 110) * 2); if (sd >= 110 && !hero()?._tick) { hero()._tick = true; haptic("medium"); } }, { passive: true });
-    document.addEventListener("touchend", async () => { if (sy == null) return; sy = null; const h = hero(); if (h) h._tick = false;
-      if (sd >= 110) { sbusy = true; put(28, true); speed(5);
+    document.addEventListener("touchmove", (e) => { if (sy == null) return; sd = Math.max(0, e.touches[0].clientY - sy); if (sd >= 90) spin(true); }, { passive: true });
+    document.addEventListener("touchend", async () => { if (sy == null) return; sy = null;
+      if (sd >= 90) { sbusy = true; spin(true); haptic("light");
         await Promise.race([Promise.allSettled([refresh(), loadAll(), loadPrices()]), new Promise((r) => setTimeout(r, 10_000))]);
         sbusy = false; }
-      put(0, true); speed(1); sd = 0; }, { passive: true });
-    document.addEventListener("touchcancel", () => { if (sy == null) return; sy = null; if (!sbusy) { put(0, true); speed(1); } }, { passive: true });
+      spin(false); sd = 0; }, { passive: true });
+    document.addEventListener("touchcancel", () => { if (sy == null) return; sy = null; if (!sbusy) spin(false); }, { passive: true });
   }
   // iOS can cancel a touch (Control Centre, a system swipe): put the mark away instead of leaving it half-pulled
   document.addEventListener("touchcancel", () => { y0 = null; d = 0; if (!busy) { ptr.classList.remove("pull"); set(0); ptr._tick = false; } }, { passive: true });

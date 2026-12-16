@@ -6223,3 +6223,83 @@ html #panel .mv2 .mv-note > span { text-align: left !important; }
 html .sb .sz-kept { font-size: 13.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--he-mut); }
 html .sb .sz-kept b { font-weight: 500; color: var(--he-ink); }
 html:root[data-theme] #panel .mv2 .mv-note:not(#z) { display: flex !important; align-items: flex-start !important; justify-content: flex-start !important; max-width: 300px !important; margin: 0 auto !important; text-align: left !important; }
+
+/* ---- Safe screen, structured (Dec 16): the total alone in the diamond, the status under it, withdrawals as rows */
+html .sb .sb-in { transform: translateY(50%); gap: 8px; }
+html .sb .sb-in .sb-tot { font-size: min(32px, 8.2vw); line-height: 1.05; } html .sb .sb-in .sb-tot.sm { font-size: min(27px, 7vw); } html .sb .sb-in .sb-tot.xs { font-size: min(23px, 6vw); }
+html .sb .sb-hero.in .sb-in { animation-name: sb-tx4; }
+@keyframes sb-tx4 { from { opacity: 0; transform: translateY(calc(50% + 6px)); } to { opacity: 1; transform: translateY(50%); } }
+html .sb .sb-lbl { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--he-mut); }
+html .sb .sb-hero { margin-bottom: 0; }
+html .sb .sb-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; margin: 2px 0 26px; text-align: center; }
+html .sb .sb-sub .sb-st { font-size: 11px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--he-mut); display: inline-flex; align-items: center; gap: 8px; }
+html .sb .sb-sub .sb-nets { font-size: 13.5px; letter-spacing: .01em; color: var(--he-dim); }
+html .sb .sb-sub .sb-st + .sb-nets::before { content: ""; display: inline-block; width: 1px; height: 10px; margin-right: 14px; vertical-align: -1px; background: var(--he-line); }
+html .sb .sb-acts { margin: 0 0 6px; gap: 12px; }
+html .sb .sb-h { margin: 32px 2px 6px; }
+/* what is leaving: rows on hairlines, no boxes, no filled buttons */
+html .sb .sq-rows { list-style: none; margin: 0; padding: 0; }
+html .sb .sq-r { padding: 16px 2px 12px; border-top: 1px solid var(--he-line); }
+html .sb .sq-r:last-child { border-bottom: 1px solid var(--he-line); }
+html .sb .sq-1, html .sb .sq-2, html .sb .sq-3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+html .sb .sq-a { font-size: 20px; font-weight: 400; letter-spacing: -.02em; color: var(--he-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html .sb .sq-a .sq-u { font-style: normal; font-size: 14px; letter-spacing: .02em; color: var(--he-mut); margin-left: 2px; }
+html .sb .sq-t { font-size: 16px; font-weight: 400; color: var(--he-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html .sb .sq-r.ready .sq-t { color: #76E6C0; }
+html[data-theme="light"] .sb .sq-r.ready .sq-t { color: #096246; }
+html .sb .sq-2 { margin-top: 5px; font-size: 13.5px; color: var(--he-dim); }
+html .sb .sq-2 > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html .sb .sq-2 > span:last-child { flex: none; }
+html .sb .sq-2 b, html .sb .sq-2 .mono { color: var(--he-mut); font-weight: 500; }
+html .sb .sq-r .sb-pl { display: block; height: 1px; margin: 14px 0 4px; background: var(--he-line); position: relative; overflow: hidden; }
+html .sb .sq-r .sb-pl > i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--he-ink) 55%, transparent); }
+html .sb .sq-3 { justify-content: flex-end; gap: 22px; }
+html .sb .sq-x { appearance: none; background: none; border: 0; padding: 8px 0 4px; font: inherit; font-size: 15px; font-weight: 500; letter-spacing: .01em; color: var(--he-mut); cursor: pointer; }
+html .sb .sq-x.pri { color: var(--he-ink); }
+html .sb .sq-x:disabled { opacity: .4; }
+html .sb .sb-rules { margin-top: 32px; }
+/* pull to refresh: a thin spinner under the header, the diamond never moves */
+#sb-spin { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--he-ink, #fff) 18%, transparent); border-top-color: var(--he-ink, #fff); opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 5; }
+#sb-spin.on { opacity: 1; animation: sb-spin .8s linear infinite; }
+@keyframes sb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #sb-spin.on { animation-duration: 2s; } }
+html .sb .sq-r { display: block; background: none; box-shadow: none; border-radius: 0; }
+html .sb .sq-2 > span:first-child { flex: 1 1 auto; }
+html .sb .sq-r { padding: 18px 2px 0; border-top: 0; }
+html .sb .sq-r:last-child { border-bottom: 0; }
+html .sb .sq-r .sb-pl { margin: 16px 0 0; }
+html .sb .sq-2 { align-items: center; margin-top: 4px; }
+html .sb .sq-3 { display: inline-flex; flex: none; gap: 20px; }
+html .sb .sq-x { padding: 6px 0; }
+html .sb .sq-t, html .sb .sq-t .cd { font-weight: 400; letter-spacing: 0; font-size: 16px; color: var(--he-ink); }
+html .sb .sq-r.ready .sq-t { color: #76E6C0; }
+html .sb .sq-rows { border-top: 1px solid var(--he-line); }
+/* ---- Leaving, design B2 (Dec 16): one glass panel; each withdrawal led by the Safe's diamond, the coin's own mark
+   lit from inside, the outline draining amber with the delay and closing green when it's ready */
+html .sb .sq-rows { border-top: 0; border-radius: 20px; padding: 2px 14px; background: linear-gradient(180deg, rgba(255, 255, 255, .065), rgba(255, 255, 255, .02)); box-shadow: inset 0 0 0 1px var(--he-line); }
+html[data-theme="light"] .sb .sq-rows { background: rgba(255, 255, 255, .7); }
+html .sb .sq-r { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 0; }
+html .sb .sq-r + .sq-r { border-top: 1px solid var(--he-line); }
+html .sb .sq-m { flex: 1; min-width: 0; }
+html .sb .sq-ic { position: relative; flex: none; width: 44px; height: 51px; }
+html .sb .sq-ic > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+html .sb .sq-db { fill: none; stroke: color-mix(in srgb, var(--he-ink) 12%, transparent); stroke-width: 1.2; stroke-linejoin: round; }
+html .sb .sq-dp { fill: none; stroke: #FFCF85; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(255, 207, 133, .7)); transition: stroke-dasharray 1s linear; }
+html .sb .sq-r.ready .sq-dp { stroke: #76E6C0; filter: drop-shadow(0 0 3px rgba(118, 230, 192, .7)); }
+html .sb .sq-mk { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%); display: grid; place-items: center; }
+html .sb .sq-mk svg { width: 26px; height: 26px; display: block; }
+html .sb .sq-1 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+html .sb .sq-a { font-size: 19px; font-weight: 300; letter-spacing: -.02em; color: var(--he-ink); }
+html .sb .sq-a .sq-u { font-size: 13.5px; font-weight: 400; color: var(--he-mut); margin-left: 1px; }
+html .sb .sq-t, html .sb .sq-t .cd { font-size: 16px; font-weight: 400; letter-spacing: .01em; color: #FFCF85; font-variant-numeric: tabular-nums; }
+html[data-theme="light"] .sb .sq-t, html[data-theme="light"] .sb .sq-t .cd { color: #894609; }
+html .sb .sq-t s { text-decoration: none; opacity: .5; }
+html .sb .sq-r.ready .sq-t { color: #76E6C0; }
+html .sb .sq-2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: 13.5px; color: var(--he-dim); }
+html .sb .sq-2 > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html .sb .sq-3 { display: inline-flex; flex: none; gap: 8px; }
+html .sb .sq-x { height: 30px; padding: 0 13px; border-radius: 15px; font-size: 14px; font-weight: 500; color: var(--he-ink); background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--he-ink) 24%, transparent); }
+html .sb .sq-x.pri { background: var(--he-solid); color: var(--he-solid-ink); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { html .sb .sq-dp { transition: none; } }
+html .sb .sq-acts { justify-content: flex-end; margin-top: 10px; }
+@media (max-width: 380px) { html .sb .sb-in .sb-tot { font-size: min(28px, 7.6vw); } html .sb .sb-in .sb-tot.sm { font-size: min(24px, 6.6vw); } html .sb .sb-in .sb-tot.xs { font-size: min(21px, 5.8vw); } html .sb .sb-lbl { font-size: 10.5px; letter-spacing: .14em; } html .sb .sb-in { gap: 6px; } }

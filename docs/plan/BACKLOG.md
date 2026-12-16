@@ -22,6 +22,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 
 ## Dated
 - Dec 21, 05:30 UTC: Safe v2 live test, day-10 check (scheduled).
+- Thu Dec 17: any token in the Safe (item 10a), in a fresh session from a short brief; precision fix first.
+- When Astra's usage is back: website pull request review (item 2).
 
 ## Now (this week)
 1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.

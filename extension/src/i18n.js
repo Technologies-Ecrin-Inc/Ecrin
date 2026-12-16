@@ -806,3 +806,4 @@ Object.assign(FR, { "In your Safe": "Dans votre Safe", "Leaving": "En sortie", "
 FR_RE.push([/^(\d+) withdrawals$/, "$1 retraits"]);
 Object.assign(FR, { "All protected": "Tout est protégé" });
 FR_RE.push([/^Next one leaves (.+)$/, "Prochain départ $1"]);
+Object.assign(FR, { "Your Safe on all networks": "Votre Safe sur tous les réseaux" });

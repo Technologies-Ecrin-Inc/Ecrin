@@ -29,6 +29,6 @@ The iPhone bezel and Dynamic Island surround genuine captures. The gallery uses 
 
 The hero uses the height remaining after the introduction on compact phones. The gallery groups the title, selector, caption, device and demo link into one mobile panel. Below 540 px in height, use the unpinned controls. Very short windows scroll naturally.
 
-Gallery transitions use a 720 ms vertical slide with cubic-bezier(.3,0,.15,1). The incoming screen remains opaque and the outgoing screen moves 18% underneath it. The bezel stays fixed. A direct selection skips intermediate captures. A reversal plays back from the current position. Both three-step sections use 144svh of travel. Protection stays manual. Test iOS Safari touch inertia and dynamic browser bars on hardware before release.
+The gallery fades to navy over 210 ms, swaps captures at zero opacity and settles over 380 ms. Only one screen is visible at a time. A new tap retargets the transition from its current opacity. The captures occupy 94% of the available width, with extra clearance below the Dynamic Island. Both three-step sections use 144svh of travel. Protection stays manual. Test iOS Safari touch inertia and dynamic browser bars on hardware before release.
 
 

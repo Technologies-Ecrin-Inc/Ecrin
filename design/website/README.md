@@ -4,10 +4,10 @@ Open index.html in a browser from the repository checkout. Open mobile.html to t
 
 ## Review path
 
-1. The opening shows the founder’s actual Safe capture. Get Ecrin opens the platform picker.
-2. Scroll through the four chapters of the dark scene, or select a chapter directly. Short viewports and reduced motion use the controls without pinning the scene.
-3. Scroll through Wallet, Safe and Activity or tap their names. The handset itself is passive. Try the Safe jumps to a separate simulated withdrawal with a countdown, confirmation and replay.
-4. Compare the three delays six hours after a simulated request. The timeline shows 18, 66 or 162 hours remaining. Try Cancel and Replay. After interacting with the example, explicit choices take priority over scrolling.
+1. The opening shows the localized Safe capture. Get Ecrin opens the platform picker.
+2. Scroll through the glass diamond scene. A point of light approaches, waits and returns after cancellation. The four chapter buttons allow direct selection. Reduced motion and short viewports use the buttons without pinning. The scene explains a 300 USDC request. The countdown never releases funds automatically.
+3. Scroll through Wallet, Safe and Activity or tap their names. The handset itself is passive. Try the Safe jumps to a simulated 850 USDC withdrawal to Alex. Compare the last two digits, then cancel, confirm and replay.
+4. Compare the three delays six hours after a simulated request. The timeline shows 18, 66 or 162 hours remaining. Try Cancel and Replay. This example uses a 120 USDC withdrawal. Changing the delay resets the example.
 5. In Protection, tap or use the keyboard to choose any rule and compare outcomes. Scrolling should pass directly through to the rescue card without changing the selection. When adapting app/site, also exclude protection from any wheel or snap handling.
 6. The blue-framed rescue card has twelve empty lines. It is an illustration only. Keep the testnet label, seven-day wait and key limitations visible.
 
@@ -15,16 +15,20 @@ The demo uses fictional values. No wallet connection, signatures, transactions o
 
 ## Handoff
 
-Keep the first screen readable independently of motion. Preserve reduced motion, manual story controls, the trusted-address exception and the distinction between cancelling a waiting withdrawal and reversing a completed transfer. The handset belongs in the gallery. The outer viewport in mobile.html is only for review.
+Keep the first screen readable independently of motion. Preserve reduced motion, direct navigation, the trusted-address exception and the distinction between cancelling a waiting withdrawal and reversing a completed transfer. The handset belongs in the gallery. The outer viewport in mobile.html is only for review.
 
 style.css contains the responsive dimensions and timing. site.js pairs English and French strings with each interaction. coins.js contains inline icons from the wallet.
 
+When integrating, retain production’s localized Safe captures and existing language routing. Remove the old film preload, filmSpot, glideTo and wheel/touch interception including quietUntil. Use one gesture handler for How it works, The app and the delay comparison. Retain native scrolling elsewhere. In-page links fade out for 140 ms, move directly to the target and fade in for 340 ms. Reduced motion skips both fades. Check touch inertia on a physical iPhone.
+
 ## Media provenance
 
-The phone enters over 1450 ms. The scroll sequence uses 960 px frames 0 through 100 throughout, with stops at 0, 50, 86 and 100. Playback follows scrolling or chapter selection only. The timeline marker glides to the elapsed fraction over 1000 ms. The paper card uses CSS and inline SVG. The film captions explain an example, not a transaction receipt.
+The phone enters over 1450 ms. The story projects the nested Safe outlines on a transparent canvas. One reflection crosses the rim as the withdrawal moves. On all three pinned sections, each wheel burst, vertical swipe or arrow key selects the adjacent step. At the bounds, the next outward gesture scrolls the page. Wheel events within 110 ms in the same direction count as one burst. The 780 ms movement retargets from the current position. Captions settle over 340 ms, even if scrolling stops at a boundary. No film frames are loaded. The timeline marker glides to the elapsed fraction over 1000 ms. The paper card uses CSS and inline SVG. The chapter captions explain an example, not a transaction receipt.
 
-The iPhone bezel and Dynamic Island surround genuine captures. The gallery uses the English and French demo captures 1-home2 and 2-activity in store/screenshots/ios-6.9. CSS frames the original screens without the surrounding store headlines. The founder supplied safe.jpg showing an open Safe. It is in English in both locales until a matching French capture is available. Treat these as separate examples, not a continuous account history.
+The iPhone bezel and Dynamic Island surround genuine captures. The gallery uses the English and French demo captures 1-home2 and 2-activity in store/screenshots/ios-6.9. CSS frames the original screens without the surrounding store headlines. The hero and gallery use app/site/safe-en.jpg and app/site/safe-fr.jpg. Treat these as separate examples, not a continuous account history.
 
-The full handset fits inside the hero. On small displays the phone uses the space below the buttons, with a minimum allocation of 310 px. Very short screens scroll naturally.
+The hero uses the height remaining after the introduction on compact phones. The gallery groups the title, selector, caption, device and demo link into one mobile panel. Below 540 px in height, use the unpinned controls. Very short windows scroll naturally.
 
-In the gallery, the selected screen slides in over 800 ms while the previous screen shifts 23% under it. The selector uses the same timing and cubic-bezier(.3,0,.15,1). Going directly from Wallet to Activity skips the Safe capture. Tapping back reverses the animation in place. A third choice follows the current movement. Screens remain opaque and the bezel stays fixed. The gallery uses 225svh of scroll travel. The delay uses 118svh. Protection has no scroll track. All controls work without animation.
+Gallery transitions use a 720 ms vertical slide with cubic-bezier(.3,0,.15,1). The incoming screen remains opaque and the outgoing screen moves 18% underneath it. The bezel stays fixed. A direct selection skips intermediate captures. A reversal plays back from the current position. Both three-step sections use 144svh of travel. Protection stays manual. Test iOS Safari touch inertia and dynamic browser bars on hardware before release.
+
+

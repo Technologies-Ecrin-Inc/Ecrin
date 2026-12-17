@@ -405,52 +405,42 @@ addEventListener('resize',queueScroll)
 function selectButtons(name,n){
  document.querySelectorAll('[data-'+name+']').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset[name]===n)))
 }
-// A direct transition between two captures keeps skipped screens out of view.
+// Fade through the phone's navy surface. Only one capture is ever visible.
 function movePhone(host){
- const panes=[...host.querySelectorAll('.pane')]
- const current=Number(host.dataset.current)
- function settle(i){
-  panes.forEach((p,n)=>{p.hidden=n!==i;p.style.zIndex=''})
-  host.dataset.current=i
+ const strip=host.querySelector('.strip')
+ const panes=[...strip.children]
+ const target=tab
+ function select(){
+  panes.forEach((pane,i)=>pane.hidden=i!==target)
+  host.dataset.current=target
  }
- if(!host.isConnected)return
- if(still.matches||!Number.isInteger(current)||host.getBoundingClientRect().bottom<0||host.getBoundingClientRect().top>innerHeight){
-  host.motion?.pair.forEach(a=>a.cancel())
-  host.motion=null
-  settle(tab)
+ if(host.motion?.target===target)return
+ const alpha=Number(getComputedStyle(strip).opacity)
+ host.motion?.animation.cancel()
+ host.motion=null
+ const rect=host.getBoundingClientRect()
+ if(still.matches||host.dataset.current===undefined||rect.bottom<0||rect.top>innerHeight){
+  select()
   return
  }
- if(host.motion){
-  const {from,to,pair}=host.motion
-  if(tab===from||tab===to){
-   const rate=tab===from?-1:1
-   for(const a of pair)a.updatePlaybackRate(rate)
-  }else{
-   // Finish the handoff quickly when a fling crosses both boundaries.
-   for(const a of pair)a.updatePlaybackRate(2.5)
+ function fade(from,to,duration,done){
+  const animation=strip.animate([{opacity:from},{opacity:to}],{
+   duration,easing:to?'cubic-bezier(.22,1,.36,1)':'cubic-bezier(.4,0,.7,.4)',fill:'both'
+  })
+  host.motion={target,animation}
+  animation.onfinish=()=>{
+   if(host.motion?.animation!==animation)return
+   animation.cancel()
+   host.motion=null
+   if(host.isConnected)done()
   }
-  return
  }
- if(current===tab)return
- const from=current,to=tab,dir=to>from?1:-1
- const next=panes[to],previous=panes[from]
- next.hidden=false
- next.style.zIndex=1
- // The bezel stays fixed. Translate two opaque layers so text never blends.
- const shift=x=>'translate3d(0,'+x+'%,0)'
- const timing={duration:720,easing:'cubic-bezier(.3,0,.15,1)',fill:'both'}
- const pair=[
-  next.animate([{transform:shift(dir*100)},{transform:shift(0)}],timing),
-  previous.animate([{transform:shift(0),opacity:1},{transform:shift(-dir*18),opacity:.76}],timing)
- ]
- host.motion={from,to,pair}
- pair[0].onfinish=()=>{
-  if(host.motion?.pair!==pair)return
-  settle(pair[0].playbackRate>0?to:from)
-  pair.forEach(a=>a.cancel())
-  host.motion=null
-  movePhone(host)
+ function reveal(){
+  select()
+  fade(0,1,380,()=>{})
  }
+ if(Number(host.dataset.current)!==target)fade(alpha,0,Math.max(1,alpha*210),reveal)
+ else if(alpha<1)fade(alpha,1,260,()=>{})
 }
 function showPhone(){
  selectButtons('tab',tab)

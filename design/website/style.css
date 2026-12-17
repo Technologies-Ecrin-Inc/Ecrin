@@ -313,14 +313,15 @@ footer>div:last-child{gap:13px}
 .strip{position:absolute;inset:0;isolation:isolate;overflow:hidden}
 .pane[hidden]{display:none}
 .pane{position:absolute;inset:0;box-shadow:0 0 22px #02092355;height:100%;background:radial-gradient(ellipse 85% 19% at 50% 8%,#3456db,#1c368b 74%,transparent),#0a1545}
-.pane:last-child{background:#12205c}
-.pane .viewport{top:calc(15.6cqw - 6px);border-radius:0}
+.pane:last-child{background:linear-gradient(#12205c 20%,#091441 84%,#08123c)}
+.pane .viewport{width:94%;margin-inline:auto;top:calc(20cqw - 6px);border-radius:0;
+ mask-image:linear-gradient(transparent,#000 1%,#000 99.5%,transparent),linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-composite:intersect}
 .pane .capture{opacity:1;transition:none}
-.viewport{mask-image:linear-gradient(transparent,#000 1.4%,#000 98%,transparent)}
+
 
 .island{z-index:3}
 .glass:after{z-index:3}
-#wallet .switch:before{transition:transform .72s cubic-bezier(.3,0,.15,1)}
+#wallet .switch:before{transition:transform .59s cubic-bezier(.3,0,.15,1)}
 #wallet .switch button{transition:color .55s ease}
 #time .switch{display:inline-grid;grid-template-columns:repeat(3,1fr);position:relative;isolation:isolate;gap:0}
 #time .switch:before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/3);background:white;transform:translateX(calc(100% * var(--active,0)));transition:transform .8s cubic-bezier(.3,0,.15,1);border-radius:32px;z-index:-1}
@@ -377,8 +378,8 @@ footer>div:last-child{gap:13px}
 #top .storeShot{width:min(78%,clamp(224px,35svh,388px));transform:rotateY(-9deg) rotateZ(3.5deg);transform-origin:50% 50%;box-shadow:1px 0 0 1px #575f74,4px 1px 0 #a1a9ba,5px 1px 0 #424859,6px 1px 0 #d9dfed,7px 2px 2px #555f78,20px 30px 50px -16px #15286659}
 #top .glass{padding:6px}
 #top .displayMask,.pane:has(.openSafe){background:radial-gradient(ellipse 77% 23% at 50% 4%,#2849c3,#142977 68%,transparent),#08123c}
-#top .displayMask img,.capture.openSafe{display:block;position:absolute;inset:5.5% 0 auto;width:100%;height:auto;object-fit:contain;margin:0;mask-image:linear-gradient(transparent,#000 2%,#000 99%,transparent)}
-#top .displayMask img{inset:6% 0 auto;mask-image:linear-gradient(transparent,#000 2%,#000 88%,transparent 91%)}
+#top .displayMask img,.capture.openSafe{display:block;position:absolute;inset:8% 3% auto;width:94%;height:auto;object-fit:contain;margin:0;mask-image:linear-gradient(transparent,#000 1%,#000 99.5%,transparent),linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-composite:intersect}
+#top .displayMask img{width:100%;inset:6% 0 auto;mask-image:linear-gradient(transparent,#000 2%,#000 88%,transparent 91%)}
 #top .island{width:29%;left:35.5%;height:7.5cqw;top:4.1cqw}
 @keyframes portrait{from{opacity:0;translate:0 8%;rotate:2deg}to{opacity:1;translate:0 0;rotate:0deg}}
 @media(prefers-reduced-motion:no-preference){

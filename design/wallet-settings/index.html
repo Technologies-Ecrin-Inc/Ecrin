@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ecrin · settings</title>
+<link rel="stylesheet" href="study.css">
+<aside>Design study · Code not audited
+<select aria-label="State" id="state"><option>settings</option><option>welcome</option><option>later</option><option>saved</option><option>verify</option></select>
+<select aria-label="Language" id="lang"><option>EN</option><option>FR</option></select>
+<select aria-label="Theme" id="theme"><option>Dark</option><option>Light</option></select>
+<select aria-label="Viewport" id="size"><option>390×844</option><option>360×640</option><option>360×600</option></select>
+</aside>
+<main></main>
+<script>
+const art = {
+  "arrow": "<svg viewBox=\"0 0 24 24\"><path d=\"M9 6l6 6-6 6\"/></svg>",
+  "back": "<svg viewBox=\"0 0 24 24\"><path d=\"M15 6l-6 6 6 6\"/></svg>",
+  "ban": "<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M6 6l12 12\"/></svg>",
+  "clock": "<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/></svg>",
+  "face": "<svg viewBox=\"0 0 24 24\"><path d=\"M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2\"/><path d=\"M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 16a3.5 3.5 0 0 0 5 0\"/></svg>",
+  "key": "<svg viewBox=\"0 0 24 24\"><circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M11 12l9-9M16 7l3 3M14 9l2 2\"/></svg>",
+  "lock": "<svg viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/></svg>",
+  "shield": "<svg viewBox=\"0 0 24 24\"><path d=\"M12 2.5l7.5 3v6c0 4.6-3.2 8.6-7.5 10-4.3-1.4-7.5-5.4-7.5-10v-6z\"/><path d=\"M8.5 12.2l2.4 2.4 4.6-4.8\"/></svg>",
+  "users": "<svg viewBox=\"0 0 24 24\"><circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20a6.5 6.5 0 0 1 13 0\"/><path d=\"M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.5a6.5 6.5 0 0 1 3 5.5\"/></svg>",
+  "words": "<svg viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3\"/><path d=\"M8 9h3M13 9h3M8 12.5h3M13 12.5h3M8 16h3M13 16h3\"/></svg>"
+}
+
+const get=id=>document.getElementById(id)
+const root=document.querySelector('main')
+const t=(en,fr)=>get('lang').value==='FR'?fr:en
+const ic=k=>art[k], coin=ic
+const head=title=>`<header><button class="icon" aria-label="${t('Back','Retour')}">${ic('back')}</button>${title}</header>`
+const row=(icon,title,sub='',end=ic('arrow'))=>`<button class="row">${icon}<span class="grow">${title}${sub?`<small>${sub}</small>`:''}</span>${end}</button>`
+const pill=(title,primary=false,attrs='')=>`<button class="pill ${primary?'primary':''}" ${attrs}>${title}</button>`
+const go=s=>{get('state').value=s;render()}
+
+function view(s){
+ const backup=t('Backup','Sauvegarde'),settings=t('Settings','Réglages'),save=t('Save my phrase','Sauvegarder ma phrase')
+ const later=t('Later','Plus tard'),saved=s==='saved',check=s==='verify'
+ if(s==='welcome')return `<section class="tour"><div class="progress"><i></i><i></i><i></i><i></i></div>
+ <div class="flex"><b>Ecrin</b><button class="skip">${t('Skip','Passer')}</button></div>
+ <div class="jewel">${ic('lock')}</div>
+ <h1>${t('Your money, in its case.','Votre argent dans son écrin.')}</h1>
+ <p>${t('A Wallet for spending. A Safe for everything else.','Un Wallet pour vos dépenses. Un Safe pour le reste.')}</p>
+ ${pill(t('Continue','Continuer'),true)}</section>`
+ if(s==='later')return `<section>${head(backup)}
+ <div class="box return"><span class="cap"><i class="dot"></i>${t('Backup skipped','Sauvegarde reportée')}</span>
+ <h2 style="margin-top:14px">${t('Save your recovery phrase','Enregistrez votre phrase de récupération')}</h2>
+ <p>${t('If you lose this device, you’ll need your 12 words to recover your wallet.','Si vous perdez cet appareil, vous aurez besoin de vos 12 mots pour récupérer votre portefeuille.')}</p>
+ <div class="pair">${pill(save,true)}${pill(later)}</div></div>
+ <p class="center">${settings} → ${backup}</p></section>`
+ const status=saved?t('Confirmed','Confirmée'):check?t('Check your 12 words','Vérifier vos 12 mots'):save
+ return `<section>${head(settings)}
+ <label>${t('Security','Sécurité')}</label>
+ <div class="box">${row(ic('shield'),backup,`<i class="dot ${saved?'ok':''}"></i>${status}`)}
+ ${row(ic('clock'),t('Auto-lock','Verrouillage auto.'),'','')}
+ <div class="choice flex">${[t('Always','Toujours'),'1 min','5 min','15 min','1 h'].map((n,i)=>`<button class="${i===3?'on':''}">${n}</button>`).join('')}</div>
+ ${row(ic('face'),'Face ID',t('On','Activé'))}
+ ${row(ic('lock'),t('Lock now','Verrouiller maintenant'),'','')}</div>
+ <label>${t('Protected access','Accès protégé')}</label>
+ <div class="box">${row(ic('words'),t('Recovery phrase','Phrase de récupération'))}${row(ic('key'),t('Export private key','Exporter la clé privée'))}</div>
+ <label>${t('Accounts','Comptes')}</label><div class="box">${row(ic('users'),t('Switch account','Changer de compte'),t('Account 1','Compte 1'))}</div>
+ <label>${t('Wallet security','Sécurité du Wallet')}</label>
+ <div class="box">${row(ic('shield'),t('Safety','Protection'),t('Limits, freeze','Limites, gel'))}${row(ic('ban'),t('Token permissions','Autorisations de jetons'))}</div></section>`
+}
+
+function render(){
+ document.documentElement.lang=get('lang').value.toLowerCase()
+ root.className=get('theme').value.toLowerCase()
+ const [w,h]=get('size').value.split('×')
+ root.style.width='min(100%,'+w+'px)'
+ root.style.height=h+'px'
+ root.classList.toggle('short',h<=640)
+ root.innerHTML=view(get('state').value)
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=render)
+render()
+</script></html>

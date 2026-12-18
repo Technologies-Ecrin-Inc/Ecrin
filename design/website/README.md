@@ -29,6 +29,13 @@ The iPhone bezel and Dynamic Island surround genuine captures. The gallery uses 
 
 The hero uses the height remaining after the introduction on compact phones. The gallery groups the title, selector, caption, device and demo link into one mobile panel. Below 540 px in height, use the unpinned controls. Very short windows scroll naturally.
 
-The gallery fades to navy over 210 ms, swaps captures at zero opacity and settles over 380 ms. Only one screen is visible at a time. A new tap retargets the transition from its current opacity. The captures occupy 94% of the available width, with extra clearance below the Dynamic Island. Both three-step sections use 144svh of travel. Protection stays manual. Test iOS Safari touch inertia and dynamic browser bars on hardware before release.
+The gallery fades to navy over 210 ms, swaps captures at zero opacity and settles over 380 ms. Only one screen is visible at a time. A new tap retargets the transition from its current opacity. The frame uses a 393 × 852 pt display with a proportional bezel and simulated status bar. The images fill the screen edge to edge without fading. Wallet and Activity use the inner 1048 px of the store graphics. The Wallet dock is a separate crop of the same PNG, anchored above the home indicator. Safe uses a centered 104.5% crop to end before the first holdings row. All captures retain their original aspect ratios. Both three-step sections use 144svh of travel. Protection stays manual. Test iOS Safari touch inertia and dynamic browser bars on hardware before release.
 
 
+
+## Mobile layout and rendering
+
+- Section labels use the bundled Manrope 600 at 11 px with 0.16 em tracking. Compact Wallet and delay labels use 10 px. Addresses keep their monospace digits.
+- At widths up to 810 px, the pinned gallery uses one small viewport height. The label, title, 44 px controls, caption and demo link take their natural space. The handset fits the remaining row with room for its outline. Short windows below 540 px and reduced motion use normal flow.
+- Keep the 1320 × 2868 PNG sources for Wallet and Activity when integrating. The matching localized Safe originals are 590 × 1279 JPEGs. Preserve them without another lossy encode. Supply larger original captures of the same screen for more detail on large Retina displays.
+- Render the Safe drawing at device pixel density up to 3840 px per side and six megapixels. Check fast entry from either direction, a small swipe per step, mid-fade reversal, manual selection and free scrolling past each end. Pinch zoom should retain native scrolling.

@@ -15,6 +15,17 @@ const media=window.previewMedia
 const safeShot=()=>media?.[fr?'safeFR':'safeEN']||'../../app/site/safe-'+(fr?'fr':'en')+'.jpg'
 const shot=n=> media?.shots[(fr?'fr':'en')+n] || '../../store/screenshots/ios-6.9/'+(fr?'fr':'en')+'/'+n+'.png'
 
+// Shared device hardware stays still while the display changes underneath.
+const device=content=>`<span class="glass"><span class="displayMask">
+ <span class="statusBar" aria-hidden="true">
+  <span>9:41</span><span class="island"></span>
+  <svg viewBox="0 0 78 14" fill="currentColor">
+   <path d="M0 13V9h3v4zm5 0V7h3v6zm5 0V4h3v9zm5 0V1h3v12z"/>
+   <path d="M24 4q9-8 18 0l-2 2q-7-6-14 0zm3.5 3.5q5.5-5 11 0l-2 2q-3.5-3-7 0zm3.5 3.4q2-2 4 0L33 13z"/>
+   <rect x="49" y="1" width="25" height="12" rx="4" fill="none" stroke="currentColor" opacity=".6"/>
+   <rect x="51" y="3" width="21" height="8" rx="2"/><path d="M76 5q4 2 0 4z"/>
+  </svg>
+ </span>${content}</span></span>`
 const still=matchMedia('(prefers-reduced-motion: reduce)')
 
 
@@ -49,18 +60,18 @@ function render(){
  <p>${T('A Wallet for everyday use. A Safe that gives you time to cancel a withdrawal.','Un portefeuille pour le quotidien. Un Safe qui vous laisse le temps d’annuler un retrait.')}</p>
  <div class="buttons"><button class="pill blue" data-get>${get()}${mark}</button><a href="#try" class="pill ghost">${T('Try the Safe','Essayer le Safe')}</a></div>
  <small>${notice()}</small></div>
- <div class="sculpture" aria-hidden="true"><div class="storeShot"><span class="glass"><span class="island"></span><span class="sizing"></span><span class="displayMask"><img alt="" fetchpriority="high" src="${safeShot()}"></span></span></div></div>
+ <div class="sculpture" aria-hidden="true"><div class="storeShot">${device(`<img class="openSafe" alt="" fetchpriority="high" src="${safeShot()}">`)}</div></div>
  </div><div class="wrap below"><a href="#story">${ic('down')}${T('Discover the Safe','Découvrir le Safe')}</a><span>${T('You hold the keys','Vous gardez vos clés')}</span></div></section>
  <section class="night" id="story"><div class="film"><div class="wrap duo cut">
  <div class="copy">
- <div class="over">Ecrin Safe　 /　 ${T('How it works','Fonctionnement')}</div>
+ <div class="over">Ecrin Safe<span class="divider">/</span>${T('How it works','Fonctionnement')}</div>
  <div class="lines">${chapters().map(([title,body])=>`<div><h2>${title}</h2><p>${body}</p></div>`).join('')}</div>
  <div class="switch">${[T('Delay','Délai'),T('Request','Demande'),T('Review','Vérifier'),T('Cancel','Annuler')].map((label,i)=>`<button data-scene="${i}">${label}</button>`).join('')}</div>
  </div>
  <canvas class="prism" aria-hidden="true"></canvas>
  </div></div></section>
 
- <section id="wallet" class="sequence"><div class="wrap duo block pin"><div class="copy"><div class="over">01　 /　 ${T('The app','L’application')}</div><h2>${T('One Wallet. <br>One Safe.','Un portefeuille. <br>Un Safe.')}</h2><div class="switch">${tabs().map((v,i)=>`<button data-tab="${i}">${v}</button>`).join('')}</div><p id="tabnote"></p>
+ <section id="wallet" class="sequence"><div class="wrap duo block pin"><div class="copy"><div class="over">01<span class="divider">/</span>${T('The app','L’application')}</div><h2>${T('One Wallet. <br>One Safe.','Un portefeuille. <br>Un Safe.')}</h2><div class="switch">${tabs().map((v,i)=>`<button data-tab="${i}">${v}</button>`).join('')}</div><p id="tabnote"></p>
  <a class="link" href="${site}/wallet-demo/" target="_blank" rel="noopener">${T('Try the full wallet demo','Essayer la démo complète')}${ic('out')}</a></div>
  <div class="phones"><div class="storeShot" id="phone"></div></div></div></section>
  <section id="try"><div class="wrap duo block"><div class="copy"><div class="over"><i></i>${T('Interactive demo','Démo interactive')}</div>
@@ -69,12 +80,12 @@ function render(){
  <small>${T('Simulated funds · No wallet needed','Fonds fictifs · Aucun portefeuille requis')}</small></div>
  <div id="receipt"></div></div></section>
  <section id="time" class="night sequence"><div class="wrap block duo pin">
- <div class="copy"><div class="over">02　 /　 ${T('A moment to pause','Un temps de réflexion')}</div><h2>${T('An urge can pass.<br><em>Give it time.</em>','Une envie peut passer.<br><em>Donnez-vous du temps.</em>')}</h2>
+ <div class="copy"><div class="over">02<span class="divider">/</span>${T('A moment to pause','Un temps de réflexion')}</div><h2>${T('An urge can pass.<br><em>Give it time.</em>','Une envie peut passer.<br><em>Donnez-vous du temps.</em>')}</h2>
  <p>${T('You request a withdrawal at 3 am. At 9 am, you change your mind. How long do you have to cancel?','Retrait demandé à 3 h. À 9 h, vous changez d’avis. Combien de temps reste-t-il pour annuler?')}</p>
  <div class="switch">${[24,72,168].map((v,i)=>`<button data-hours="${v}">${[T('24 hours','24 heures'),T('3 days','3 jours'),T('7 days','7 jours')][i]}</button>`).join('')}</div></div>
  <div id="clock" aria-live="polite"></div></div></section>
  <section id="protection"><div class="wrap duo block">
- <div class="copy"><div class="over">03　 /　 Protection</div><h2>${T('Your Safe.<br><em>Your rules.</em>','Votre Safe.<br><em>Vos règles.</em>')}</h2>
+ <div class="copy"><div class="over">03<span class="divider">/</span>Protection</div><h2>${T('Your Safe.<br><em>Your rules.</em>','Votre Safe.<br><em>Vos règles.</em>')}</h2>
  <p>${T('Stricter rules apply right away. Looser rules have to wait. Try a change below.','Les règles plus strictes s’appliquent tout de suite. Les assouplir prend du temps. Essayez une modification.')}</p>
  <div class="topics">${examples().map(([name],i)=>`<button data-topic="${i}">${name}</button>`).join('')}</div></div>
  <div class="limit"><div class="row"><b></b><small>Simulation</small></div>
@@ -86,9 +97,9 @@ function render(){
  <h2>${T('A rescue key<br>for your Safe.','Une clé de secours<br>pour votre Safe.')}</h2>
  <p>${T('We’re testing a rescue key designed to resist quantum attacks. If your wallet is stolen, the key starts a seven-day transfer of your Safe to a new wallet.','Nous testons une clé de secours conçue pour résister aux attaques quantiques. Si votre portefeuille est volé, la clé lance le transfert de votre Safe vers un nouveau portefeuille après un délai de sept jours.')}</p>
  <p>${T('Twelve words, kept on paper. They can’t open a wallet or send money.','Douze mots à garder sur papier. Ils ne permettent ni d’ouvrir un portefeuille ni d’envoyer des fonds.')}</p></div></section>
- <section class="wrap block networks"><div class="over">04　 /　 ${T('Networks','Réseaux')}</div><h2>${T('13 networks. One wallet.','13 réseaux. Un portefeuille.')}</h2><p>${T('Safe availability varies by network. Check in Ecrin before moving funds.','La disponibilité du Safe varie selon le réseau. Vérifiez dans Ecrin avant de transférer des fonds.')}</p>
+ <section class="wrap block networks"><div class="over">04<span class="divider">/</span>${T('Networks','Réseaux')}</div><h2>${T('13 networks. One wallet.','13 réseaux. Un portefeuille.')}</h2><p>${T('Safe availability varies by network. Check in Ecrin before moving funds.','La disponibilité du Safe varie selon le réseau. Vérifiez dans Ecrin avant de transférer des fonds.')}</p>
  <div class="coins">${Object.entries(networks).map(([id,v])=>`<div>${coin(id)}${v}</div>`).join('')}</div></section>
- <section id="security" class="night"><div class="wrap block duo"><div class="copy"><div class="over">05　 /　 ${T('Security','Sécurité')}</div>
+ <section id="security" class="night"><div class="wrap block duo"><div class="copy"><div class="over">05<span class="divider">/</span>${T('Security','Sécurité')}</div>
  <h2>${T('Your keys.<br>Always yours.','Vos clés.<br>Toujours à vous.')}</h2>
  <p>${T('Ecrin never holds your funds or your keys. The Safe’s rules are enforced on the blockchain.','Ecrin ne détient ni vos fonds ni vos clés. La chaîne de blocs applique les règles du Safe.')}</p>
  <a class="link" href="${site}/security">${T('Read about security','En savoir plus sur la sécurité')}${ic('out')}</a></div>
@@ -165,7 +176,7 @@ document.addEventListener('click',async e=>{
 })
 
 let scheduled=false
-// Native sticky tracks. Never intercept wheel, touch or keyboard scrolling.
+// Measure the sticky interval independently of browser chrome and caption height.
 function trackGeometry(id){
  const track=$(id)
  const story=id==='story'
@@ -182,6 +193,11 @@ function syncStep(id,i){
  scrollBy({top:start+travel*i/last,behavior:'instant'})
  $(id).dataset.step=i
 }
+function displayStep(id,index){
+ $(id).dataset.step=index
+ if(id==='wallet'){tab=index;showPhone()}
+ else{hours=[24,72,168][index];showTime()}
+}
 function trackSteps(){
  for(const id of ['wallet','time']){
   const track=$(id)
@@ -189,9 +205,7 @@ function trackSteps(){
   if(rect.top>innerHeight||rect.bottom<0)continue
   const {travel,index}=trackGeometry(id)
   if(travel<2||track.dataset.step===String(index))continue
-  track.dataset.step=index
-  if(id==='wallet'){tab=index;showPhone()}
-  else{hours=[24,72,168][index];showTime()}
+  displayStep(id,index)
  }
 }
 // Project the Safe outlines through a moving camera. All units are relative
@@ -199,7 +213,7 @@ function trackSteps(){
 function suspendedLight(canvas,t){
  const w=canvas.clientWidth,h=canvas.clientHeight
  if(!w||!h)return
- const d=Math.min(devicePixelRatio||1,2,2400/w)
+ const d=Math.min(devicePixelRatio||1,3840/w,3840/h,Math.sqrt(6000000/(w*h)))
  const key=[w,h,d,t].join('/')
  if(canvas.dataset.pose===key)return
  canvas.dataset.pose=key
@@ -285,7 +299,7 @@ function suspendedLight(canvas,t){
  ctx.fillStyle='white';ctx.beginPath();ctx.arc(x,0,.026,0,Math.PI*2);ctx.fill()
  ctx.globalCompositeOperation='source-over'
 }
-// Pin only inside How it works. A discrete gesture selects a complete pose.
+// A discrete gesture selects a complete pose on each pinned track.
 // The first and last poses let outward gestures continue down or up the page.
 let manualScene=0
 function filmTravel(){
@@ -300,11 +314,25 @@ function chooseScene(i){
  if(travel>0)scrollBy({top:$('story').getBoundingClientRect().top+travel*i/3,behavior:'instant'})
  queueScroll()
 }
+const tracks=['story','wallet','time']
+function canStep(){
+ return !still.matches&&!document.querySelector('dialog[open],#nav.on')&&
+  (window.visualViewport?.scale??1)<=1
+}
+// Stop a fast approach at the first visible pose, including a reverse approach.
+function entryDistance(dir){
+ let distance=Infinity
+ for(const id of tracks){
+  const {start,travel}=trackGeometry(id)
+  if(travel<2)continue
+  const gap=dir>0?start:-start-travel
+  if(gap>1)distance=Math.min(distance,gap)
+ }
+ return distance
+}
 function advance(dir){
- if(!dir||still.matches||document.querySelector('dialog[open],#nav.on'))return false
- for(const id of ['story','wallet','time']){
-  const rect=$(id).getBoundingClientRect()
-  if(rect.top>1||rect.bottom<0)continue
+ if(!dir)return false
+ for(const id of tracks){
   const {travel,start,index,last}=trackGeometry(id)
   if(travel<2||start>1||start<-travel-1)continue
   const next=index+dir
@@ -314,9 +342,8 @@ function advance(dir){
   }
   if(id==='story')chooseScene(next)
   else{
-   delete $(id).dataset.step
    scrollBy({top:start+travel*next/last,behavior:'instant'})
-   queueScroll()
+   displayStep(id,next)
   }
   return true
  }
@@ -324,32 +351,63 @@ function advance(dir){
 }
 let lastWheel=0,wheelDir=0,wheelCaptured=false
 addEventListener('wheel',e=>{
- if(e.ctrlKey||!e.cancelable||e.defaultPrevented||Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.deltaY)return
+ if(e.ctrlKey||e.metaKey||e.shiftKey||!e.cancelable||e.defaultPrevented||Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.deltaY)return
  const dir=Math.sign(e.deltaY),now=performance.now()
  const newGesture=dir!==wheelDir||now-lastWheel>110
  lastWheel=now;wheelDir=dir
- if(newGesture||e.deltaMode===1)wheelCaptured=advance(dir)
+ if(!canStep()){wheelCaptured=false;return}
+ if(newGesture)wheelCaptured=advance(dir)
+ if(!wheelCaptured){
+  const gap=entryDistance(dir)
+  const pixels=Math.abs(e.deltaY)*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
+  if(gap<=pixels){
+   scrollBy({top:dir*gap,behavior:'instant'})
+   wheelCaptured=true
+  }
+ }
  if(wheelCaptured)e.preventDefault()
 },{passive:false})
-let touchOrigin,swiped=false
+// Native touch inertia can cross the first chapter without another touchmove.
+// Arm only for an unconsumed vertical swipe. Links and taps stay independent.
+let touchOrigin,swiped=false,landing
+function clearLanding(){landing=null}
+addEventListener('scroll',()=>{
+ if(!landing)return
+ const {dir,y}=landing
+ if((scrollY-y)*dir>=0){
+  clearLanding()
+  scrollTo({top:y,behavior:'instant'})
+ }
+},{passive:true})
+for(const event of ['scrollend','touchcancel','click','keydown','wheel','resize']){
+ addEventListener(event,clearLanding,{passive:true})
+}
 addEventListener('touchstart',e=>{
+ clearLanding()
  touchOrigin=e.touches.length===1?e.touches[0]:null
  swiped=false
 },{passive:true})
 addEventListener('touchmove',e=>{
- if(!touchOrigin||e.touches.length!==1||!e.cancelable)return
+ if(!touchOrigin||e.touches.length!==1)return
  const dy=touchOrigin.clientY-e.touches[0].clientY
  if(!swiped){
   if(Math.abs(dy)<=Math.abs(touchOrigin.clientX-e.touches[0].clientX))return
-  swiped=advance(Math.sign(dy))
-  if(!swiped)touchOrigin=null
+  const dir=Math.sign(dy)
+  swiped=e.cancelable&&canStep()&&advance(dir)
+  if(!swiped){
+   touchOrigin=null
+   if(canStep()){
+    const gap=entryDistance(dir)
+    if(Number.isFinite(gap))landing={dir,y:scrollY+dir*gap}
+   }
+  }
  }
- if(swiped)e.preventDefault()
+ if(swiped&&e.cancelable)e.preventDefault()
 },{passive:false})
 addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.target.closest('input,textarea,select,[contenteditable],dialog'))return
  const dir=({ArrowDown:1,ArrowUp:-1,PageDown:1,PageUp:-1})[e.key]
- if(dir&&advance(dir))e.preventDefault()
+ if(dir&&canStep()&&advance(dir))e.preventDefault()
 })
 function moveLight(canvas,current){
  const goal=[0,1.38,2.48,3.74][current]
@@ -459,7 +517,7 @@ function showPhone(){
  }
  const host=$('phone')
  if(!host.children.length){
-  host.innerHTML='<span class="glass"><span class="island"></span><span class="sizing"></span><span class="displayMask"><span class="strip"></span></span></span>'
+  host.innerHTML=device('<span class="strip"></span>')
   for(const [i,file] of ['1-home2','safe','2-activity'].entries()){
    const img=new Image()
    img.alt='Ecrin · '+tabs()[i]
@@ -477,6 +535,14 @@ function showPhone(){
     viewport.className='viewport'
     viewport.append(img)
     pane.append(viewport)
+    // Keep the original Wallet dock fixed above the home indicator.
+    if(i===0){
+     const dock=document.createElement('span')
+     dock.className='walletDock'
+     dock.setAttribute('aria-hidden','true')
+     dock.style.backgroundImage='url("'+img.src+'")'
+     pane.append(dock)
+    }
    }
    img.dataset.view=i
    img.decode().catch(()=>{})
@@ -628,5 +694,3 @@ render()
 
 setInterval(tick,1000)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
-
-

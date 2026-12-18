@@ -807,3 +807,5 @@ FR_RE.push([/^(\d+) withdrawals$/, "$1 retraits"]);
 Object.assign(FR, { "All protected": "Tout est protégé" });
 FR_RE.push([/^Next one leaves (.+)$/, "Prochain départ $1"]);
 Object.assign(FR, { "Your Safe on all networks": "Votre Safe sur tous les réseaux" });
+Object.assign(FR, { "Choose a coin": "Choisir une crypto", "The Safe isn't on this network yet. Nothing was sent.": "Le Safe n'est pas encore sur ce réseau. Rien n'a été envoyé.", "The Safe isn't available on this network yet.": "Le Safe n'est pas encore disponible sur ce réseau." });
+FR_RE.push([/^The Safe isn't on (.+) yet\. Nothing was sent\.$/, "Le Safe n'est pas encore sur $1. Rien n'a été envoyé."], [/^Your Safe works on (.+)\. Choose a coin there to protect it\. Nothing was moved\.$/, "Votre Safe fonctionne sur $1. Choisissez une crypto sur l'un de ces réseaux pour la protéger. Rien n'a été déplacé."]);

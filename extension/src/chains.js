@@ -148,6 +148,8 @@ function solEngine({ web3, acct, N, dev }) {
 
   async function run(...ixs) {
     const list = (await Promise.all(ixs.flat())).flat();
+    // No Safe program on this network (mainnet today): never build a Safe transaction against a stand-in program
+    if (!programId && list.some((i) => i.programId?.equals?.(client.programId))) throw new Error("The Safe isn't on this network yet. Nothing was sent.");
     // a Safe from before the program's last update may need a one-time repair first: same transaction, nothing to do
     if (programId && list.some((i) => i.programId?.equals?.(client.programId))) {
       const v = await client.fetchVault(me).catch(() => null); if (v?.needsRepair) list.unshift(await client.build.repairVault(me));

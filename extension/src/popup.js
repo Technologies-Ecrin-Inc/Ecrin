@@ -3167,8 +3167,16 @@ function safeSoonView(title) {
 /** The mainnets where the early-access Safe is live, by name ("Base, Ethereum … and Avalanche"). */
 const earlyList = () => { const n = Object.values(NETS).filter((N) => N.real && N.contract).map((N) => N.name); return n.length > 1 ? `${n.slice(0, -1).join(", ")} ${S.lang === "fr" ? "et" : "and"} ${n[n.length - 1]}` : n[0] || "Base"; };
 const noSafeHere = () => !netKeys().some(canSafe);
+// The selected network has no Safe (none deployed there, or not in this mode): Protect never opens on it.
+function notHereView(title) {
+  const where = earlyList();
+  return `${phead(title)}<div class="cv sb-soon">${sbMini()}<h2>The Safe isn't on ${esc(NETS[S.net]?.name || "this network")} yet</h2>
+    <p class="sub">${where ? `Your Safe works on ${where}. Choose a coin there to protect it.` : "The Safe isn't available on this network yet."} Nothing was moved.</p></div>
+    <div class="pfoot">${where ? `<button class="btn primary xl" data-act="safe-pick" data-p="protect">Choose a coin</button>` : ""}</div>`;
+}
 function moveView() {
   if (noSafeHere()) return safeSoonView(S.panel.p === "protect" ? "Protect" : "Withdraw");
+  if (S.panel.p === "protect" && !canSafe(S.net)) return notHereView("Protect");
   const P = S.panel, e = ENG, a = P.asset, isIn = P.p === "protect", v = S.vault;
   // First Safe ever: open it. Already have one elsewhere: protect straight away, it opens here as part of the deposit.
   if (!v && (!isIn || !anySafe())) return createVaultView(isIn ? "Protect" : "Withdraw");
@@ -4724,13 +4732,15 @@ const actions = {
   },
   kind: (el) => { S.panel.kind = el.dataset.k; renderPanel(); },
   "create-vault": async () => {
+    if (!canSafe(S.net)) { toast(`The Safe isn't on ${NETS[S.net]?.name || "this network"} yet. Nothing was sent.`, "err"); return; }
     const P = S.panel, back = P.p;
     await txRun(async () => { const r = await openSafeEverywhere(P.kind || "strong"); P.opened = r; }, null, { t: "vault" });
     if (P.opened?.done?.length > 1) toast(P.opened.skipped.length ? `Your Safe is open on ${P.opened.done.length} networks. ${P.opened.skipped.map((k) => NETS[k].name).join(", ")} opens with your first deposit there.` : "Your Safe is open on every network.", "win");
     // Opened from Protect: carry straight on to protecting, no detour through a done screen.
     if (back === "protect" && S.panel === P && P.step === "done") { P.step = "form"; if (!(P.opened?.done?.length > 1)) toast("Your Safe is open", "win"); const e = await eng(); P.reserve = await e.reserve(P.asset); renderPanel(); }
   },
-  "do-protect": () => { const P = S.panel, units = parseAmt(P.amount, P.asset); if (!units) return; if (isCo(S.net) && !S.vault) return openPanel("protect", { a: P.asset }); P.sent = units;
+  "do-protect": () => { const P = S.panel, units = parseAmt(P.amount, P.asset); if (!units) return;
+    if (!canSafe(S.net)) { toast(`The Safe isn't on ${NETS[S.net]?.name || "this network"} yet. Nothing was sent.`, "err"); renderPanel(); return; } if (isCo(S.net) && !S.vault) return openPanel("protect", { a: P.asset }); P.sent = units;
     txRun(async () => { const e = await eng(); if (!S.vault) { await e.createVault(safeKind() || "strong"); S.vault = await e.vault().catch(() => null) || S.vault; await syncRulesTo(S.net, e); } return e.protect(P.asset, units); }, null, { t: "protect", a: P.asset, n: units }); },
   "safe-pick": async (el) => {
     // Withdraw with a single coin in the Safe: straight to its amount, no "which coin?" with one answer

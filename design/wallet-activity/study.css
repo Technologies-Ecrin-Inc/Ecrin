@@ -1,0 +1,64 @@
+@font-face{font-family:Plex;src:url(../../app/fonts/ibm-plex-sans-latin-400-normal.woff2)}
+@font-face{font-family:Plex;font-weight:500;src:url(../../app/fonts/ibm-plex-sans-latin-500-normal.woff2)}
+@font-face{font-family:Plex;font-weight:600;src:url(../../app/fonts/ibm-plex-sans-latin-600-normal.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#131624;color:white;font:15px/1.4 Plex,sans-serif}
+aside{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;padding:16px;font-size:13px}
+select{font:inherit;padding:8px;border-radius:8px}
+main{
+ --base:#080f2b;--top:#2647b8;--ink:#f7f9ff;--soft:#bac8eb;--accent:#98afff;--line:#ffffff20;
+ --glass:linear-gradient(145deg,#ffffff0d,#ffffff05);--wait:#ffcc88;--ok:#83e3c2;
+ width:min(100%,390px);height:844px;margin:auto;position:relative;isolation:isolate;
+ overflow:hidden;color:var(--ink);background:radial-gradient(125% 63% at 42% -9%,var(--top),transparent 86%),var(--base);
+ font-variant-numeric:tabular-nums
+}
+main.light{--base:#f9f9fc;--top:#cad8ff;--ink:#101932;--soft:#495978;--accent:#244ed2;--line:#14266521;
+ --glass:linear-gradient(145deg,#ffffffde,#ffffff78);--wait:#905509;--ok:#09735a}
+section{height:100%;overflow:auto;scrollbar-width:none;padding:var(--topInset,0px) 20px max(20px,var(--bottom,0px))}
+section::-webkit-scrollbar{display:none}
+button,input{font:inherit;color:inherit;background:none;border:0;min-width:0;padding:0}
+button,.flex,header,.row,.icon{display:flex;align-items:center;gap:10px}
+button{justify-content:center;min-height:44px;font-weight:500;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.icon{width:44px;height:44px;justify-content:center;flex:none}
+.coin{width:28px;height:28px;stroke:none;fill:inherit}
+header{height:60px;position:relative;justify-content:center;font-size:17px;font-weight:600}
+header button{position:absolute;left:-12px}
+h1,h2,p{margin:0}
+h1{font-size:30px;font-weight:500;line-height:1.14;letter-spacing:-.04em}
+h2{font-size:20px;letter-spacing:-.025em;font-weight:500}
+small,p,.muted{color:var(--soft)}
+small{display:block;font-size:13px;margin-top:3px}
+p{font-size:14px;line-height:1.5;margin:12px 0 20px}
+b{font-weight:500}
+label,.cap{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);font-weight:500}
+label{margin:24px 0 9px}
+.box,.pill,.field{border:1px solid var(--line);border-radius:20px;background:var(--glass)}
+.box{padding:0 16px}
+.row{min-height:60px;padding:10px 0;text-align:left;width:100%;justify-content:flex-start}
+.row+.row{border-top:1px solid var(--line)}
+.row>svg:last-child{width:16px;color:var(--soft)}
+.grow{flex:1;min-width:0}
+.pill{border-radius:32px;padding:8px 14px;font-size:14px;background:none;flex:1}
+.primary{background:var(--ink);color:var(--base);border:0}
+.pair{display:flex;gap:10px;margin-top:16px}
+.center{text-align:center}
+.field{display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:16px}
+.field input{flex:1;font-size:16px}
+input::placeholder{color:var(--soft);opacity:1}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--wait);margin-right:7px;vertical-align:middle}
+.ok{background:var(--ok)}
+
+.record{display:block;width:100%;text-align:left}
+.record .row{gap:12px;min-height:78px}
+.record small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+details+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+details[open] summary>svg:last-child{transform:rotate(180deg)}
+.timeline{margin:6px 0 16px 12px;padding:0 0 0 22px;border-left:1px solid var(--line)}
+.step{margin:16px 0;position:relative;font-size:14px}
+.step:before{content:"";width:7px;height:7px;background:var(--accent);border-radius:50%;position:absolute;left:-26px;top:7px}
+.timeline .pill{width:100%}
+.field{margin-top:12px}

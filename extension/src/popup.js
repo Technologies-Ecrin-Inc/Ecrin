@@ -7155,8 +7155,22 @@ async function syncRulesTo(k, eng0) {
     for (const a of m.trusted || []) if (!(f.trusted || []).some((x) => String(x) === String(a))) jobs.push({ kind: "AddTrusted", value: String(a) });
     if (m.dailyLimit && NETS[ref.k].unit === NETS[k].unit && m.dailyLimit !== f.dailyLimit) jobs.push({ kind: "SetDailyLimit", value: m.dailyLimit });
   }
-  let failed = 0; for (const c of jobs) { try { await eng0.propose(c); } catch (e) { console.warn("sync rule", k, c.kind, e); failed++; } }
-  if (failed) toast(`Your Safe opened on ${NETS[k].name}, but ${failed} rule${failed > 1 ? "s" : ""} didn't copy. Check your Safe's rules.`, "err");
+  // A Safe keeps at most 4 waiting changes: the stricter ones apply at once, the rest (a shorter delay, trusted addresses)
+  // wait, so only as many of those as there's room for are sent. A failed one is tried once more after a short pause (a
+  // test network that answers slowly right after the Safe opens).
+  const NAME = { SetWithdrawDelay: "withdrawal delay", SetLockedUntil: "lock date", SetGuardian: "guardian", AddTrusted: "trusted address", SetDailyLimit: "daily limit" };
+  let room = Math.max(0, 4 - (f.changes || []).length); const missed = [];
+  for (const c of jobs) {
+    const waits = c.kind === "AddTrusted" || c.kind === "SetGuardian" || (c.kind === "SetWithdrawDelay" && c.value < f.withdrawDelay) || (c.kind === "SetDailyLimit" && f.dailyLimit && c.value > f.dailyLimit);
+    if (waits && room <= 0) { missed.push(c); continue; }
+    let ok = false;
+    for (let tryN = 0; tryN < 2 && !ok; tryN++) { try { await eng0.propose(c); ok = true; } catch (e) { console.warn("sync rule", k, c.kind, e); if (tryN) reportMessage?.(`sync rule ${k} ${c.kind}: ${String(e?.shortMessage || e?.message || e).slice(0, 160)}`); else await new Promise((r) => setTimeout(r, 3000)); } }
+    if (ok && waits) room--; if (!ok) missed.push(c);
+  }
+  if (missed.length) {
+    const what = [...new Set(missed.map((c) => NAME[c.kind] || "rule"))].join(", ");
+    toast(`Your Safe on ${NETS[k].name} is open. Not copied yet: ${what}. Add ${missed.length > 1 ? "them" : "it"} in Rules.`);
+  }
 }
 
 /** Apply or cancel a waiting rule change on every network it was made on, then come back to the network you were on. */

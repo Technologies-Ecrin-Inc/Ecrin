@@ -843,3 +843,7 @@ FR_RE.push(
   [/^Show all tokens \((\d+) hidden as likely spam\)$/, "Afficher tous les jetons ($1 masqués, probablement indésirables)"],
   [/^No (.+) in your Wallet to send\. What's in your Safe leaves with Withdraw\.$/, "Aucun $1 à envoyer dans votre Portefeuille. Ce qui est dans votre Safe en sort avec Retirer."],
 );
+FR_RE.unshift([/^Your Safe on (.+) is open\. Not copied yet: (.+)\. Add (them|it) in Rules\.$/, (_, net, what, n) => {
+  const fr = { "withdrawal delay": "délai de retrait", "lock date": "date de verrouillage", guardian: "gardien", "trusted address": "adresse de confiance", "daily limit": "limite quotidienne", rule: "règle" };
+  return `Votre Safe sur ${net} est ouvert. Pas encore copié : ${what.split(", ").map((w) => fr[w] || w).join(", ")}. Ajoutez-${n === "them" ? "les" : "le"} dans Règles.`;
+}]);

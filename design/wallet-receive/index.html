@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ecrin · receive</title>
+<link rel="stylesheet" href="study.css">
+<aside>Design study · Code not audited
+<select aria-label="State" id="state"><option>receive</option><option>wallet</option><option>home</option></select>
+<select aria-label="Language" id="lang"><option>EN</option><option>FR</option></select>
+<select aria-label="Theme" id="theme"><option>Dark</option><option>Light</option></select>
+<select aria-label="Viewport" id="size"><option>390×844</option><option>360×640</option><option>360×600</option></select>
+</aside>
+<main></main>
+<script>
+const art = {
+  "arrow": "<svg viewBox=\"0 0 24 24\"><path d=\"M9 6l6 6-6 6\"/></svg>",
+  "back": "<svg viewBox=\"0 0 24 24\"><path d=\"M15 6l-6 6 6 6\"/></svg>",
+  "chev": "<svg viewBox=\"0 0 24 24\"><path d=\"M7 10l5 5 5-5\"/></svg>",
+  "copy": "<svg viewBox=\"0 0 24 24\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2.5\"/><path d=\"M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2\"/></svg>",
+  "globe": "<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5z\"/></svg>",
+  "eth": "<svg class=\"coin\" viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#627EEA\"/><path d=\"M16 4.5v8.6l7.3 3.3z\" fill=\"#fff\" fill-opacity=\".6\"/><path d=\"M16 4.5L8.7 16.4l7.3-3.3z\" fill=\"#fff\"/><path d=\"M16 21.9v5.6l7.3-10.1z\" fill=\"#fff\" fill-opacity=\".6\"/><path d=\"M16 27.5v-5.6l-7.3-4.5z\" fill=\"#fff\"/><path d=\"M16 20.6l7.3-4.2-7.3-3.3z\" fill=\"#fff\" fill-opacity=\".2\"/><path d=\"M8.7 16.4l7.3 4.2v-7.5z\" fill=\"#fff\" fill-opacity=\".6\"/></svg>",
+  "sol": "<svg class=\"coin\" viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\"><defs><linearGradient id=\"ecrin-solg\" x1=\"30\" y1=\"300\" x2=\"370\" y2=\"10\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0\" stop-color=\"#9945FF\"/><stop offset=\".5\" stop-color=\"#5497D5\"/><stop offset=\"1\" stop-color=\"#19FB9B\"/></linearGradient></defs><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#000\"/><g transform=\"translate(7 8.9) scale(.04526 .04556)\"><path fill=\"url(#ecrin-solg)\" d=\"M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM64.6 3.8C67.1 1.4 70.4 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1z\"/></g></svg>",
+  "usdc": "<svg class=\"coin\" viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#2775CA\"/><g fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\"><path stroke-width=\"1.7\" d=\"M12.6 7.4a9.4 9.4 0 0 0 0 17.2M19.4 7.4a9.4 9.4 0 0 1 0 17.2\"/><path stroke-width=\"1.9\" d=\"M16 8.6v14.8M19.3 12.6c-.4-1.3-1.6-2.1-3.3-2.1-1.9 0-3.3 1-3.3 2.5 0 3.6 6.8 2 6.8 5.9 0 1.6-1.5 2.7-3.5 2.7-1.9 0-3.3-.9-3.7-2.4\"/></g></svg>"
+}
+
+const get=id=>document.getElementById(id)
+const root=document.querySelector('main')
+const t=(en,fr)=>get('lang').value==='FR'?fr:en
+const ic=k=>art[k], coin=ic
+const head=title=>`<header><button class="icon" aria-label="${t('Back','Retour')}">${ic('back')}</button>${title}</header>`
+const row=(icon,title,sub='',end=ic('arrow'))=>`<button class="row">${icon}<span class="grow">${title}${sub?`<small>${sub}</small>`:''}</span>${end}</button>`
+const pill=(title,primary=false,attrs='')=>`<button class="pill ${primary?'primary':''}" ${attrs}>${title}</button>`
+const go=s=>{get('state').value=s;render()}
+
+function view(s){
+ const all=s==='home'
+ const scope=all?t('All networks','Tous les réseaux'):t('Ethereum only','Ethereum uniquement')
+ if(s==='receive')return `<section>${head(t('Receive','Recevoir'))}
+ <div class="box">${row(coin('eth'),'ETH','Ethereum',ic('chev'))}</div>
+ <div class="box receive center">
+ <b>${t('Account 1','Compte 1')}</b><h2>Ethereum Sepolia</h2>
+ <svg class="qr" viewBox="0 0 33 33" aria-label="Design sample"><path d="M4 4h1v1h-1ZM5 4h1v1h-1ZM6 4h1v1h-1ZM7 4h1v1h-1ZM8 4h1v1h-1ZM9 4h1v1h-1ZM10 4h1v1h-1ZM12 4h1v1h-1ZM13 4h1v1h-1ZM14 4h1v1h-1ZM17 4h1v1h-1ZM18 4h1v1h-1ZM20 4h1v1h-1ZM22 4h1v1h-1ZM23 4h1v1h-1ZM24 4h1v1h-1ZM25 4h1v1h-1ZM26 4h1v1h-1ZM27 4h1v1h-1ZM28 4h1v1h-1ZM4 5h1v1h-1ZM10 5h1v1h-1ZM14 5h1v1h-1ZM16 5h1v1h-1ZM17 5h1v1h-1ZM18 5h1v1h-1ZM22 5h1v1h-1ZM28 5h1v1h-1ZM4 6h1v1h-1ZM6 6h1v1h-1ZM7 6h1v1h-1ZM8 6h1v1h-1ZM10 6h1v1h-1ZM13 6h1v1h-1ZM14 6h1v1h-1ZM16 6h1v1h-1ZM19 6h1v1h-1ZM22 6h1v1h-1ZM24 6h1v1h-1ZM25 6h1v1h-1ZM26 6h1v1h-1ZM28 6h1v1h-1ZM4 7h1v1h-1ZM6 7h1v1h-1ZM7 7h1v1h-1ZM8 7h1v1h-1ZM10 7h1v1h-1ZM12 7h1v1h-1ZM13 7h1v1h-1ZM14 7h1v1h-1ZM15 7h1v1h-1ZM19 7h1v1h-1ZM20 7h1v1h-1ZM22 7h1v1h-1ZM24 7h1v1h-1ZM25 7h1v1h-1ZM26 7h1v1h-1ZM28 7h1v1h-1ZM4 8h1v1h-1ZM6 8h1v1h-1ZM7 8h1v1h-1ZM8 8h1v1h-1ZM10 8h1v1h-1ZM12 8h1v1h-1ZM14 8h1v1h-1ZM18 8h1v1h-1ZM22 8h1v1h-1ZM24 8h1v1h-1ZM25 8h1v1h-1ZM26 8h1v1h-1ZM28 8h1v1h-1ZM4 9h1v1h-1ZM10 9h1v1h-1ZM12 9h1v1h-1ZM13 9h1v1h-1ZM14 9h1v1h-1ZM15 9h1v1h-1ZM20 9h1v1h-1ZM22 9h1v1h-1ZM28 9h1v1h-1ZM4 10h1v1h-1ZM5 10h1v1h-1ZM6 10h1v1h-1ZM7 10h1v1h-1ZM8 10h1v1h-1ZM9 10h1v1h-1ZM10 10h1v1h-1ZM12 10h1v1h-1ZM14 10h1v1h-1ZM16 10h1v1h-1ZM18 10h1v1h-1ZM20 10h1v1h-1ZM22 10h1v1h-1ZM23 10h1v1h-1ZM24 10h1v1h-1ZM25 10h1v1h-1ZM26 10h1v1h-1ZM27 10h1v1h-1ZM28 10h1v1h-1ZM12 11h1v1h-1ZM16 11h1v1h-1ZM17 11h1v1h-1ZM19 11h1v1h-1ZM20 11h1v1h-1ZM4 12h1v1h-1ZM8 12h1v1h-1ZM10 12h1v1h-1ZM11 12h1v1h-1ZM12 12h1v1h-1ZM14 12h1v1h-1ZM15 12h1v1h-1ZM17 12h1v1h-1ZM21 12h1v1h-1ZM22 12h1v1h-1ZM23 12h1v1h-1ZM24 12h1v1h-1ZM25 12h1v1h-1ZM28 12h1v1h-1ZM6 13h1v1h-1ZM7 13h1v1h-1ZM9 13h1v1h-1ZM11 13h1v1h-1ZM12 13h1v1h-1ZM13 13h1v1h-1ZM14 13h1v1h-1ZM17 13h1v1h-1ZM18 13h1v1h-1ZM19 13h1v1h-1ZM21 13h1v1h-1ZM23 13h1v1h-1ZM5 14h1v1h-1ZM7 14h1v1h-1ZM9 14h1v1h-1ZM10 14h1v1h-1ZM11 14h1v1h-1ZM12 14h1v1h-1ZM13 14h1v1h-1ZM15 14h1v1h-1ZM16 14h1v1h-1ZM19 14h1v1h-1ZM23 14h1v1h-1ZM27 14h1v1h-1ZM28 14h1v1h-1ZM6 15h1v1h-1ZM8 15h1v1h-1ZM9 15h1v1h-1ZM12 15h1v1h-1ZM14 15h1v1h-1ZM18 15h1v1h-1ZM20 15h1v1h-1ZM21 15h1v1h-1ZM22 15h1v1h-1ZM24 15h1v1h-1ZM25 15h1v1h-1ZM26 15h1v1h-1ZM4 16h1v1h-1ZM5 16h1v1h-1ZM6 16h1v1h-1ZM8 16h1v1h-1ZM10 16h1v1h-1ZM12 16h1v1h-1ZM17 16h1v1h-1ZM18 16h1v1h-1ZM19 16h1v1h-1ZM20 16h1v1h-1ZM21 16h1v1h-1ZM22 16h1v1h-1ZM4 17h1v1h-1ZM8 17h1v1h-1ZM13 17h1v1h-1ZM14 17h1v1h-1ZM16 17h1v1h-1ZM26 17h1v1h-1ZM6 18h1v1h-1ZM9 18h1v1h-1ZM10 18h1v1h-1ZM12 18h1v1h-1ZM13 18h1v1h-1ZM15 18h1v1h-1ZM16 18h1v1h-1ZM17 18h1v1h-1ZM18 18h1v1h-1ZM27 18h1v1h-1ZM7 19h1v1h-1ZM12 19h1v1h-1ZM13 19h1v1h-1ZM14 19h1v1h-1ZM15 19h1v1h-1ZM17 19h1v1h-1ZM19 19h1v1h-1ZM21 19h1v1h-1ZM22 19h1v1h-1ZM23 19h1v1h-1ZM24 19h1v1h-1ZM27 19h1v1h-1ZM4 20h1v1h-1ZM5 20h1v1h-1ZM7 20h1v1h-1ZM8 20h1v1h-1ZM10 20h1v1h-1ZM13 20h1v1h-1ZM16 20h1v1h-1ZM17 20h1v1h-1ZM19 20h1v1h-1ZM20 20h1v1h-1ZM21 20h1v1h-1ZM22 20h1v1h-1ZM23 20h1v1h-1ZM24 20h1v1h-1ZM25 20h1v1h-1ZM12 21h1v1h-1ZM13 21h1v1h-1ZM14 21h1v1h-1ZM17 21h1v1h-1ZM18 21h1v1h-1ZM20 21h1v1h-1ZM24 21h1v1h-1ZM4 22h1v1h-1ZM5 22h1v1h-1ZM6 22h1v1h-1ZM7 22h1v1h-1ZM8 22h1v1h-1ZM9 22h1v1h-1ZM10 22h1v1h-1ZM12 22h1v1h-1ZM13 22h1v1h-1ZM20 22h1v1h-1ZM22 22h1v1h-1ZM24 22h1v1h-1ZM25 22h1v1h-1ZM27 22h1v1h-1ZM28 22h1v1h-1ZM4 23h1v1h-1ZM10 23h1v1h-1ZM13 23h1v1h-1ZM14 23h1v1h-1ZM16 23h1v1h-1ZM18 23h1v1h-1ZM19 23h1v1h-1ZM20 23h1v1h-1ZM24 23h1v1h-1ZM25 23h1v1h-1ZM27 23h1v1h-1ZM4 24h1v1h-1ZM6 24h1v1h-1ZM7 24h1v1h-1ZM8 24h1v1h-1ZM10 24h1v1h-1ZM12 24h1v1h-1ZM13 24h1v1h-1ZM14 24h1v1h-1ZM15 24h1v1h-1ZM17 24h1v1h-1ZM18 24h1v1h-1ZM20 24h1v1h-1ZM21 24h1v1h-1ZM22 24h1v1h-1ZM23 24h1v1h-1ZM24 24h1v1h-1ZM25 24h1v1h-1ZM26 24h1v1h-1ZM27 24h1v1h-1ZM4 25h1v1h-1ZM6 25h1v1h-1ZM7 25h1v1h-1ZM8 25h1v1h-1ZM10 25h1v1h-1ZM13 25h1v1h-1ZM16 25h1v1h-1ZM19 25h1v1h-1ZM21 25h1v1h-1ZM24 25h1v1h-1ZM25 25h1v1h-1ZM26 25h1v1h-1ZM28 25h1v1h-1ZM4 26h1v1h-1ZM6 26h1v1h-1ZM7 26h1v1h-1ZM8 26h1v1h-1ZM10 26h1v1h-1ZM14 26h1v1h-1ZM15 26h1v1h-1ZM16 26h1v1h-1ZM17 26h1v1h-1ZM18 26h1v1h-1ZM20 26h1v1h-1ZM23 26h1v1h-1ZM25 26h1v1h-1ZM26 26h1v1h-1ZM27 26h1v1h-1ZM4 27h1v1h-1ZM10 27h1v1h-1ZM15 27h1v1h-1ZM17 27h1v1h-1ZM20 27h1v1h-1ZM21 27h1v1h-1ZM22 27h1v1h-1ZM24 27h1v1h-1ZM27 27h1v1h-1ZM28 27h1v1h-1ZM4 28h1v1h-1ZM5 28h1v1h-1ZM6 28h1v1h-1ZM7 28h1v1h-1ZM8 28h1v1h-1ZM9 28h1v1h-1ZM10 28h1v1h-1ZM12 28h1v1h-1ZM14 28h1v1h-1ZM16 28h1v1h-1ZM17 28h1v1h-1ZM19 28h1v1h-1ZM22 28h1v1h-1ZM25 28h1v1h-1ZM26 28h1v1h-1ZM28 28h1v1h-1Z"/></svg>
+ <div class="address"><b>0xDEMO</b>189552aeCd6041E<wbr>5051843436cF040<b>03297D</b></div>
+ ${pill(ic('copy')+t('Copy address','Copier l’adresse'),true)}</div>
+ <p class="center">${t('Only send Ethereum Sepolia coins or USDC to this address.','Envoyez uniquement des jetons Ethereum Sepolia ou des USDC à cette adresse.')}</p></section>`
+ return `<section>${head(all?t('Home','Accueil'):'Wallet')}
+ <div class="scope"><div class="cap flex">${all?ic('globe'):coin('eth')}${scope}</div>
+ <h1>${all?t('$5,415.00','5 415,00 $'):t('$2,155.00','2 155,00 $')}</h1>
+ <small>${all?t('Net worth','Valeur totale'):t('Available in Wallet','Disponible dans le Wallet')}</small></div>
+ <label>${t('Tokens','Jetons')}</label><div class="box">${row(coin('eth'),'Ethereum','1 ETH',t('$2,000.00','2 000,00 $'))}
+ ${row(coin('usdc'),'USD Coin','155 USDC',t('$155.00','155,00 $'))}
+ ${all?row(coin('sol'),'Solana','20 SOL',t('$3,260.00','3 260,00 $')):''}</div></section>`
+}
+
+function render(){
+ document.documentElement.lang=get('lang').value.toLowerCase()
+ root.className=get('theme').value.toLowerCase()
+ const [w,h]=get('size').value.split('×')
+ root.style.width='min(100%,'+w+'px)'
+ root.style.height=h+'px'
+ root.classList.toggle('short',h<=640)
+ root.innerHTML=view(get('state').value)
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=render)
+render()
+</script></html>

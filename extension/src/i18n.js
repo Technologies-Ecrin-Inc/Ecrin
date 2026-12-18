@@ -880,3 +880,6 @@ FR_RE.unshift(
 
 // The Safe's waiting line: "Ready to release in 2 h 14 min".
 FR_RE.unshift([/^Ready to release in (.+)$/, "Prêt à libérer dans $1"]);
+
+// Home's withdrawal banner: nothing leaves until you release it (the shared-key Safe keeps "leaves").
+Object.assign(FR, { "ready in": "prêt dans", "ready to release": "prêt à libérer" });

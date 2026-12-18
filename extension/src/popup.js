@@ -1612,7 +1612,7 @@ function leaveBanner() {
   return `<section class="sfl" role="alert">
     <button class="sfl-main" data-act="panel" data-p="vault" aria-label="Open your Safe">
       <svg class="sfl-d" viewBox="0 0 24 24" aria-hidden="true"><rect class="sfl-b" x="5.5" y="5.5" width="13" height="13" rx="3.4" transform="rotate(45 12 12)"/><rect class="sfl-p" data-hu="${x.readyAt}" data-hd="${D}" x="5.5" y="5.5" width="13" height="13" rx="3.4" transform="rotate(45 12 12)" pathLength="100" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
-      <span class="sfl-t"><b>${amtOn(x.amount, x.a, x.r.k)} ${esc(unit)}</b> ${left > 0 ? `leaves in <b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready to leave"}${pend.length > 1 ? `<em class="sfl-more">+${pend.length - 1}</em>` : ""}</span>
+      <span class="sfl-t"><b>${amtOn(x.amount, x.a, x.r.k)} ${esc(unit)}</b> ${isCo(x.r.k) ? (left > 0 ? `leaves in <b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready to leave") : left > 0 ? `ready in <b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready to release"}${pend.length > 1 ? `<em class="sfl-more">+${pend.length - 1}</em>` : ""}</span>
     </button>
     <button class="sfl-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button>
   </section>`;

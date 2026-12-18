@@ -460,7 +460,7 @@ function evmEngine({ ethers, acct, N, dev }) {
     explain: (e) => explainEvmError(e, client?.iface), hasVaults: !!client, tokens: N.tokens,
     async balances() {
       const [w, u] = await Promise.all([provider.getBalance(wallet.address), (usdc ? usdc.balanceOf(wallet.address).catch(() => 0n) : 0n)]);
-      return { native: Number(w / GWEI), usdc: Number(u) };
+      return { native: Number(w / GWEI), usdc: Number(u), usdcRaw: BigInt(u) }; // usdcRaw: exact, for Max and checks
     },
     async vault() {
       if (!client) return null;

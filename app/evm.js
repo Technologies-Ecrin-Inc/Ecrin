@@ -164,10 +164,14 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       const o = H(owner);
       if (!(await contract.hasVault(o))) return null;
       const r = await contract.getTokenVault(o, t);
-      const withdrawals = r.withdrawals.map((w) => ({ id: Number(w.id), amount: Number(w.amount), dest: new Addr(w.dest), readyAt: Number(w.readyAt) }));
-      const balance = Number(r.balance);
+      // Exact amounts (BigInt) sit in `raw`: an 18-decimal token passes 2^53 base units at about 0.009 tokens, so the
+      // plain numbers are for display only. Anything sent or compared uses `raw`.
+      const withdrawals = r.withdrawals.map((w) => ({ id: Number(w.id), amount: Number(w.amount), raw: BigInt(w.amount), dest: new Addr(w.dest), readyAt: Number(w.readyAt) }));
+      const bal = BigInt(r.balance), out = withdrawals.reduce((s, w) => s + w.raw, 0n), avail = bal > out ? bal - out : 0n;
+      const balance = Number(bal);
       return {
-        address: new Addr(EVM.address), balance, available: Math.max(0, balance - withdrawals.reduce((s, w) => s + w.amount, 0)),
+        address: new Addr(EVM.address), balance, available: Number(avail),
+        raw: { balance: bal, available: avail, dailyLimit: BigInt(r.dailyLimit) === 0n ? null : BigInt(r.dailyLimit) },
         dailyLimit: BigInt(r.dailyLimit) === 0n ? null : Number(r.dailyLimit), spentDay: Number(r.spentDay), spentToday: Number(r.spentToday), withdrawals,
         changes: r.changes.map((c) => ({ id: Number(c.id), change: { kind: "SetDailyLimit", value: BigInt(c.change.value) === 0n ? null : Number(c.change.value) }, readyAt: Number(c.readyAt) })),
       };

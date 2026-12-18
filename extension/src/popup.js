@@ -234,6 +234,18 @@ const fiatSw = (P, a) => (fiatOk(a) ? `<button class="fx-sw" data-act="fx-sw" ar
 // Under the amount: its value in the other unit.
 const amtOther = (P, a, units) => (inFiat(P, a) ? `≈ ${amt(units, a)} ${A(a).unit}` : usdOf(units, a) != null ? money(usdOf(units, a)) : "");
 const parseAmt = (s, a) => { const v = Number(String(s).replace(/,/g, "")); return Number.isFinite(v) && v > 0 ? Math.round(v * A(a).base) : 0; };
+// Tokens move in exact base units (BigInt). An 18-decimal token passes 2^53 base units at about 0.009 tokens, so plain
+// numbers are only for display and prices; what is sent, Max and the "not enough" checks use these.
+const assetDec = (a) => (a === "usdc" ? 6 : A(a).d ?? 6);
+const rawStr = (r, dec, frac = dec) => { const s = BigInt(r).toString().padStart(dec + 1, "0"), w = s.slice(0, s.length - dec), f = s.slice(s.length - dec).slice(0, frac).replace(/0+$/, ""); return f ? `${w}.${f}` : w; };
+const rawOf = (side, k) => { const r = side?.raw?.[k]; return r != null ? BigInt(r) : BigInt(Math.round(Number(side?.[k] || 0))); };
+const tokWalletRaw = () => BigInt(S.bal?.usdcRaw ?? Math.round(Number(S.bal?.usdc || 0)));
+/** The exact amount typed (or picked with Max) for a token, in base units. */
+const sendRaw = (P, a) => (P.exact && P.exact.s === P.amount ? P.exact.raw : toRaw(String(P.amount || "").replace(/,/g, ""), assetDec(a)));
+/** Most that can move for a token: the Wallet's balance (protect, send) or what can leave the Safe (withdraw). */
+const tokMaxRaw = (P) => (P.p === "withdraw" ? rawOf(S.vault?.usdc, "available") : tokWalletRaw());
+/** What the engine gets: exact BigInt on Ethereum-style networks, a plain number elsewhere (USDC there is 6 decimals). */
+const engAmt = (P, a, units) => (a === "native" ? units : NETS[S.net]?.fam === "evm" && !globalThis.ECRIN_DEMO ? sendRaw(P, a) : Number(sendRaw(P, a)));
 const mask = (s) => (S.hide ? "••••" : s);
 
 // ------------------------------------------------------------------ state
@@ -2603,7 +2615,7 @@ function kpApply(v, k, dec) {
 }
 const pctBtns = (P) => [25, 50, 100].map((p) => `<button data-act="pct" data-v="${p}" class="${P.pct === p ? "on" : ""}">${p === 100 ? "Max" : p + "%"}</button>`).join("");
 function amountBlock(max, label) {
-  const P = S.panel, a = P.asset, units = parseAmt(P.amount, a), u = usdOf(units, a), over = units > max;
+  const P = S.panel, a = P.asset, units = parseAmt(P.amount, a), u = usdOf(units, a), over = a !== "native" && P.p === "send" ? sendRaw(P, a) > tokWalletRaw() : units > max;
   return `<div class="amt ${over ? "over" : ""}">
     <div class="amt-in">${usePad() ? `<b class="amt-pad${amtShown(P, a) ? "" : " zero"}">${esc(amtShown(P, a) || "0")}</b>` : `<input data-amount inputmode="decimal" placeholder="0" value="${esc(amtShown(P, a))}" autocomplete="off" autofocus style="width:${Math.max(1, [...String(amtShown(P, a))].reduce((t, c) => t + (/[.,]/.test(c) ? .45 : 1), 0)) + .12}ch"/>`}<span>${amtUnit(P, a)}</span></div>
     <div class="amt-usd">${units && (u != null || inFiat(P, a)) ? amtOther(P, a, units) : "&nbsp;"}</div>${fiatSw(P, a)}
@@ -2699,7 +2711,7 @@ function sendView() {
       ${!ok && !bookList().length && !recent.length ? `<p class="who-empty">Paste a ${esc(NETS[S.net].name)} address${NETS[S.net].fam === "evm" || NETS[S.net].fam === "sol" ? " or a name (like alice.eth or alice.sol)" : ""}. Check the first and last characters before you send.</p>` : ""}`;
   }
   // 2. How much: the recipient stays on top (tap to change), the amount is the screen.
-  const valid = units > 0 && units <= sendMax() && e.isAddress(P.to.trim());
+  const valid = units > 0 && (a === "native" ? units <= sendMax() : sendRaw(P, a) > 0n && sendRaw(P, a) <= tokWalletRaw()) && e.isAddress(P.to.trim());
   const bn = bookName(P.to.trim()) || P.toName || "";
   return `${phead("Send")}
     ${P.payLabel ? `<p class="pay-for">${I.recv}<span>Payment request: <b>${esc(P.payLabel)}</b></span></p>` : ""}
@@ -3191,8 +3203,9 @@ function moveView() {
       : { kind: "withdraw", N: NETS[S.net], title: ["Starting your withdrawal", "Withdrawal started"], amount: `${amt(n, a)} ${A(a).unit}`, usd: usd != null ? money(usd) : "", line: `Safe → ${P.dest ? short(P.dest) : "Wallet"}`,
           note: `It ${P.dest ? `can leave for ${short(P.dest)}` : "reaches your Wallet"} in ${d}. Until then you can cancel it from your Safe.`, rows: [["Arrives", new Date(Date.now() + main.withdrawDelay * 1000).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })]] });
   }
-  const lim = a === "usdc" ? vv.usdc?.dailyLimit : main.dailyLimit, overLim = !isIn && lim && units > lim;
-  const valid = units > 0 && units <= max && !overLim;
+  const lim = a === "usdc" ? vv.usdc?.dailyLimit : main.dailyLimit, tok = a !== "native", xr = tok ? sendRaw(P, a) : 0n;
+  const overLim = !isIn && lim && (tok ? xr > rawOf(vv.usdc, "dailyLimit") : units > lim);
+  const overMax = tok ? xr > tokMaxRaw(P) : units > max, valid = units > 0 && (tok ? xr > 0n : true) && !overMax && !overLim;
   if (!isIn && P.step === "to") return wdToView(P);
   if (!isIn && P.step === "review" && valid) return wdReviewView(P, { units, main, a });
   // Rail + keypad: where the money goes, how much, what each side holds after, then slide to confirm.
@@ -3211,8 +3224,8 @@ function moveView() {
     </div>
     <div class="mv-src">${fromRow()}</div>
     ${isIn ? "" : `<button class="mv-to" data-act="wd-to"><span>To</span><b>${P.dest ? esc(short(P.dest)) : "Your Wallet"}</b><i>${P.dest ? "Change" : "Another address"}</i></button>`}
-    <div class="mv-amt${units > max || overLim ? " over" : ""}">${pad ? `<b>${esc(amtShown(P, a) || "0")}</b>` : `<input data-amount inputmode="decimal" placeholder="0" value="${esc(amtShown(P, a))}" autocomplete="off" autofocus style="width:${Math.max(1, (amtShown(P, a) || "0").length) + 0.6}ch"/>`}<span>${amtUnit(P, a)}</span></div>
-    <div class="mv-sub">${units > max ? `<span class="bad">More than ${isIn ? "your Wallet has" : "can leave right now"}</span>` : overLim ? `<span class="bad">Over your daily limit of ${amt(lim, a)} ${u}</span>` : units && (usd != null || inFiat(P, a)) ? amtOther(P, a, units) : `${amt(max, a)} ${u} available${usdOf(max, a) != null && !A(a).stable && max ? ` · ≈ ${money(usdOf(max, a))}` : ""}`}</div>
+    <div class="mv-amt${overMax || overLim ? " over" : ""}">${pad ? `<b>${esc(amtShown(P, a) || "0")}</b>` : `<input data-amount inputmode="decimal" placeholder="0" value="${esc(amtShown(P, a))}" autocomplete="off" autofocus style="width:${Math.max(1, (amtShown(P, a) || "0").length) + 0.6}ch"/>`}<span>${amtUnit(P, a)}</span></div>
+    <div class="mv-sub">${overMax ? `<span class="bad">More than ${isIn ? "your Wallet has" : "can leave right now"}</span>` : overLim ? `<span class="bad">Over your daily limit of ${amt(lim, a)} ${u}</span>` : units && (usd != null || inFiat(P, a)) ? amtOther(P, a, units) : `${amt(max, a)} ${u} available${usdOf(max, a) != null && !A(a).stable && max ? ` · ≈ ${money(usdOf(max, a))}` : ""}`}</div>
     ${fiatSw(P, a)}${feeNote(a)}${isIn && !v ? `<p class="mv-note first">${I.shield}<span>First time on ${NETS[S.net].name}: your Safe opens here as part of this deposit, with the same rules.</span></p>` : ""}
     ${pad ? "" : `<div class="mv-pcts">${pctBtns(P)}</div>`}
     <p class="mv-note">${isIn ? `${I.lock}<span>Anything leaving waits <b>${delay(main.withdrawDelay)}</b>, and you can cancel it.</span>` : (main.lockedUntil && main.lockedUntil * 1000 > Date.now() ? `${I.lock}<span>Your Safe is frozen until <b>${new Date(main.lockedUntil * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</b>, so this arrives <b>${when}</b><small class="mv-sub">You can cancel any time before</small></span>` : `${I.clock}<span>Arrives <b>${when}</b>. You can cancel any time before.</span>`)}</p>
@@ -3834,7 +3847,7 @@ async function txRun(fn, after, log) {
   const P = S.panel; P.step = "sending"; P.sig = null; motionStart(P, STEPS(NETS[S.net], log?.t === "protect" ? "In your Safe" : log?.t === "withdraw" ? "Withdrawal started" : log?.t === "stake" ? "Staked" : log?.t === "unstake" ? "Unstaking" : log?.t === "reclaim" ? "Back in your Safe" : "Confirmed")); renderPanel();
   try { S.lastTx = Date.now(); const sig = await fn(); S.lastTx = Date.now(); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P); await after?.(); if (log) await logActivity({ ...log, sig: P.sig }); P.step = "done"; haptic("success");
     // Show it done now and move the numbers on screen at once; the network's own numbers replace them a moment later.
-    if (log && S.bal && (log.t === "send" || log.t === "protect") && log.n) { const k = log.a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - Number(log.n)) }; }
+    if (log && S.bal && (log.t === "send" || log.t === "protect") && log.n) { const k = log.a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - Number(log.n)), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; }
     renderPanel(); refresh().then(() => { loadActivity(); loadAll(); }); return; }
   catch (e) {
     console.warn(e); txEvents.sent = null;
@@ -4714,7 +4727,12 @@ const actions = {
     P.pct = null; haptic("select"); patchPanel();
   },
   pct: (el) => {
-    const P = S.panel, p = Number(el.dataset.v), a = P.asset;
+    const P = S.panel, p = Number(el.dataset.v), a = P.asset; P.exact = null;
+    if (a !== "native" && ["protect", "send", "withdraw"].includes(P.p)) { // exact: Max leaves no dust and never asks for too much
+      const d = assetDec(a), r = (tokMaxRaw(P) * BigInt(p)) / 100n; P.pct = p; P.amount = r ? rawStr(r, d, Math.min(d, 6)) : "";
+      if (p === 100 && r) P.exact = { s: P.amount, raw: r };
+      if (P.fiat) coinToFiat(P, a); return patchPanel();
+    }
     const max = P.p === "earn" ? stakeMax(P) : P.p === "send" || P.p === "swap" ? sendMax() : P.p === "protect" ? sendMaxProtect() : (a === "usdc" ? S.vault?.usdc?.available : S.vault?.main?.available) || 0;
     const units = Math.floor((max * p) / 100), x = A(a);
     P.pct = p; P.amount = units ? String(Math.floor((units / x.base) * 10 ** x.dec) / 10 ** x.dec) : "";
@@ -4741,7 +4759,7 @@ const actions = {
   },
   "do-protect": () => { const P = S.panel, units = parseAmt(P.amount, P.asset); if (!units) return;
     if (!canSafe(S.net)) { toast(`The Safe isn't on ${NETS[S.net]?.name || "this network"} yet. Nothing was sent.`, "err"); renderPanel(); return; } if (isCo(S.net) && !S.vault) return openPanel("protect", { a: P.asset }); P.sent = units;
-    txRun(async () => { const e = await eng(); if (!S.vault) { await e.createVault(safeKind() || "strong"); S.vault = await e.vault().catch(() => null) || S.vault; await syncRulesTo(S.net, e); } return e.protect(P.asset, units); }, null, { t: "protect", a: P.asset, n: units }); },
+    txRun(async () => { const e = await eng(); if (!S.vault) { await e.createVault(safeKind() || "strong"); S.vault = await e.vault().catch(() => null) || S.vault; await syncRulesTo(S.net, e); } return e.protect(P.asset, engAmt(P, P.asset, units)); }, null, { t: "protect", a: P.asset, n: units }); },
   "safe-pick": async (el) => {
     // Withdraw with a single coin in the Safe: straight to its amount, no "which coin?" with one answer
     if (el.dataset.p === "withdraw") { const one = worth().items.filter((i) => i.sav > 0); if (one.length === 1) { await useNet(one[0].k); openPanel("withdraw", { a: one[0].a }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); return renderPanel(); } }
@@ -4817,7 +4835,8 @@ const actions = {
     }
     if (P.step !== "review") { P.step = "review"; renderPanel(); return; } // look it over first
     const units = parseAmt(P.amount, P.asset), dest = P.dest || ENG.address; P.sent = units; P.step = null;
-    txRun(async () => (await eng()).request(P.asset, dest, units), null, { t: "withdraw", a: P.asset, n: units }); },
+    const amount = engAmt(P, P.asset, units);
+    txRun(async () => (await eng()).request(P.asset, dest, amount), null, { t: "withdraw", a: P.asset, n: units }); },
   "wd-to": () => { const P = S.panel; P.to = P.dest || ""; P.step = "to"; renderPanel(); setTimeout(() => $("#panel [data-wdto]")?.focus(), 60); },
   "wd-to-ok": () => { const P = S.panel, v = String(P.to || "").trim();
     if (!v) { P.dest = null; P.step = null; renderPanel(); return; }
@@ -4991,9 +5010,9 @@ async function confirmSend() {
   const a = P.asset, net = S.net, nm = bookName(to), what = `${amt(units, a)} ${A(a).unit}`, who = nm || short(to), usd = usdOf(units, a);
   closePanel(); txPill("run", `Sending ${what}`, `to ${who}`);
   try {
-    S.lastTx = Date.now(); const e = await eng(); const sig = await e.send(a, to, units, { speed: P.speed, tag: P.tag || null }); S.lastTx = Date.now();
+    S.lastTx = Date.now(); const e = await eng(); const sig = await e.send(a, to, engAmt(P, a, units), { speed: P.speed, tag: P.tag || null }); S.lastTx = Date.now();
     await rememberDest(to); await countSpend(usd); await logActivity({ t: "send", a, n: units, to, sig: typeof sig === "string" ? sig : null });
-    if (S.bal && S.net === net) { const k = a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - units) }; render(); }
+    if (S.bal && S.net === net) { const k = a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - units), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; render(); }
     haptic("success"); if (S.sentNotify !== false) notifyHere(`Sent ${what} to ${who}`); txPill("ok", `Sent ${what}`, `to ${who}`, typeof sig === "string" && NETS[net].explorer ? NETS[net].explorer("tx", sig) : null, A(a).unit);
     refresh().then(() => { loadActivity(); loadAll(); });
   } catch (err) { console.warn(err); txPill(null); toast(errText(err), "err"); }

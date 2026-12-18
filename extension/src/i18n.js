@@ -877,3 +877,6 @@ FR_RE.unshift(
   [/^a little (\S+)$/, (_, u) => `un peu ${/^[AEIOUYH]/i.test(u) ? "d'" : "de "}${u}`],
   [/^Only send (.+) coins to this address\.$/, "N'envoyez que des jetons $1 à cette adresse."],
 );
+
+// The Safe's waiting line: "Ready to release in 2 h 14 min".
+FR_RE.unshift([/^Ready to release in (.+)$/, "Prêt à libérer dans $1"]);

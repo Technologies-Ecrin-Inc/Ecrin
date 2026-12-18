@@ -44,7 +44,7 @@ svg { flex: none; }
 body.stacked #root { transform: scale(.94) translateY(8px); filter: brightness(.7); border-radius: 22px; overflow: hidden; }
 :root[data-theme="light"] body.stacked #root { filter: brightness(.9); }
 .amb, .grain { display: none; }
-.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13.5px; letter-spacing: -.01em; word-break: break-all; }
+.mono { font-family: var(--mono); font-size: 13.5px; letter-spacing: -.01em; word-break: break-all; }
 .dec { opacity: .45; }
 .sk { position: relative; color: transparent !important; }
 .sk::after { content: ""; position: absolute; inset: 18% 30% 18% 0; border-radius: 8px; background: linear-gradient(90deg, var(--s2), var(--s3), var(--s2)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
@@ -603,7 +603,7 @@ body { font-family: var(--font); letter-spacing: -.005em; font-feature-settings:
 :root[data-num-face="sans"] { --num: "Geist", system-ui, sans-serif; --num-ls: -.035em; }
 :root[data-num-face="sans"] { --num-w: 600; } :root[data-num-face="sans"][data-num-weight="400"] { --num-w: 400; } :root[data-num-face="sans"][data-num-weight="600"] { --num-w: 700; }
 .nopts button[data-face="serif"] b { font: 400 20px "Instrument Serif", Georgia, serif; letter-spacing: 0; }
-.nopts button[data-face="sans"] b { font: 600 16.5px "Geist", sans-serif; letter-spacing: -.03em; }
+.nopts button[data-face="sans"] b { font: 600 16.5px "IBM Plex Sans", sans-serif; letter-spacing: -.03em; }
 
 /* the serif money sits larger, the way a statement prints it */
 :root[data-num-face="serif"] .big { font-size: 50px; line-height: 1; margin-top: 6px; }
@@ -631,7 +631,7 @@ body { font-family: var(--font); letter-spacing: -.005em; font-feature-settings:
 .acct-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--pearl); color: var(--acc-ink); box-shadow: var(--pearl-shadow); }
 .acct-ic .logo { width: 16px; height: 16px; }
 .acct-n { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
-.acct-a { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 99px; background: var(--s2); color: var(--muted); font: 500 11.5px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: -.02em; }
+.acct-a { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 99px; background: var(--s2); color: var(--muted); font: 500 11.5px var(--mono); letter-spacing: -.02em; }
 .acct-a svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2; }
 .acct:hover .acct-a { color: var(--ink); }
 .acct, .acct-n, .acct-a { white-space: nowrap; }
@@ -794,6 +794,12 @@ body { font-family: var(--font); letter-spacing: 0; font-feature-settings: "tnum
 @font-face { font-family: "IBM Plex Sans"; font-weight: 500; font-display: block; src: url("fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: block; src: url("fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
 :root { --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+/* Addresses: IBM Plex Mono (0/O and 1/l clearly apart), the same on every platform. */
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: block; src: url("fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: block; src: url("fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: block; src: url("fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 700; font-display: block; src: url("fonts/ibm-plex-mono-latin-700-normal.woff2") format("woff2"); }
+:root { --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace; }
 body, button, input, textarea, select { font-family: var(--font); letter-spacing: 0; }
 :root[data-num-face="sans"], :root[data-num-face="sans"][data-num-weight] { --num: "IBM Plex Sans", system-ui, sans-serif; --num-ls: -.03em; --num-w: 500; }
 :root[data-num-face="sans"][data-num-weight="400"] { --num-w: 400; } :root[data-num-face="sans"][data-num-weight="600"] { --num-w: 600; }
@@ -860,12 +866,12 @@ body, button, input, textarea, select { font-family: var(--font); letter-spacing
 .ap-r .coin { width: 26px; height: 26px; }
 .ap-r b { font: 600 17px var(--font); letter-spacing: -.01em; } .ap-r b.out { color: var(--ink); } .ap-r b.in { color: var(--eb); }
 :root[data-theme="dark"] .ap-r b.in { color: #5b7cff; }
-.ap-r small { margin-left: auto; color: var(--muted); font-size: 13px; font-family: ui-monospace, Menlo, monospace; }
+.ap-r small { margin-left: auto; color: var(--muted); font-size: 13px; font-family: var(--mono); }
 .ap-r.none { color: var(--muted); font-size: 14px; }
 .coin.tk { display: grid; place-items: center; background: var(--s3); color: var(--ink); font: 600 13px var(--font); }
 .coin.tk::after { display: none; }
 .ap-kv { margin-top: 10px; } .ap-kv div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 2px; font-size: 14px; }
-.ap-kv span { color: var(--muted); } .ap-kv b { font-weight: 500; font-family: ui-monospace, Menlo, monospace; font-size: 13.5px; }
+.ap-kv span { color: var(--muted); } .ap-kv b { font-weight: 500; font-family: var(--mono); font-size: 13.5px; }
 .ap-li { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 14.5px; }
 .ap-li + .ap-li { border-top: 1px solid var(--line); }
 .ap-li svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--eb); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -873,7 +879,7 @@ body, button, input, textarea, select { font-family: var(--font); letter-spacing
 .ap-msg { max-height: 210px; overflow: auto; margin: 0; padding: 12px; border-radius: 14px; background: var(--s1); box-shadow: 0 0 0 1px var(--line); font: 13.5px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
 .ap-fine { margin: 8px 2px 0; color: var(--muted); font-size: 13px; }
 .ap-fields { padding: 6px 12px; } .ap-fields div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 13.5px; }
-.ap-fields span { color: var(--muted); } .ap-fields b { font-weight: 500; text-align: right; word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+.ap-fields span { color: var(--muted); } .ap-fields b { font-weight: 500; text-align: right; word-break: break-all; font-family: var(--mono); font-size: 13px; }
 .ap-load { display: grid; gap: 8px; padding: 16px 12px; } .ap-load .sk { height: 20px; border-radius: 6px; } .ap-load small { color: var(--muted); }
 .ap-foot { position: sticky; bottom: 0; margin-top: auto; padding: 14px 0 16px; background: var(--bg); }
 .ap-risk { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; color: var(--bad); font-size: 13.5px; cursor: pointer; }
@@ -2402,7 +2408,7 @@ body.stacked #root, :root[data-theme] body.stacked #root { transform: translateX
 :root[data-theme] .home .list-h b { font-size: 10.5px !important; letter-spacing: .16em !important; font-weight: 500 !important; color: color-mix(in srgb, var(--muted) 85%, transparent) !important; }
 
 /* 2 — the net worth */
-:root[data-num-face="sans"] .lz-in .big { font-family: "Geist", var(--font) !important; font-weight: 400 !important; letter-spacing: -.04em !important; font-feature-settings: "lnum" 1, "ss01" 1; }
+:root[data-num-face="sans"] .lz-in .big { font-family: "IBM Plex Sans", var(--font) !important; font-weight: 400 !important; letter-spacing: -.04em !important; font-feature-settings: "lnum" 1, "ss01" 1; }
 .lz-in .big { font-size: 38px !important; line-height: 1 !important; } .lz-in .big.sm { font-size: 31px !important; } .lz-in .big.xs { font-size: 25px !important; }
 .lz-in .big .cur { display: inline-block; font-size: .46em; font-weight: 400; letter-spacing: 0; color: var(--muted) !important; -webkit-text-fill-color: var(--muted) !important; transform: translateY(-.82em); margin-right: .1em; }
 .lz-in .big .cur.suf { margin: 0 0 0 .12em; }
@@ -2476,7 +2482,7 @@ html body #tabbar#tabbar button span::before, html body #tabbar#tabbar button sp
 html body #tabbar#tabbar { height: auto !important; max-width: none !important; min-width: 0 !important; align-items: center !important; }
 html body #tabbar#tabbar button { flex: 0 0 auto !important; overflow: visible; }
 /* the Safe's total reads like the net worth */
-:root[data-num-face="sans"] .sf-tot { font-family: "Geist", var(--font) !important; font-weight: 400 !important; letter-spacing: -.035em !important; }
+:root[data-num-face="sans"] .sf-tot { font-family: "IBM Plex Sans", var(--font) !important; font-weight: 400 !important; letter-spacing: -.035em !important; }
 .sf-tot .cur { display: inline-block; font-size: .5em; color: var(--muted) !important; -webkit-text-fill-color: var(--muted) !important; transform: translateY(-.72em); margin-right: .08em; letter-spacing: 0; }
 .sf-tot .dec { font-size: .66em; color: var(--muted) !important; -webkit-text-fill-color: var(--muted) !important; }
 /* "leaving your Safe": a lit card, not an outlined one */
@@ -2558,7 +2564,7 @@ html body #tabbar#tabbar { -webkit-backdrop-filter: blur(12px) !important; backd
 .rq-amt { display: grid; justify-items: center; gap: 6px; margin: 14px 0 4px; }
 .rq-in { display: flex; align-items: baseline; justify-content: center; gap: 8px; max-width: 100%; }
 .rq-in input { min-width: 1.15ch; max-width: 280px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; text-align: center; color: var(--ink);
-  font: 400 56px/1.05 "Geist", var(--font); letter-spacing: -.04em; outline: none; caret-color: #5b7cff; }
+  font: 400 56px/1.05 "IBM Plex Sans", var(--font); letter-spacing: -.04em; outline: none; caret-color: #5b7cff; }
 .rq-in input::placeholder { color: color-mix(in srgb, var(--muted) 55%, transparent); }
 .rq-in span { font: 500 18px var(--font); color: var(--muted); }
 .rq-amt small { font: 500 14px var(--font); color: var(--muted); }
@@ -2608,7 +2614,7 @@ html body #tabbar#tabbar { -webkit-backdrop-filter: blur(12px) !important; backd
    0.14.0 — the rest of the wallet in the same finish
    ===================================================================== */
 /* 1 · Send: the amount as a figure, and who you're paying */
-#panel .amt-in input { font: 400 56px/1.05 "Geist", var(--font) !important; letter-spacing: -.04em; min-width: 1.15ch; max-width: 280px; text-align: right; background: transparent !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; caret-color: #5b7cff; }
+#panel .amt-in input { font: 400 56px/1.05 "IBM Plex Sans", var(--font) !important; letter-spacing: -.04em; min-width: 1.15ch; max-width: 280px; text-align: right; background: transparent !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; caret-color: #5b7cff; }
 #panel .amt-in { gap: 6px; justify-content: center; } #panel .amt-in span { font: 500 18px var(--font); color: var(--muted); }
 .to-card { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; padding: 12px 14px; border-radius: 18px; background: var(--h1); box-shadow: var(--h-lit), var(--h-drop); animation: hm-rise .45s cubic-bezier(.22, 1, .36, 1) both; }
 .to-card .acct-ic { flex: none; width: 38px; height: 38px; border-radius: 12px; }
@@ -2620,7 +2626,7 @@ html body #tabbar#tabbar { -webkit-backdrop-filter: blur(12px) !important; backd
 /* 6 · Review as a receipt that rises like a sheet */
 .rev-card { position: relative; margin: 6px 16px 0; padding: 26px 18px 18px !important; border-radius: 28px; background: var(--h1); box-shadow: var(--h-lit), var(--h-drop); animation: sheet-up .5s cubic-bezier(.22, 1, .36, 1) both; }
 .sheet-h { position: absolute; left: 50%; top: 9px; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
-.rev-card .rev-amt b { font-family: "Geist", var(--font) !important; font-weight: 400 !important; letter-spacing: -.035em; }
+.rev-card .rev-amt b { font-family: "IBM Plex Sans", var(--font) !important; font-weight: 400 !important; letter-spacing: -.035em; }
 @keyframes sheet-up { from { opacity: 0; transform: translateY(40px); } }
 /* in-app confirm sheet */
 .ask-w { position: fixed; inset: 0; z-index: 9000; }
@@ -2634,10 +2640,10 @@ html body #tabbar#tabbar { -webkit-backdrop-filter: blur(12px) !important; backd
 @media (prefers-reduced-motion: reduce) { .ask, .ask-bg, .rev-card, .to-card { transition: none !important; animation: none !important; } }
 
 /* 2 · Coin page */
-.tk-px { font-family: "Geist", var(--font) !important; font-weight: 400 !important; letter-spacing: -.04em !important; }
+.tk-px { font-family: "IBM Plex Sans", var(--font) !important; font-weight: 400 !important; letter-spacing: -.04em !important; }
 .tk-px .cur, .tk-bal b .cur { display: inline-block; font-size: .5em; color: var(--muted); transform: translateY(-.75em); margin-right: .08em; letter-spacing: 0; }
 .tk-px .dec, .tk-bal b .dec { font-size: .62em; color: var(--muted); }
-.tk-bal b { font-family: "Geist", var(--font) !important; font-weight: 400 !important; letter-spacing: -.03em; }
+.tk-bal b { font-family: "IBM Plex Sans", var(--font) !important; font-weight: 400 !important; letter-spacing: -.03em; }
 .tk-chart { position: relative; isolation: isolate; }
 .tk-chart::before { content: ""; position: absolute; z-index: -1; left: 10%; right: 10%; top: 10%; bottom: -10%; pointer-events: none;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--cc, #5b7cff) 22%, transparent), transparent); }
@@ -2682,7 +2688,7 @@ html body #tabbar#tabbar { -webkit-backdrop-filter: blur(12px) !important; backd
 .txd-card { margin: 0 16px !important; padding: 6px 16px !important; border-radius: 22px !important; background: var(--h1) !important; box-shadow: var(--h-lit), var(--h-drop) !important; border: 0 !important; }
 .st-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 7px; border-radius: 999px; background: rgba(47, 91, 255, .14); color: #8ea4ff; font-size: 13.5px; }
 .st-pill svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 3; } :root[data-theme="light"] .st-pill { color: #2f5bff; background: rgba(47, 91, 255, .08); }
-.txd-amt { font-family: "Geist", var(--font) !important; font-weight: 400 !important; letter-spacing: -.03em; }
+.txd-amt { font-family: "IBM Plex Sans", var(--font) !important; font-weight: 400 !important; letter-spacing: -.03em; }
 
 /* 8 · Getting started */
 .ob { margin: 0 0 18px; padding: 16px 16px 8px; border-radius: 22px; background: var(--h1); box-shadow: var(--h-lit), var(--h-drop); }
@@ -4186,7 +4192,7 @@ html:root[data-theme] #panel .pane.as-sheet .phead { margin-top: -6px; }
 .sx-in.sx-pad.on::after { content: ""; display: inline-block; width: 2px; height: .8em; margin-left: 3px; vertical-align: -.05em; border-radius: 1px; background: #5b7cff; animation: kp-caret 1s steps(1) infinite; }
 @keyframes kp-caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sx-in.sx-pad.on::after { animation: none; } }
-#panel .amt-in .amt-pad { font: 400 56px/1.05 "Geist", var(--font); letter-spacing: -.04em; color: var(--ink); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#panel .amt-in .amt-pad { font: 400 56px/1.05 "IBM Plex Sans", var(--font); letter-spacing: -.04em; color: var(--ink); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .amt.over .amt-in .amt-pad { color: var(--neg); }
 /* the keypad and the button stay at the bottom while the page scrolls under them */
 html:root[data-theme] #panel .pane .pfoot.kp-foot { position: sticky; bottom: 0; z-index: 4; margin: 10px -16px 0; padding: 8px 16px max(12px, env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--bg-deep, var(--bg)) 84%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 -1px 0 var(--line); }
@@ -4654,7 +4660,7 @@ html:root .t3-wait .t3-left { fill: none; stroke: var(--t3-soft); stroke-width: 
 html:root .t3-wait .t3-gem { animation: none; transform: scale(0); }
 @keyframes t3-drain { from { stroke-dasharray: 100 100; } to { stroke-dasharray: 72 100; } }
 html:root .t3-clock, html:root .t3-kept { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; display: grid; place-content: center; text-align: center; gap: 4px; transition: opacity .3s, transform .3s; }
-html:root .t3-clock b { font: 600 calc(min(72vw, 290px) * .075)/1 var(--mono, ui-monospace), monospace; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+html:root .t3-clock b { font: 600 calc(min(72vw, 290px) * .075)/1 ui-monospace, monospace; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 html:root .t3-clock small { font-size: calc(min(72vw, 290px) * .036) !important; }
 html:root .t3-clock small, html:root .t3-kept small { color: var(--t3-mut); font-size: 13.5px; }
 html:root .t3-kept { opacity: 0; transform: translateY(6px); top: auto; bottom: 0; aspect-ratio: auto; }
@@ -5247,7 +5253,7 @@ html:root #panel .pane .phead:not(#z) { background-clip: border-box !important; 
 @media (prefers-reduced-motion: reduce) { .sx *, .sx { animation: none !important; } }
 [data-theme="light"] .sx-card, [data-theme="light"] .sx-btn, [data-theme="light"] .sx-pill, [data-theme="light"] .sx-ic { background: rgba(10,20,60,.04); border-color: rgba(10,20,60,.09); }
 [data-theme="light"] .sx-btn.pri { background: #1d33c9; color: #fff; }
-.sx { font-family: "Geist", system-ui, sans-serif; -webkit-font-smoothing: antialiased; } .sx-fig { font-family: "Geist", system-ui, sans-serif; }
+.sx { font-family: "IBM Plex Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; } .sx-fig { font-family: "IBM Plex Sans", system-ui, sans-serif; }
 /* Safe polish: clean rows (no inherited button chrome), brighter countdown, centered footer, finer glass */
 #panel .sx .sx-coin { background: none !important; border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; min-height: 0 !important; padding: 13px 2px !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.06) !important; }
 #panel .sx .sx-coin:last-child { border-bottom: 0 !important; }
@@ -5271,7 +5277,7 @@ html:root #panel .pane .phead:not(#z) { background-clip: border-box !important; 
 .sx-cd .sx-b { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 6; }
 .sx-cd .sx-p { fill: none; stroke: #c9d4ff; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(159,179,255,.6)); }
 #panel .sx p.sx-foot { display: block !important; width: 100% !important; text-align: center !important; }
-#panel .sx .sx-cd b, #panel .sx .sx-cd b.cd { font-family: "Geist", system-ui, sans-serif !important; font-variant-numeric: tabular-nums; letter-spacing: -.01em !important; word-spacing: normal; }
+#panel .sx .sx-cd b, #panel .sx .sx-cd b.cd { font-family: "IBM Plex Sans", system-ui, sans-serif !important; font-variant-numeric: tabular-nums; letter-spacing: -.01em !important; word-spacing: normal; }
 .sx-h + .sx-card { margin-top: 0; }
 /* Safe in the light theme: ink-blue lines instead of white */
 [data-theme="light"] .sx-gem .sx-ticks line { stroke: rgba(29,51,201,.22); }
@@ -6355,3 +6361,10 @@ html:root[data-theme="light"] .bs3-orbit i { background: conic-gradient(from 0de
 @media (prefers-reduced-motion: reduce) { .bs3-orbit { display: none; } .bs3-gem, .bio-scr.bs3.ok .bs3-gem { animation: none; } }
 /* A token page with no market (test networks) or no price yet: one quiet line where the chart would be */
 .tk-nomkt { margin: 18px 0 8px; padding: 18px 0; text-align: center; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line, rgba(127, 127, 127, .14)); border-bottom: 1px solid var(--line, rgba(127, 127, 127, .14)); }
+
+/* Reduced motion, last word: the slow background drift (and every other decorative loop on the backdrop) stops in
+   every theme, even where a theme rule marked its animation !important. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] .aura, :root[data-theme] .aura::before, :root[data-theme] .aura::after, :root[data-theme] .aura i,
+  :root[data-theme] .sf-aura, :root[data-theme] .sf-aura::before, :root[data-theme] .sf-aura::after, :root[data-theme] .sf-aura i { animation: none !important; }
+}

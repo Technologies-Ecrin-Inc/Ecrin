@@ -2555,6 +2555,9 @@ function activityList() {
 }
 function paintActivity() { const el = $("#actl"); if (el) { el.innerHTML = actRows(); translate(el, S.lang); } else if (S.screen === "home" && !S.panel) render(); }
 
+// "2 h 14 min", "3 d 4 h" ("3 j 4 h" in French): how long until a withdrawal can be released. Never "leaves":
+// nothing moves until you release it.
+function untilTxt(s) { const tm = Math.max(1, Math.floor(s / 60)), d = Math.floor(tm / 1440), h = Math.floor((tm % 1440) / 60), m = tm % 60; return d ? `${d} ${S.lang === "fr" ? "j" : "d"}${h ? ` ${h} h` : ""}` : h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`; }
 function delay(s) { return s >= 86400 && s % 86400 === 0 ? `${s / 86400} day${s / 86400 > 1 ? "s" : ""}` : `${Math.round(s / 3600)} h`; }
 function dur(s) { if (s <= 0) return "ready"; const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; }
 
@@ -3562,7 +3565,7 @@ function vaultView() {
   const sameFz = allFrozen && frozen.every((r) => Math.abs(r.v.main.lockedUntil - frozen[0].v.main.lockedUntil) < 60);
   const anyReady = pend.some((x) => x.readyAt - t <= 0);
   const state = !safes.length ? ["", "No Safe yet"] : sameFz ? ["fz", `Frozen · ${fzDate(frozen[0].v.main.lockedUntil)}`] : frozen.length ? ["fz", `Frozen on ${andList(frozen.map((r) => NETS[r.k].name))}`]
-    : anyReady ? ["ok", pend.length > 1 ? `${pend.filter((x) => x.readyAt - t <= 0).length} ready to release` : "Ready to release"] : pend.length ? ["wt", `Next one leaves ${new Date(pend[0].readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}`]
+    : anyReady ? ["ok", pend.length > 1 ? `${pend.filter((x) => x.readyAt - t <= 0).length} ready to release` : "Ready to release"] : pend.length ? ["wt", `Ready to release in ${untilTxt(Math.min(...pend.map((x) => x.readyAt)) - t)}`]
     : total < 0.005 && !coins.length ? ["", "Empty Safe"] : ["", "All protected"];
   const names = [...new Set(safes.map((r) => NETS[r.k].name))], netLine = names.length > 3 ? `${names.slice(0, 3).join(" · ")} +${names.length - 3}` : names.join(" · ");
   const totTxt = mask(fig(money(total))), totLen = String(money(total)).length, totCls = totLen > 12 ? " xs" : totLen > 9 ? " sm" : "";
@@ -3570,7 +3573,7 @@ function vaultView() {
   const C = [195, 165], HH = 154, HW = 130.4, dP = (hh, hw) => `M${C[0]} ${C[1] - hh} L${C[0] + hw} ${C[1]} L${C[0]} ${C[1] + hh} L${C[0] - hw} ${C[1]} Z`;
   const echoes = [1, 2].map((i) => `<path class="sb-echo" d="${dP(HH + 12 * i, HW + 10.16 * i)}" style="opacity:${(0.5 - 0.2 * i).toFixed(2)};--dz:${(1.6 * i).toFixed(1)}px"/>`).join("");
   const face = dP(HH, HW);
-  const hero = `<section class="sb-hero sz-tilt${first ? " in" : ""}${pend.length ? " cmp" : ""}" aria-label="${esc(state[1])}, ${esc(money(total))}">
+  const hero = `<section class="sb-hero sz-tilt${first ? " in" : ""}${pend.length ? " cmp" : ""}" aria-label="${esc(state[1])}, ${esc(mask(money(total)))}">
     <svg class="sb-dia" viewBox="0 0 390 330" aria-hidden="true"><defs>
       <radialGradient id="sbGlow" cx="50%" cy="50%" r="50%"><stop class="g1" offset="0"/><stop class="g2" offset="1"/></radialGradient>
       <linearGradient id="sbRim" x1="0" y1="0" x2="1" y2="1"><stop class="r1" offset="0"/><stop class="r2" offset=".5"/><stop class="r3" offset="1"/></linearGradient>

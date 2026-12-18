@@ -61,8 +61,10 @@ await refused(ask(me, { op: "execute", ...S, id: wid, psbt: mine(build([{ addres
 r = await ask(me, { op: "execute", ...S, id: wid, psbt: mine(build([{ address: DEST, amount: 40000 }])) });
 { const { hex, id } = B.finishSafeTx(r.psbt); assert.ok(hex.length > 400 && id.length === 64); } // two signatures: a complete transaction
 assert.equal(r.safe.withdrawals.length, 0);
+assert.equal(alerts.filter((k) => k === "sent").length, 1); // released: alerted once
 // a higher fee for the same payment may be signed again, as a replacement only
 r = await ask(me, { op: "execute", ...S, id: wid, psbt: mine(build([{ address: DEST, amount: 40000 }], d.address, 20)) }); assert.ok(r.psbt);
+assert.equal(alerts.filter((k) => k === "sent").length, 1); // a fee bump: no second alert
 const other = B.toB64(B.buildSafeTx({ utxos: [{ txid: "cc".repeat(32), vout: 0, value: 90_000 }], safe, pays: [{ address: DEST, amount: 40000 }], changeTo: d.address, feeRate: 5, real: false }));
 await refused(ask(me, { op: "execute", ...S, id: wid, psbt: mine(other) }), "BadTx"); // other coins: it could pay twice
 later(86400 * 2); await refused(ask(me, { op: "execute", ...S, id: wid, psbt: mine(build([{ address: DEST, amount: 40000 }])) }), "NotFound");

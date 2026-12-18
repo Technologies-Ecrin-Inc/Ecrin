@@ -276,5 +276,14 @@ test("a Sui Safe's state turns into the alerts a person needs", () => {
   eq(diffSol(a, suiSnap({ ...base, policy: { ...base.policy, withdraw_delay: "259200" } })).map((e) => [e.type, e.kind]), [["changed", "SetWithdrawDelay"]]);
   ok(WALLET_NETS.has("sui") && !WALLET_NETS.has("eth"));
 });
+
+test("Tron and Sui alerts never mention a Freeze button they don't have", () => {
+  for (const net of ["tron", "suim"]) for (const lang of ["en", "fr"]) {
+    const m = message({ type: "requested", id: 1, amount: "300000", dest: "TTVBBr3iQQmrRkej93rTaPx1gWFWXnB24G", readyAt: 2_000_000_000 }, { net, owner: "TTVB", now: 1_999_000_000, lang });
+    ok(!/Freeze|Geler/.test(m.text), m.text);
+  }
+  ok(/0\.3 TRX/.test(message({ type: "deposit", amount: "300000" }, { net: "tron", owner: "T" }).text));
+  ok(/Freeze Safe/.test(message({ type: "requested", id: 1, amount: "1", dest: "0x" + "1".repeat(40), readyAt: 2_000_000_000 }, { net: "eth", owner: "0x1", now: 1_999_000_000 }).text));
+});
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

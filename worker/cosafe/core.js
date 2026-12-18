@@ -139,14 +139,18 @@ export class CoSafe {
       catch (e) { throw new R.RuleError("BadTx", e.message); }
       if (prior && !prior.versions.every((v) => v.some((i) => c.inputs.includes(i)))) throw new R.RuleError("BadTx", "A new version must replace the one already signed.");
       this.remember(s, body.id, w, now, c.inputs, trusted);
-      return { psbt: B.signSafeTx(c.tx, ecrin) };
+      const psbt = B.signSafeTx(c.tx, ecrin);
+      if (!prior) await this.alert(s, trusted ? "trusted" : "sent", { amount: w.amount, dest: w.dest }); // once, not for a fee bump
+      return { psbt };
     }
     if (!(await this.sealed(s))) throw new R.RuleError("NotSealed", "This XRP Safe isn't finished: its signer list or the switched-off key is missing.");
     const tx = body.tx;
     try { X.checkSafePayment(tx, { safe: s.address, dest: w.dest, amount: BigInt(w.amount), tag: w.tag ?? null }); } catch (e) { throw new R.RuleError("BadTx", e.message); }
     if (prior && !prior.versions.every((v) => v === tx.Sequence)) throw new R.RuleError("BadTx", "A new version must replace the one already signed.");
     this.remember(s, body.id, w, now, tx.Sequence, trusted);
-    return X.multisign(tx, ecrin);
+    const signed = X.multisign(tx, ecrin);
+    if (!prior) await this.alert(s, trusted ? "trusted" : "sent", { amount: w.amount, dest: w.dest });
+    return signed;
   }
   remember(s, id, w, now, version, trusted) {
     if (trusted || id == null) return;

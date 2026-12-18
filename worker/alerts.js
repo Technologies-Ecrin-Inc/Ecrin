@@ -28,6 +28,9 @@ export const NETS = {
   // Sui: the Safe is read as an object (its state compared every minute, like Solana's)
   sui: { name: "Sui Testnet", unit: "SUI", decimals: 9 },
   suim: { name: "Sui", unit: "SUI", decimals: 9 },
+  // Tron: amounts in sun (6 decimals); the Safe logs like the Ethereum one
+  tron: { name: "Tron Nile", unit: "TRX", decimals: 6 },
+  tronm: { name: "Tron", unit: "TRX", decimals: 6 },
 };
 /** Networks the /app page doesn't open: their alert buttons go to the wallet (which runs the same Cancel). */
 export const WALLET_NETS = new Set(["sui", "suim", "tron", "tronm"]);
@@ -420,7 +423,7 @@ export function message(event, { net, owner, now = Math.floor(Date.now() / 1000)
   const head = `<b>Ecrin · ${n.name}</b> · Safe <code>${esc(short(owner))}</code>\n\n`;
   const e = event, cw = () => esc(changeWords(e.kind, e.value, fmt, fr));
   if (fr) switch (e.type) {
-    case "requested": return { urgent: true, text: head + `<b>Retrait demandé</b>\n${e.amount ? fmt(e.amount) : "Des fonds"} vers <code>${esc(short(e.dest))}</code>\nIl peut sortir ${inTime(e.readyAt, now, fr)} (${when(e.readyAt, fr)}).\n\n<b>Pas vous?</b> Touchez Annuler ci-dessous (gratuit et instantané), ou Geler le Safe pour tout arrêter le temps de vérifier.` };
+    case "requested": return { urgent: true, text: head + `<b>Retrait demandé</b>\n${e.amount ? fmt(e.amount) : "Des fonds"} vers <code>${esc(short(e.dest))}</code>\nIl peut sortir ${inTime(e.readyAt, now, fr)} (${when(e.readyAt, fr)}).\n\n<b>Pas vous?</b> Touchez Annuler ci-dessous (gratuit et instantané)${WALLET_NETS.has(net) ? "." : ", ou Geler le Safe pour tout arrêter le temps de vérifier."}` };
     case "cancelled": return { text: head + `<b>Retrait annulé</b>${e.amount ? `\n${fmt(e.amount)} reste dans votre Safe.` : "\nLes fonds restent dans votre Safe."}` };
     case "sent": return { text: head + `<b>Retrait envoyé</b>\n${fmt(e.amount)} est sorti du Safe vers <code>${esc(short(e.dest))}</code>.` };
     case "sentAny": return { text: head + `<b>Des fonds sont sortis du Safe</b>\n${fmt(e.amount)} vers <code>${esc(short(e.dest))}</code>.` };
@@ -432,7 +435,7 @@ export function message(event, { net, owner, now = Math.floor(Date.now() / 1000)
     case "created": return { text: head + `<b>Safe créé</b>\nEcrin le surveille à partir de maintenant.` };
   }
   switch (e.type) {
-    case "requested": return { urgent: true, text: head + `<b>Withdrawal requested</b>\n${e.amount ? fmt(e.amount) : "Funds"} to <code>${esc(short(e.dest))}</code>\nIt can leave ${inTime(e.readyAt, now)} (${when(e.readyAt)}).\n\n<b>Not you?</b> Tap Cancel it below (free and instant), or Freeze Safe to stop everything while you look into it.` };
+    case "requested": return { urgent: true, text: head + `<b>Withdrawal requested</b>\n${e.amount ? fmt(e.amount) : "Funds"} to <code>${esc(short(e.dest))}</code>\nIt can leave ${inTime(e.readyAt, now)} (${when(e.readyAt)}).\n\n<b>Not you?</b> Tap Cancel it below (free and instant)${WALLET_NETS.has(net) ? "." : ", or Freeze Safe to stop everything while you look into it."}` };
     case "cancelled": return { text: head + `<b>Withdrawal cancelled</b>${e.amount ? `\n${fmt(e.amount)} stays in your Safe.` : "\nThe funds stay in your Safe."}` };
     case "sent": return { text: head + `<b>Withdrawal sent</b>\n${fmt(e.amount)} left the Safe to <code>${esc(short(e.dest))}</code>.` };
     case "sentAny": return { text: head + `<b>Funds left the Safe</b>\n${fmt(e.amount)} to <code>${esc(short(e.dest))}</code>.` };

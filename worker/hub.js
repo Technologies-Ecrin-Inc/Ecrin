@@ -6,7 +6,18 @@ import { CONFIG } from "../app/config.js";
 import { EVM_NETS, EVM_MAIN } from "../app/config-evm.js";
 // Every Safe contract alerts follow: the test networks', and the early-access ones on main networks (read only).
 const WATCH_EVM = { ...EVM_NETS, ...Object.fromEntries(Object.entries(EVM_MAIN).filter(([, n]) => n.address)) };
+// Tron: the Safe (EcrinVaultTron) logs the same events, and TronGrid answers the same JSON-RPC (eth_getLogs, eth_call).
+// Followed by the owner's address in hex; shown in Tron's T… form.
+const WATCH_TRON = Object.fromEntries(Object.entries({ tron: ["nile", "https://nile.trongrid.io/jsonrpc"], tronm: ["mainnet", "https://api.trongrid.io/jsonrpc"] })
+  .filter(([, [k]]) => TRON_DEPLOYED[k]?.hex).map(([net, [k, rpcUrl]]) => [net, { rpc: rpcUrl, address: TRON_DEPLOYED[k].hex, usdc: null, real: k === "mainnet" }]));
+/** A 0x… Ethereum-style address as Tron shows it (T…: base58check of 0x41 and the 20 bytes). */
+async function toTronAddr(hex) {
+  const b = Uint8Array.from([0x41, ...String(hex).replace(/^0x/, "").padStart(40, "0").match(/../g).map((x) => parseInt(x, 16))]);
+  const h1 = new Uint8Array(await crypto.subtle.digest("SHA-256", b)), h2 = new Uint8Array(await crypto.subtle.digest("SHA-256", h1));
+  return base58(Uint8Array.from([...b, ...h2.slice(0, 4)]));
+}
 import { SOL_USDC } from "../app/config-tokens.js";
+import { TRON_DEPLOYED } from "../app/deployments-tron.js";
 import { faucetSend } from "./faucet.js";
 import { relayRescue, relayFinish, relayAddress, checkRequest, RelayError } from "./relay.js";
 import { handlePrices } from "./prices.js";
@@ -157,6 +168,8 @@ export class AlertHub extends DurableObject {
       if (kind === "request") return head + (fr ? `Retrait demandé : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code>. Il pourra partir dans ${when(d.readyAt)}.\nCe n'est pas vous ? Annulez-le dans Ecrin.` : `Withdrawal requested: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code>. It can leave in ${when(d.readyAt)}.\nNot you? Cancel it in Ecrin.`);
       if (kind === "cancel") return head + (fr ? "Un retrait a été annulé. L'argent reste dans le Safe." : "A withdrawal was cancelled. The money stays in the Safe.");
       if (kind === "change") return head + (fr ? "Un changement de règle a été demandé. Il attend avant de s'appliquer.\nCe n'est pas vous ? Annulez-le dans Ecrin." : "A rule change was requested. It waits before it applies.\nNot you? Cancel it in Ecrin.");
+      if (kind === "sent") return head + (fr ? `Retrait libéré : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code> sort du Safe.` : `Withdrawal released: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code> is leaving the Safe.`);
+      if (kind === "trusted") return head + (fr ? `Envoyé à une adresse de confiance : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code>.` : `Sent to a trusted address: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code>.`);
       if (kind === "rescue") return head + (fr ? "Votre clé de récupération déplace tout vers un nouveau Safe." : "Your recovery key is moving everything to a new Safe.");
       return null;
     };
@@ -362,6 +375,7 @@ export class AlertHub extends DurableObject {
     if (!(net in NET_NAME)) return "Unknown network";
     if (isCoSafe(net)) return this.sql.exec("SELECT 1 FROM cosafes WHERE id = ?", `${net}:${owner}`).toArray().length ? null : "There's no Safe at this address";
     if (net in SUI_GQL) return SUI_ADDR.test(owner || "") && SUI_ADDR.test(vault || "") ? null : "That address isn't valid";
+    if (net in WATCH_TRON) return ETH_ADDR.test(owner || "") ? null : "That address isn't valid"; // the owner in hex (0x…)
     if (OWN_NETS.has(net)) return "Alerts for this network aren't open yet";
     if (net === "sol" ? !(SOL_ADDR.test(owner || "") && SOL_ADDR.test(vault || "")) : !ETH_ADDR.test(owner || "")) return "That address isn't valid";
     return null;
@@ -373,7 +387,7 @@ export class AlertHub extends DurableObject {
     const out = [];
     for (const t of list) {
       if (this.validVault(t.net, t.owner, t.vault)) continue;
-      t.owner = isEvm(t.net) || t.net in SUI_GQL ? t.owner.toLowerCase() : t.owner; if (t.net in SUI_GQL) t.vault = t.vault.toLowerCase();
+      t.owner = isEvm(t.net) || t.net in SUI_GQL || t.net in WATCH_TRON ? t.owner.toLowerCase() : t.owner; if (t.net in SUI_GQL) t.vault = t.vault.toLowerCase();
       if (!out.some((o) => (isEvm(o.net) && isEvm(t.net) ? true : o.net === t.net) && o.owner === t.owner && o.vault === t.vault)) out.push(t);
     }
     return out;
@@ -387,7 +401,7 @@ export class AlertHub extends DurableObject {
     this.sql.exec("DELETE FROM pending WHERE created < ?", now - 3600_000);
     if (this.sql.exec("SELECT COUNT(*) AS n FROM pending").one().n > 5000) return json({ error: "Too many requests right now. Try again in a minute." }, 429);
     const code = token(12);
-    this.sql.exec("INSERT INTO pending (code, net, owner, vault, created, lang, also) VALUES (?, ?, ?, ?, ?, ?, ?)", code, net, isEvm(net) || net in SUI_GQL ? owner.toLowerCase() : owner, net in SUI_GQL ? String(vault || "").toLowerCase() : vault || "", now, lang === "fr" ? "fr" : "en", JSON.stringify(this.targets(net, owner, vault, also).slice(1)));
+    this.sql.exec("INSERT INTO pending (code, net, owner, vault, created, lang, also) VALUES (?, ?, ?, ?, ?, ?, ?)", code, net, isEvm(net) || net in SUI_GQL || net in WATCH_TRON ? owner.toLowerCase() : owner, net in SUI_GQL ? String(vault || "").toLowerCase() : vault || "", now, lang === "fr" ? "fr" : "en", JSON.stringify(this.targets(net, owner, vault, also).slice(1)));
     let bot = this.get("bot");
     if (!bot) { const me = await this.tg("getMe", {}); bot = me.result?.username; if (!bot) return json({ error: "The Telegram bot isn't reachable." }, 503); this.set("bot", bot); }
     await this.ensureWebhook();
@@ -406,7 +420,7 @@ export class AlertHub extends DurableObject {
     if (bad) return json({ error: bad }, 400);
     email = String(email || "").trim().toLowerCase();
     if (!EMAIL.test(email)) return json({ error: "That email address doesn't look right." }, 400);
-    owner = isEvm(net) || net in SUI_GQL ? owner.toLowerCase() : owner; if (net in SUI_GQL) vault = String(vault || "").toLowerCase();
+    owner = isEvm(net) || net in SUI_GQL || net in WATCH_TRON ? owner.toLowerCase() : owner; if (net in SUI_GQL) vault = String(vault || "").toLowerCase();
     const all = this.targets(net, owner, vault, also);
     const have = (t) => this.sql.exec("SELECT confirmed, created FROM emails WHERE email = ? AND net = ? AND owner = ?", email, t.net, t.owner).toArray()[0];
     const todo = all.filter((t) => !have(t)?.confirmed);
@@ -669,6 +683,7 @@ export class AlertHub extends DurableObject {
     await this.tickSol(now).catch((e) => console.error("sol", e));
     for (const net of Object.keys(SUI_GQL)) await this.tickSui(net, now).catch((e) => console.error(net, e));
     for (const net of Object.keys(WATCH_EVM)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
+    for (const net of Object.keys(WATCH_TRON)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
     for (const net of Object.keys(WATCH_EVM)) await this.tickEvmV2(net, now).catch((e) => console.error(net, "v2", e));
     await this.tickRelay(now).catch((e) => console.error("relay", e));
   }
@@ -794,7 +809,7 @@ export class AlertHub extends DurableObject {
 
   /** Reads new contract events on one Ethereum-style network for the owners someone watches. */
   async tickEvm(net, now) {
-    const E = WATCH_EVM[net];
+    const E = WATCH_EVM[net] || WATCH_TRON[net], tron = net in WATCH_TRON;
     if (!E?.address) return;
     const head = parseInt(await rpc(E.rpc, "eth_blockNumber", []), 16) - 2; // a couple of confirmations
     const ck = net === "eth" ? "eth_cursor" : `cursor_${net}`;
@@ -809,6 +824,8 @@ export class AlertHub extends DurableObject {
         const d = decodeEvmLog(log, E.usdc);
         if (!d) continue;
         if (d.event.asset?.token) d.event.asset = await tokenAsset(E.rpc, d.event.asset); // its real symbol and decimals
+        const shown = tron ? await toTronAddr(d.owner) : d.owner; // what the alert shows (Tron: T…)
+        if (tron && d.event.dest) d.event.dest = await toTronAddr(d.event.dest);
         const key = `wd:${d.owner}:${d.event.id}`;
         // Remember queued amounts so a cancel can say how much stayed (ids are unique across coins).
         if (d.event.type === "requested") this.sql.exec("INSERT OR REPLACE INTO snaps (net, k, data) VALUES (?, ?, ?)", net, key, JSON.stringify(d.event));
@@ -816,7 +833,7 @@ export class AlertHub extends DurableObject {
           const q = this.sql.exec("SELECT data FROM snaps WHERE net = ? AND k = ?", net, key).toArray()[0];
           if (q) { Object.assign(d.event, { amount: JSON.parse(q.data).amount }); this.sql.exec("DELETE FROM snaps WHERE net = ? AND k = ?", net, key); }
         }
-        await this.notify(net, { col: "owner", val: d.owner }, (lang) => { const m = message(d.event, { net, owner: d.owner, now, lang }); return m && { text: m.text, links: alertLinks(d.event, net, SITE, d.owner, lang) }; });
+        await this.notify(net, { col: "owner", val: d.owner }, (lang) => { const m = message(d.event, { net, owner: shown, now, lang }); return m && { text: m.text, links: alertLinks(d.event, net, SITE, d.owner, lang) }; });
       }
     }
     this.set(ck, to);

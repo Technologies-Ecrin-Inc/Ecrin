@@ -524,9 +524,47 @@ async function refresh() {
   // Redraw only when something you can see changed: a rebuild every 15s for nothing makes the page jolt.
   let sig = Math.random(); try { sig = JSON.stringify([S.bal, S.vault, S.err, S.net, S.sel], (k, v) => (typeof v === "bigint" ? v.toString() : v && v.toBase58 ? v.toBase58() : v)); } catch (_) {}
   if (sig === S.refreshSig && !S.forceDraw) return; S.refreshSig = sig; S.forceDraw = false;
-  if (S.screen === "home") render();
-  if (S.panel) renderPanel();
+  if (S.screen === "home") bgDraw("root", () => S.screen === "home" && render());
+  if (S.panel) bgDraw("panel", () => S.panel && renderPanel());
 }
+
+// Background redraws (balances, prices, tokens arriving) never take what you're doing. While you type in a field, the
+// part of the screen holding it waits and redraws when you leave the field, so the text, cursor, dictation and accent
+// typing are untouched. Fields you typed in but left keep their text, and the control you were on keeps focus.
+const TEXT_FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), textarea, [contenteditable="true"]';
+const BG_LATER = new Map();
+function fieldSel(el) {
+  return el.tagName.toLowerCase() + ["data-act", "data-k", "data-d", "data-n", "data-p", "data-v", "data-m", "name", "id", "placeholder", "aria-label", "type"]
+    .map((a) => (el.hasAttribute(a) ? `[${a}="${CSS.escape(el.getAttribute(a))}"]` : "")).join("");
+}
+// A redraw keeps keyboard focus on the button you were on (a chart range, a switch, a tab), if it's still there.
+function keepFocus(box) {
+  const a = document.activeElement;
+  if (!a || a === document.body || !box.contains(a) || a.matches(TEXT_FIELD)) return () => {};
+  const sel = fieldSel(a), i = [...box.querySelectorAll(sel)].indexOf(a);
+  return () => { if (document.activeElement && document.activeElement !== document.body && box.contains(document.activeElement)) return; const b = box.querySelectorAll(sel)[i] || box.querySelector(sel); if (b && !b.disabled) b.focus({ preventScroll: true }); };
+}
+function bgDraw(which, draw) {
+  const box = document.getElementById(which), a = document.activeElement;
+  if (!box) return draw();
+  if (a && box.contains(a) && a.matches(TEXT_FIELD)) { BG_LATER.set(which, draw); return; }
+  const vals = [...box.querySelectorAll(TEXT_FIELD)].filter((f) => "value" in f && f.value !== f.defaultValue)
+    .map((f) => { const sel = fieldSel(f); return { sel, i: [...box.querySelectorAll(sel)].indexOf(f), v: f.value }; });
+  const foc = a && a !== document.body && box.contains(a) ? (() => { const sel = fieldSel(a); return { sel, i: [...box.querySelectorAll(sel)].indexOf(a) }; })() : null;
+  draw();
+  for (const x of vals) { const f = box.querySelectorAll(x.sel)[x.i]; if (f && f.value !== x.v && f.value === f.defaultValue) f.value = x.v; }
+  if (foc && (!document.activeElement || document.activeElement === document.body)) { const el = box.querySelectorAll(foc.sel)[foc.i]; if (el && !el.disabled) el.focus({ preventScroll: true }); }
+}
+// Leaving a field is often a tap on a button (Continue, Review): the waiting redraw runs only once that tap has landed,
+// so it can never swap the button out from under the finger.
+let bgDown = 0;
+document.addEventListener("pointerdown", () => { bgDown++; }, true);
+const bgFlush = () => setTimeout(() => {
+  if (!BG_LATER.size || bgDown > 0 || document.activeElement?.matches?.(TEXT_FIELD)) return;
+  const later = [...BG_LATER]; BG_LATER.clear(); for (const [w, d] of later) bgDraw(w, d);
+}, 60);
+for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { bgDown = Math.max(0, bgDown - 1); if (!bgDown) setTimeout(bgFlush, 0); }, true);
+document.addEventListener("focusout", bgFlush);
 
 // Prices come from CoinGecko first, then Binance, then Coinbase: if one is down or rate-limits us, the next answers.
 const SYM = { solana: "SOL", ethereum: "ETH", "polygon-ecosystem-token": "POL", binancecoin: "BNB", "avalanche-2": "AVAX", tron: "TRX", hyperliquid: "HYPE", sui: "SUI", bitcoin: "BTC", ripple: "XRP" };
@@ -583,17 +621,20 @@ async function spotPrices() {
   return out.solana ? out : null;
 }
 
-async function loadPrices() {
+// One price request at a time, shared by Home and the Safe, and one pending retry after a failure.
+let pricesBusy = null, pricesRetry = 0;
+function loadPrices() { return (pricesBusy ||= loadPricesNow().finally(() => { pricesBusy = null; })); }
+async function loadPricesNow() {
   if (S.mock) { S.prices = { solana: { usd: 172.4, usd_24h_change: 2.31 }, binancecoin: { usd: 612.5, usd_24h_change: 0.6 }, "avalanche-2": { usd: 28.4, usd_24h_change: -1.4 }, hyperliquid: { usd: 38.2, usd_24h_change: 3.1 }, tron: { usd: 0.24, usd_24h_change: 0.9 }, sui: { usd: 1.92, usd_24h_change: -2.1 }, ethereum: { usd: 3410, usd_24h_change: -0.84 }, "polygon-ecosystem-token": { usd: 0.42, usd_24h_change: 1.2 } }; if (S.screen === "home" && !S.mockDrawn) { S.mockDrawn = true; render(); } return loadSeries(); }
   const p = await spotPrices().catch(() => null);
-  if (p) { const was = JSON.stringify(S.prices); S.prices = { ...S.prices, ...p }; local.set({ prices: { at: Date.now(), p: S.prices } }); if (S.screen === "home" && JSON.stringify(S.prices) !== was) render(); checkPriceAlerts(); }
+  if (p) { const was = JSON.stringify(S.prices); S.prices = { ...S.prices, ...p }; local.set({ prices: { at: Date.now(), p: S.prices } }); if (S.screen === "home" && JSON.stringify(S.prices) !== was) bgDraw("root", () => S.screen === "home" && render()); checkPriceAlerts(); }
   await loadSeries();
   // No spot price anywhere: use the last point of the history instead.
   let filled = false;
   for (const cg of Object.keys(SYM)) { const h = S.series[`${cg}:${S.range}`]; if (!S.prices[cg]?.usd && h) { S.prices[cg] = { usd: h.pts[h.pts.length - 1][1] }; filled = true; } }
-  if (filled && S.screen === "home") render();
+  if (filled && S.screen === "home") bgDraw("root", () => S.screen === "home" && render());
   fillChanges();
-  if (!p) setTimeout(loadPrices, 30_000);
+  clearTimeout(pricesRetry); if (!p) pricesRetry = setTimeout(loadPrices, 30_000);
 }
 // A source without a 24h change (or a price taken from the chart) must not read as "+0.00%": work the change out
 // from the last day of prices instead. One fetch per coin every 10 minutes at most.
@@ -658,7 +699,7 @@ async function loadSeriesFor(cg) {
   if (!(pts?.length > 2)) return false;
   S.series[k] = { at: Date.now(), pts }; S.drawChart = true;
   try { const st = await local.get("series"); local.set({ series: { ...(st.series || {}), [k]: { at: Date.now(), pts: pts.length > 200 ? pts.filter((_, i) => i % Math.ceil(pts.length / 200) === 0 || i === pts.length - 1) : pts } } }); } catch (_) {}
-  if (S.screen === "home" && !S.scrubbing) render();
+  if (S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
   return true;
 }
 
@@ -1045,7 +1086,9 @@ let IOS_SW = null;
 function iosTick(n = 1) {
   if (!IOS_SW) { const l = document.createElement("label"); l.setAttribute("aria-hidden", "true"); l.style.cssText = "position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none";
     const i = document.createElement("input"); i.type = "checkbox"; i.setAttribute("switch", ""); i.tabIndex = -1; l.append(i); l.addEventListener("click", (e) => e.stopPropagation()); document.body.append(l); IOS_SW = l; }
-  IOS_SW.click(); if (n > 1) setTimeout(() => IOS_SW?.click(), 90);
+  // The tick must never take focus: the field you're typing in keeps it (and the keyboard stays up).
+  const tick = () => { const a = document.activeElement; IOS_SW?.click(); if (a && a !== document.body && a !== document.activeElement && a.isConnected) a.focus({ preventScroll: true }); else if (document.activeElement === IOS_SW?.firstChild) IOS_SW.firstChild.blur(); };
+  tick(); if (n > 1) setTimeout(tick, 90);
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest?.("[data-act]"); if (el?.disabled) return;
@@ -1131,7 +1174,7 @@ function render() {
   const html = ({ ready: readyView, loading: () => `<div class="splash boot"><div class="boot-mark">${BOOT_MARK}</div><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div></div>`, welcome, createPw, createPhrase, createVerify, importPhrase, unlock, home: homeView, approve: approveView })[S.screen]();
   S.homeSig = S.screen === "home" ? viewSig(html) : null;
   const bootM = !IS_EXT && S.screen !== "loading" ? root.querySelector(".boot-mark .wm-mark") : null, bootR = bootM?.getBoundingClientRect();
-  root.innerHTML = html;
+  const kf = root.dataset.shown === S.screen ? keepFocus(root) : () => {}; root.dataset.shown = S.screen; root.innerHTML = html; kf(); // same screen redrawn: focus stays put
   if (bootR?.width) bootMorph(bootM, bootR, root);
   translate(root, S.lang);
   if (FULL) for (const el of document.querySelectorAll(".fp-side, .fp-h")) if (el.dataset.lang !== S.lang) { translate(el, S.lang); el.dataset.lang = S.lang; }
@@ -1193,7 +1236,7 @@ function scrollWatch() {
 // Prices refresh every 30 seconds while the home screen is open.
 setInterval(() => { if (S.screen === "home" && !document.hidden && ACCT) loadPrices(); }, 30_000);
 // The Safe screen keeps itself current: every 30 s while it's open (never mid-transaction)
-setInterval(() => { if (document.hidden || !ACCT || S.panel?.p !== "vault" || S.panel?.step === "sending") return; Promise.allSettled([loadAll(), loadPrices()]); }, 30_000);
+setInterval(() => { if (document.hidden || !ACCT || S.panel?.p !== "vault" || S.panel?.step === "sending") return; Promise.allSettled([loadAll(), S.screen === "home" ? null : loadPrices()]); }, 30_000); // Home's own timer already loads prices
 // Balances stay fresh while the wallet is open, so money arriving shows (and animates) within seconds:
 // this network every 15 s, every network every minute, and straight away when you come back to the app.
 let polls = 0;
@@ -1952,7 +1995,7 @@ async function loadAllNow() {
   const { dev } = await local.get("dev"), acct = ACCT, mode = S.mode, keys = netKeys(), same = () => ACCT === acct && S.mode === mode;
   // Each network shows on the Safe screen the moment it answers; one that takes long is named as slow, never waited on.
   S.allWait = new Set(keys); S.allSlow = new Set();
-  let painting = 0; const repaint = () => { if (painting) return; painting = requestAnimationFrame(() => { painting = 0; if (same() && S.panel?.p === "vault") renderPanel(); }); };
+  let painting = 0; const repaint = () => { if (painting) return; painting = requestAnimationFrame(() => { painting = 0; if (same() && S.panel?.p === "vault") bgDraw("panel", () => S.panel?.p === "vault" && renderPanel()); }); };
   const slowT = setTimeout(() => { if (!same()) return; for (const k of S.allWait) S.allSlow.add(k); if (S.allSlow.size) repaint(); }, SLOW_MS);
   const arrive = (row) => { if (!same()) return; S.allWait.delete(row.k); S.allSlow.delete(row.k);
     if (!row.ok && (S.all || []).some((r) => r.k === row.k && r.ok)) { repaint(); return; } // keep what we had until the final sweep result
@@ -1979,9 +2022,9 @@ function finishAll(rows, acct, mode, dev) {
   if (ACCT !== acct || S.mode !== mode) return; // switched account or networks while this was loading
   S.all = rows; queueMicrotask(checkIncoming); saveSnap(rows); liveSync();
   loadExtras(dev).then(() => scanSafeToks(rows, dev));
-  if (S.panel?.p === "all") { S.panel.rows = rows; renderPanel(); }
-  if (S.panel?.p === "vault" || S.panel?.p === "rules" || S.panel?.p === "nets") renderPanel();
-  if (S.screen === "home" && !S.scrubbing) render();
+  if (S.panel?.p === "all") { S.panel.rows = rows; bgDraw("panel", () => S.panel?.p === "all" && renderPanel()); }
+  if (S.panel?.p === "vault" || S.panel?.p === "rules" || S.panel?.p === "nets") bgDraw("panel", () => ["vault", "rules", "nets"].includes(S.panel?.p) && renderPanel());
+  if (S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
   loadSeries();
 }
 
@@ -2019,11 +2062,11 @@ async function loadExtras(dev) {
   }));
   if (need.length) await local.set({ nftMeta: meta });
   S.nftMeta = meta;
-  if (S.screen === "home" && !S.scrubbing) render();
+  if (S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
   // What each token is worth (Mainnet), so its row shows a value like your other coins.
   bxPrices([...S.extra.filter((t) => !t.nft && !tokHidden(t) && BR_TOKNETS.includes(t.k)).map((t) => brTokId(t.k, t.mint)),
     ...(S.all || []).flatMap((r) => Object.values(r.v?.toks || {}).filter(() => BR_TOKNETS.includes(r.k)).map((t) => brTokId(r.k, t.addr)))]);
-  if (S.panel?.p === "xtok" || S.panel?.p === "nft") renderPanel();
+  if (S.panel?.p === "xtok" || S.panel?.p === "nft") bgDraw("panel", () => (S.panel?.p === "xtok" || S.panel?.p === "nft") && renderPanel());
   tokLogos();
   // tokens the Wallet holds are read in the Safe too: if the list grew, read the Safes again (once per change)
   const key = syncSafeToks(); if (S.mode === mode && key !== S.toksKey) { S.toksKey = key; refresh(); loadAll(); }
@@ -2492,7 +2535,7 @@ async function checkPending() {
   if (changed) { local.set({ pendingTx: S.pendingTx }); refresh(); loadActivity(); }
 }
 setInterval(() => { const P = S.panel; if (P?.step === "sending" && P.mo?.t0 && !P.moSlow && performance.now() - P.mo.t0 > 20500) { P.moSlow = true; patchPanel(); } }, 1000);
-setInterval(() => { if (!document.hidden && pendingNow().length) checkPending().then(() => { if (S.tab === "activity" && S.screen === "home" && !S.panel) render(); }); }, 6000);
+setInterval(() => { if (!document.hidden && pendingNow().length) checkPending().then(() => { if (S.tab === "activity" && S.screen === "home" && !S.panel) bgDraw("root", () => S.screen === "home" && !S.panel && render()); }); }, 6000);
 function pendingRows() {
   const list = pendingNow(); if (!list.length) return "";
   const t = Date.now();
@@ -2516,7 +2559,7 @@ function dur(s) { if (s <= 0) return "ready"; const d = Math.floor(s / 86400), h
 // ------------------------------------------------------------------ panels (slide over the home screen)
 
 /** Screens remember where you came from, like any major wallet: back returns to the exact previous screen. */
-function pushPanel(next) { const P = S.panel; if (P && P.p !== next && P.step !== "sending") { (S.pstack ||= []).push(P); if (S.pstack.length > 12) S.pstack.shift(); } }
+function pushPanel(next) { const P = S.panel; if (P && P.p !== next && P.step !== "sending") { P.backY = $("#panel .pane")?.scrollTop || 0; (S.pstack ||= []).push(P); if (S.pstack.length > 12) S.pstack.shift(); } }
 function openPanel(p, opts = {}) {
   if (STORE && ["swap", "bridge", "buy", "sell", "testcoins"].includes(p)) return;
   // One Swap for everything, like other wallets: any coin to any coin, on one network or across them. Jupiter's screen
@@ -2544,7 +2587,11 @@ function goBack() {
     S.panel = prev; if (prev.step === "done") prev.step = "form";
     if (prev.p === "earn") { prev.st = undefined; prev.mode = prev.mode === "stake" || prev.mode === "unstake" ? "home" : prev.mode; }
     if (wasDone || ["all", "vault", "rules"].includes(prev.p)) loadAll();
-    return renderPanel();
+    renderPanel();
+    // Back returns to the exact place you left: the same scroll position on the previous screen.
+    const y = prev.backY || 0; prev.backY = 0;
+    if (y) { const at = () => { const pane = $("#panel .pane"); if (pane && S.panel === prev) { pane.scrollTop = y; pane.classList.toggle("scrolled", pane.scrollTop > 6); } }; at(); requestAnimationFrame(at); }
+    return;
   }
   closePanel();
 }
@@ -2641,11 +2688,13 @@ function renderPanel(enter = false) {
   if (enter) { P.grow = S.grow || null; S.grow = null; }
   const grow = P.grow && performance.now() - (P.openedAt || 0) < 700 ? P.grow : null;
   const was = enter ? 0 : el.querySelector(".pane")?.scrollTop || 0;
+  const kf = enter ? () => {} : keepFocus(el); // a new screen starts fresh; a redraw of this one keeps focus
   el.innerHTML = `<div class="pane${was > 6 ? " scrolled" : ""}${enter || P.fresh ? " fresh" : ""}${since < 2300 ? " trace" : ""}${grow ? " grow" : ""}${SHEET_PANES.has(P.p) && !S.pstack?.length ? " as-sheet" : ""}" style="--tt:${-Math.round(since)}ms${grow ? `;--gx:${Math.round(grow.x)}px;--gy:${Math.round(grow.y)}px` : ""}">${SHEET_PANES.has(P.p) && !S.pstack?.length ? `<i class="sheet-grab pane-grab" data-sheet-grab aria-hidden="true"></i>` : ""}${body}</div>${sheetHTML(P)}`; translate(el, S.lang);
+  kf();
   el.classList.toggle("sheeted", SHEET_PANES.has(P.p) && !S.pstack?.length);
   if (enter) document.body.classList.toggle("grow-open", !!grow);
   P.fresh = false;
-  if (enter) requestAnimationFrame(() => { el.classList.add("in"); document.body.classList.add("stacked"); });
+  if (enter) requestAnimationFrame(() => { if (S.panel !== P) return; el.classList.add("in"); document.body.classList.add("stacked"); }); // closed before its first frame: stay closed
   bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el);
   // the top bar turns frosted once the page scrolls under it
   const pane = el.querySelector(".pane"); if (pane) { const sync = () => pane.classList.toggle("scrolled", pane.scrollTop > 6); pane.addEventListener("scroll", sync, { passive: true }); if (!(was > 6)) sync(); }
@@ -5308,7 +5357,13 @@ document.addEventListener("input", (e) => {
       if (nx) { haptic("light"); nx.click(); }
     }
   }, { passive: true });
-  document.addEventListener("touchcancel", () => { if (g?.kind === "back") reset(g.pane); g = null; }, { passive: true });
+  // An interrupted drag (a system gesture, a call, the app leaving the screen) puts the page or sheet back where it was,
+  // and the next drag starts clean.
+  const abort = () => { if (!g) return; const G = g; g = null;
+    if (G.kind === "back") reset(G.pane);
+    if (G.kind === "sheet" && G.el) { G.el.style.transition = "transform .28s cubic-bezier(.2, .8, .2, 1)"; G.el.style.transform = "translate3d(0, 0, 0)"; setTimeout(() => { G.el.style.transition = ""; G.el.style.transform = ""; }, 300); } };
+  document.addEventListener("touchcancel", abort, { passive: true });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) abort(); });
 })();
 
 // ------------------------------------------------------------------ the press: one feel for everything you can touch

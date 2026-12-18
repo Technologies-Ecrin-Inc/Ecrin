@@ -6327,3 +6327,7 @@ html:root[data-theme] #panel .rev-card > .warn-n { margin: 0 0 14px; }
 html:root[data-theme] #panel .mo-rc b:has(> .ib) { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; overflow-wrap: normal; }
 /* Safe: Rules sits the same distance under the coin list as every other section (it was 32 + 10 + 12 px) */
 html .sb .sb-list + .sb-rules { margin-top: 0; }
+/* Setup: "Later" / "Check later" sit right under the main button (the main button keeps the bottom) */
+.flow > .btn.xl + .btn.xl.later-btn { margin-top: 10px; }
+/* Setup screens on a short phone: the page scrolls; nothing in it is squeezed (buttons kept their 0 px height before) */
+#root .flow { overflow-y: auto; scrollbar-width: none; } #root .flow > * { flex-shrink: 0; }

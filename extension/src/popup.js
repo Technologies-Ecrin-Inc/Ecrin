@@ -1069,6 +1069,7 @@ function render() {
   root.dataset.screen = S.screen;
   if (S.screen === "home" && S.lastScreen !== "home") { S.homeT0 = performance.now(); S.homeSynced = false; } // arriving on home: the entrance plays once
   S.lastScreen = S.screen;
+  if (S.screen === "home" && S.backup && !S.backup.done && !S.bkAsked) setTimeout(bkNudge, 1200); // real coins, words not checked: ask
   if (FULL) document.documentElement.dataset.fpDash = S.screen === "home" && innerWidth >= 1100 ? "1" : "";
   if (FULL) document.documentElement.dataset.fpSetup = ["welcome", "createPw", "createPhrase", "createVerify", "importPhrase", "ready"].includes(S.screen) ? "1" : "";
   const html = ({ ready: readyView, loading: () => `<div class="splash boot"><div class="boot-mark">${BOOT_MARK}</div><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div></div>`, welcome, createPw, createPhrase, createVerify, importPhrase, unlock, home: homeView, approve: approveView })[S.screen]();
@@ -1403,6 +1404,7 @@ function createPhrase() {
     ${S.revealed ? `<button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="new">${I.copy}<span>Copy the 12 words</span></button>` : ""}
     <label class="tick"><input type="checkbox" data-tick ${S.wrote ? "checked" : ""}/><span>I wrote it down somewhere safe, offline</span></label>
     <button class="btn primary xl" data-act="to-verify" ${S.revealed && S.wrote ? "" : "disabled"}>Continue</button>
+    ${S.busy ? "" : `<button class="btn ghost xl later-btn ph-later" data-act="phrase-later">Later</button><p class="fine center">Your wallet works right away. Ecrin will ask you to save these words when your first coins arrive.</p>`}
   </div>`;
 }
 
@@ -3770,10 +3772,10 @@ async function phraseOfOpenWallet(main) {
   const a = curAcct(); if (a?.kind !== "phrase") return main;
   const m = await openKeys((await local.get("keysBox")).keysBox, main).catch(() => ({})); return m[a.id] || main;
 }
-function revealView() {
+function revealView(title = "Recovery phrase") {
   const P = S.panel, a = curAcct(), own = a?.kind === "phrase", key = a?.kind === "key";
   if (P.words) return `${phead(own ? `Recovery phrase of ${esc(a.name)}` : "Recovery phrase")}<p class="sub pad">${own ? `These 12 words are ${esc(a.name)}'s own, separate from your Ecrin recovery phrase${a.i ? ` (it is account ${a.i + 1} of this phrase)` : ""}. ` : key ? `${esc(a.name)} is an imported private key: it is not in this phrase. Its backup is the key itself (Export private key). ` : ""}Never type these anywhere but a wallet you trust. Ecrin will never ask for them.</p>${wordsTag("phrase")}<div class="phrase k-phrase shown">${P.words.split(" ").map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}</div><button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="panel">${I.copy}<span>Copy the 12 words</span></button>`;
-  return `${phead("Recovery phrase")}<form class="stack pad" data-form="reveal"><p class="sub">Enter your password to see your 12 words. Make sure nobody can see your screen.</p>${S.bio ? `<button type="button" class="btn primary bio-btn" data-act="reveal-bio">${I.face}Show with ${bioName()}</button><p class="or">or use your password</p>` : ""}<label class="fld"><span>Password</span><input name="pw" type="password" autofocus required/></label><p class="err" data-err></p><button class="btn primary xl">Show</button></form>`;
+  return `${phead(title)}<form class="stack pad" data-form="reveal"><p class="sub">Enter your password to see your 12 words. Make sure nobody can see your screen.</p>${S.bio ? `<button type="button" class="btn primary bio-btn" data-act="reveal-bio">${I.face}Show with ${bioName()}</button><p class="or">or use your password</p>` : ""}<label class="fld"><span>Password</span><input name="pw" type="password" autofocus required/></label><p class="err" data-err></p><button class="btn primary xl">Show</button></form>`;
 }
 
 // ------------------------------------------------------------------ actions
@@ -4493,8 +4495,19 @@ const actions = {
   "upd-go": () => { if (globalThis.ECRIN_WEB) location.reload(); else window.open("https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd", "_blank"); },
   "bk-later": async () => {
     const wa = wbkDue(); if (wa) { S.wbk = { ...S.wbk, [wa.id]: { ...S.wbk[wa.id], at: Date.now() } }; await local.set({ wbk: S.wbk }); return render(); }
+    if (S.backup?.skipped) { S.bkHide = true; return render(); } // hidden until Ecrin opens again
     S.backup = { ...S.backup, at: Date.now(), later: Date.now() }; await local.set({ backup: S.backup }); render();
   },
+  "bk-to-check": () => { const P = S.panel; if (!P.words || !P.wrote) return; P.quiz = wordQuiz(P.words.split(" ")); P.quizErr = false; renderPanel(); },
+  "bk-pick": (el) => { const P = S.panel, q = P.quiz?.find((x) => !x.ok); if (!q) return; if (el.dataset.w === P.words.split(" ")[q.i]) { q.ok = true; P.quizErr = false; haptic("select"); } else { P.quizErr = true; haptic("error"); } renderPanel(); },
+  "bk-done": async () => { const P = S.panel; if (!P.quiz || P.quiz.some((x) => !x.ok)) return;
+    S.backup = { ...S.backup, done: true }; P.words = null; await local.set({ backup: S.backup }); closePanel(); render(); haptic("success"); toast("Your recovery phrase is saved. Keep that paper safe.", "win"); },
+  // Later on the words screen at setup: the wallet opens now; the words are shown and checked when real coins arrive.
+  "phrase-later": async () => {
+    const c = await choose({ icon: I.shield, title: "Save them before money arrives", text: careP("Your wallet works now. These 12 words are the only way back into it if this phone is lost or broken. When your first coins arrive, Ecrin will ask you to write them down and check them."), safe: "Write them now", go: "Later", fine: "You can also do it any time in Settings, Recovery phrase." });
+    if (c !== "go") return;
+    S.busy = true; render(); await saveWallet(S.phrase, S.pw); await local.set({ backup: { at: Date.now(), done: false, skipped: true } });
+    S.busy = false; S.phrase = S.pw = null; S.revealed = S.wrote = false; S.offerBio = true; home(); },
   "bk-check": async () => {
     const wa = wbkDue(), { phrase } = await session.get("phrase");
     const own = wa ? (await openKeys((await local.get("keysBox")).keysBox, phrase).catch(() => ({})))[wa.id] : null;
@@ -4660,7 +4673,7 @@ const actions = {
   // Copying the 12 words: some people keep an encrypted copy in a password manager. The clipboard is emptied after
   // 60 s (if it still holds the phrase and Ecrin is still open), so the words don't linger for other apps to read.
   "copy-phrase": async (el) => {
-    const src = el.dataset.src, w = src === "new" ? S.phrase : src === "np" ? S.panel?.ph : S.panel?.words;
+    const src = el.dataset.src, w = src === "new" ? S.phrase : src === "np" ? S.panel?.ph : S.panel?.words; // "bk": the backup flow's words
     if (!w) return;
     try { await navigator.clipboard.writeText(w); } catch (_) { return toast("Couldn't copy", "err"); }
     const t = el.querySelector("span"); el.classList.add("ok"); t.textContent = "Copied · clears in 60 s"; navigator.vibrate?.(8);
@@ -5132,6 +5145,7 @@ document.addEventListener("input", (e) => {
   else if (t.matches("[data-bugwho]")) S.panel.who = t.value;
   else if (t.matches("[data-wdto]")) { S.panel.to = t.value; const ok = !t.value.trim() || !!ENG?.isAddress(t.value.trim()); t.closest(".fld")?.classList.toggle("bad-in", !ok); }
   else if (t.matches("[data-npwrote]")) { S.panel.wrote = t.checked; const b = $("#panel [data-act='acct-import-phrase']"); if (b) b.disabled = !(S.panel.shown && S.panel.wrote); }
+  else if (t.matches("[data-bkwrote]")) { S.panel.wrote = t.checked; renderPanel(); }
   else if (t.matches("[data-tick]")) { S.wrote = t.checked; const b = $("#root [data-act='to-verify']"); if (b) b.disabled = !(S.revealed && S.wrote); else render(); }
   else if (t.name === "pw" && t.closest("form")?.querySelector("[data-meter]")) { const m = t.closest("form").querySelector("[data-meter]"); m.dataset.s = strength(t.value); }
 });
@@ -6051,6 +6065,19 @@ async function loadBackup() { const o = await local.get(["backup", "wbk"]); S.ba
 // Wallets made inside Ecrin (their own 12 words) get their own backup check, a day after they are created.
 const WBK_DAYS = 1;
 const wbkDue = () => { const a = curAcct(), b = a?.kind === "phrase" ? S.wbk?.[a.id] : null; return b && !b.done && Date.now() - b.at >= WBK_DAYS * 86400_000 ? a : null; };
+/** Real money in this wallet (a Mainnet balance, Wallet or Safe): test coins don't count. */
+const realFunded = () => { const w = worth(); return !!w.ready && (w.items || []).some((i) => i.real && (i.chq || 0) + (i.sav || 0) > 0); };
+/** Once per opening, when real coins are in a wallet whose words aren't saved and checked: ask now, in a sheet. */
+async function bkNudge() {
+  const b = S.backup;
+  if (S.bkAsked || !b || b.done || S.panel || S.screen !== "home" || !realFunded()) return;
+  S.bkAsked = true;
+  const first = !b.asked; S.backup = { ...b, asked: true }; await local.set({ backup: S.backup });
+  const c = b.skipped
+    ? await choose({ icon: I.shield, title: first ? "Your first coins are here" : "Save your recovery phrase", text: careP(first ? "Coins just arrived in your wallet. Now is the time to save your 12 words: without them, a lost phone means lost coins. It takes about a minute." : "There are coins in this wallet, and your 12 words aren't saved yet. Without them, a lost phone means lost coins. It takes about a minute."), safe: "Save my words", go: "Not now", fine: "Ecrin asks again each time you open it, until your words are checked." })
+    : await choose({ icon: I.shield, title: "Check your recovery phrase", text: careP("There are coins in this wallet now. Take 20 seconds to check your 12 words are written down correctly."), safe: "Check my words", go: "Not now", fine: "Ecrin asks again each time you open it, until your words are checked." });
+  if (c === "safe" && S.screen === "home") openPanel("backup");
+}
 function backupCard() {
   const wa = wbkDue();
   if (wa) return `<div class="bk"><span class="bk-ic">${I.shield}</span><span class="bk-t"><b>Check ${esc(wa.name)}'s backup</b><small>This wallet has its own 12 words. Make sure they are written down correctly. It takes 20 seconds.</small></span>
@@ -6058,13 +6085,41 @@ function backupCard() {
   // Due after a few days, or as soon as there's money in the wallet (that's when losing the 12 words starts to cost),
   // unless "Later" was tapped in the last day.
   const b = S.backup; if (!b || b.done) return "";
+  // Words never shown (Later at setup): the card is there whenever real coins are, until the words are saved.
+  if (b.skipped) return realFunded() && !S.bkHide ? `<div class="bk"><span class="bk-ic">${I.shield}</span><span class="bk-t"><b>Save your recovery phrase</b><small>There are coins in this wallet now. Write your 12 words down and check them. It takes about a minute.</small></span>
+    <span class="bk-a"><button class="btn sm primary" data-act="panel" data-p="backup">Save</button><button class="btn sm" data-act="bk-later">Later</button></span></div>` : "";
   const w = worth(), funded = !!w.ready && (!!w.total || !!(w.items || []).length);
   if (Date.now() - b.at < BK_DAYS * 86400_000 && !(funded && Date.now() - (b.later || 0) > 86400_000)) return "";
   return `<div class="bk"><span class="bk-ic">${I.shield}</span><span class="bk-t"><b>Check your backup</b><small>Make sure your 12 words are written down correctly. It takes 20 seconds.</small></span>
     <span class="bk-a"><button class="btn sm primary" data-act="panel" data-p="backup">Check</button><button class="btn sm" data-act="bk-later">Later</button></span></div>`;
 }
+/** A backup whose words were never shown (Later at setup): unlock, show the 12 words, then the same word check as setup. */
+function backupNewView() {
+  const P = S.panel;
+  if (!P.words) return revealView("Save your recovery phrase");
+  const words = P.words.split(" ");
+  if (!P.quiz) return `${phead("Save your recovery phrase")}<div class="stack pad bk-flow">
+    <p class="sub">Write these 12 words on paper, in order. Keep the paper somewhere safe, offline.</p>
+    ${wordsTag("phrase")}<div class="phrase k-phrase shown">${words.map((w, i) => `<span><i>${i + 1}</i>${esc(w)}</span>`).join("")}</div>
+    <button type="button" class="btn ph-copy" data-act="copy-phrase" data-src="bk">${I.copy}<span>Copy the 12 words</span></button>
+    <label class="tick"><input type="checkbox" data-bkwrote ${P.wrote ? "checked" : ""}/><span>I wrote it down somewhere safe, offline</span></label></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="bk-to-check" ${P.wrote ? "" : "disabled"}>Continue</button></div>`;
+  const q = P.quiz.find((x) => !x.ok) || null;
+  return `${phead("Check your words")}<div class="stack pad bk-flow">
+    <p class="sub">Pick the right word for each number. This proves your copy is complete.</p>
+    <div class="quiz">${P.quiz.map((x) => `<span class="qz ${x.ok ? "ok" : x === q ? "now" : ""}"><i>#${x.i + 1}</i>${x.ok ? esc(words[x.i]) : "—"}</span>`).join("")}</div>
+    ${q ? `<div class="choices">${q.opts.map((w) => `<button class="choice" data-act="bk-pick" data-w="${esc(w)}">${esc(w)}</button>`).join("")}</div>` : `<div class="allset">${I.check}<b>All correct</b></div>`}
+    <p class="err">${P.quizErr ? "Not that one. Check your paper." : ""}</p></div>
+    <div class="pfoot"><button class="btn primary xl" data-act="bk-done" ${q ? "disabled" : ""}>Done</button></div>`;
+}
+/** Three numbers to check, each with six choices (the right word and five others). */
+function wordQuiz(words) {
+  const idx = []; while (idx.length < 3) { const i = Math.floor(Math.random() * 12); if (!idx.includes(i)) idx.push(i); }
+  return idx.sort((a, b) => a - b).map((i) => { const o = new Set([words[i]]); while (o.size < 6) o.add(WORDS[Math.floor(Math.random() * WORDS.length)]); return { i, ok: false, opts: [...o].sort(() => Math.random() - 0.5) }; });
+}
 function backupView() {
   const P = S.panel;
+  if (!wbkDue() && S.backup?.skipped) return backupNewView();
   if (!P.ask) { const a = new Set(); while (a.size < 3) a.add(Math.floor(Math.random() * 12)); P.ask = [...a].sort((x, y) => x - y); }
   const wa = wbkDue();
   return `${phead(wa ? `Check ${esc(wa.name)}'s backup` : "Check your backup")}

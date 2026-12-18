@@ -809,3 +809,28 @@ FR_RE.push([/^Next one leaves (.+)$/, "Prochain départ $1"]);
 Object.assign(FR, { "Your Safe on all networks": "Votre Safe sur tous les réseaux" });
 Object.assign(FR, { "Choose a coin": "Choisir une crypto", "The Safe isn't on this network yet. Nothing was sent.": "Le Safe n'est pas encore sur ce réseau. Rien n'a été envoyé.", "The Safe isn't available on this network yet.": "Le Safe n'est pas encore disponible sur ce réseau." });
 FR_RE.push([/^The Safe isn't on (.+) yet\. Nothing was sent\.$/, "Le Safe n'est pas encore sur $1. Rien n'a été envoyé."], [/^Your Safe works on (.+)\. Choose a coin there to protect it\. Nothing was moved\.$/, "Votre Safe fonctionne sur $1. Choisissez une crypto sur l'un de ces réseaux pour la protéger. Rien n'a été déplacé."]);
+
+// ---- 0.30.128: recovery phrase "Later" at setup, saved and checked when real coins arrive; setup gaps
+Object.assign(FR, {
+  "Your recovery phrase": "Votre phrase de récupération",
+  "These 12 words are your wallet. Write them on paper, in order. Anyone who has them can spend your Wallet at once; your Safe still makes them wait.": "Ces 12 mots sont votre portefeuille. Écrivez-les sur papier, dans l'ordre. Quiconque les a peut dépenser votre Portefeuille tout de suite; votre Safe le fait quand même attendre.",
+  "Tap to reveal": "Touchez pour afficher", "Make sure nobody can see your screen": "Assurez-vous que personne ne voit votre écran",
+  "I wrote it down somewhere safe, offline": "Je l'ai écrite en lieu sûr, hors ligne",
+  "Pick the right word for each number. This proves your copy is complete.": "Choisissez le bon mot pour chaque numéro. Ça prouve que votre copie est complète.",
+  "Your wallet works right away. Ecrin will ask you to save these words when your first coins arrive.": "Votre portefeuille fonctionne tout de suite. Ecrin vous demandera de noter ces mots à l'arrivée de vos premières cryptos.",
+  "Save them before money arrives": "Notez-les avant l'arrivée de l'argent",
+  "Your wallet works now. These 12 words are the only way back into it if this phone is lost or broken. When your first coins arrive, Ecrin will ask you to write them down and check them.": "Votre portefeuille fonctionne déjà. Ces 12 mots sont le seul moyen d'y revenir si ce téléphone est perdu ou brisé. À l'arrivée de vos premières cryptos, Ecrin vous demandera de les noter et de les vérifier.",
+  "Write them now": "Les noter maintenant", "You can also do it any time in Settings, Recovery phrase.": "Vous pouvez aussi le faire à tout moment dans Réglages, Phrase de récupération.",
+  "Your first coins are here": "Vos premières cryptos sont arrivées",
+  "Coins just arrived in your wallet. Now is the time to save your 12 words: without them, a lost phone means lost coins. It takes about a minute.": "Des cryptos viennent d'arriver dans votre portefeuille. C'est le moment de noter vos 12 mots : sans eux, un téléphone perdu veut dire des cryptos perdues. Ça prend environ une minute.",
+  "There are coins in this wallet, and your 12 words aren't saved yet. Without them, a lost phone means lost coins. It takes about a minute.": "Il y a des cryptos dans ce portefeuille, et vos 12 mots ne sont pas encore notés. Sans eux, un téléphone perdu veut dire des cryptos perdues. Ça prend environ une minute.",
+  "Save my words": "Noter mes mots", "Check my words": "Vérifier mes mots",
+  "Ecrin asks again each time you open it, until your words are checked.": "Ecrin vous le redemande à chaque ouverture, jusqu'à ce que vos mots soient vérifiés.",
+  "Check your recovery phrase": "Vérifiez votre phrase de récupération",
+  "There are coins in this wallet now. Take 20 seconds to check your 12 words are written down correctly.": "Il y a maintenant des cryptos dans ce portefeuille. Prenez 20 secondes pour vérifier que vos 12 mots sont bien notés.",
+  "Save your recovery phrase": "Notez votre phrase de récupération",
+  "Write these 12 words on paper, in order. Keep the paper somewhere safe, offline.": "Écrivez ces 12 mots sur papier, dans l'ordre. Gardez le papier en lieu sûr, hors ligne.",
+  "There are coins in this wallet now. Write your 12 words down and check them. It takes about a minute.": "Il y a maintenant des cryptos dans ce portefeuille. Notez vos 12 mots et vérifiez-les. Ça prend environ une minute.",
+  "Your recovery phrase is saved. Keep that paper safe.": "Votre phrase de récupération est notée. Gardez ce papier en lieu sûr.",
+  "Your recovery phrase is saved": "Votre phrase de récupération est notée", "Keep that paper safe.": "Gardez ce papier en lieu sûr.", "Keep that paper safe": "Gardez ce papier en lieu sûr",
+});

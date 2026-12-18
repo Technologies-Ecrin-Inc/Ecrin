@@ -6333,6 +6333,28 @@ html .sb .sb-list + .sb-rules { margin-top: 0; }
 #root .flow { overflow-y: auto; scrollbar-width: none; } #root .flow > * { flex-shrink: 0; }
 /* A token outside the main coins in the Safe's leaving rows: its first letter on the neutral diamond */
 .sq-mk .sq-l { display: grid; place-items: center; width: 100%; height: 100%; font: 600 16px/1 var(--font); color: #fff; }
+/* Face ID (0.30.131): a still diamond, one light gliding round its edge, a breathing gem. Everything that moves is a
+   rotation, a scale or a fade, which the phone's graphics chip draws by itself: smooth while the wallet opens its keys. */
+.bio-scr.bs3 .lk-dia .lk-full { opacity: 0; stroke-dasharray: none !important; animation: none !important; transition: opacity .32s cubic-bezier(.3, .1, .1, 1); }
+.bio-scr.bs3.ok .lk-dia .lk-full { opacity: 1; }
+.bs3-orbit { position: absolute; inset: 0; pointer-events: none; transition: opacity .25s ease;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 220'%3E%3Cdefs%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='4'/%3E%3C/filter%3E%3C/defs%3E%3Cpolygon points='110,20.32 186,110 110,199.68 34,110' fill='none' stroke='white' stroke-opacity='.5' stroke-width='16' stroke-linejoin='round' filter='url(%23b)'/%3E%3Cpolygon points='110,20.32 186,110 110,199.68 34,110' fill='none' stroke='white' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 220'%3E%3Cdefs%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='4'/%3E%3C/filter%3E%3C/defs%3E%3Cpolygon points='110,20.32 186,110 110,199.68 34,110' fill='none' stroke='white' stroke-opacity='.5' stroke-width='16' stroke-linejoin='round' filter='url(%23b)'/%3E%3Cpolygon points='110,20.32 186,110 110,199.68 34,110' fill='none' stroke='white' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.bs3-orbit i { position: absolute; inset: -12%; border-radius: 50%; will-change: transform; animation: bs3-spin 1.8s linear infinite;
+  background: conic-gradient(from 0deg, transparent 0 66%, rgba(125, 151, 255, .35) 80%, #b6c6ff 94%, #fff 96.5%, transparent 97.5%); }
+@keyframes bs3-spin { to { transform: rotate(1turn); } }
+.bs3-gem { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 3px; background: var(--ink, #f2f3f7);
+  transform: scaleY(1.18) rotate(45deg); will-change: transform, opacity; animation: bs3-breathe 2.4s ease-in-out infinite; }
+@keyframes bs3-breathe { 0%, 100% { transform: scaleY(1.18) rotate(45deg) scale(1); opacity: 1; } 50% { transform: scaleY(1.18) rotate(45deg) scale(.9); opacity: .82; } }
+.bio-scr.bs3.ok .bs3-orbit { opacity: 0; }
+.bio-scr.bs3.ok .bs3-gem { animation: bs3-settle .5s cubic-bezier(.2, 1.3, .3, 1) both; }
+@keyframes bs3-settle { 0% { transform: scaleY(1.18) rotate(45deg) scale(.92); } 55% { transform: scaleY(1.18) rotate(45deg) scale(1.16); } 100% { transform: scaleY(1.18) rotate(45deg) scale(1.08); } }
+.bs3-chk { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+html:root[data-theme="light"] .bs3-gem { background: #2f5bff; }
+html:root[data-theme="light"] .bs3-orbit i { background: conic-gradient(from 0deg, transparent 0 66%, rgba(47, 91, 255, .25) 80%, #2f5bff 94%, #6f8dff 96.5%, transparent 97.5%); }
+@media (prefers-reduced-motion: reduce) { .bs3-orbit { display: none; } .bs3-gem, .bio-scr.bs3.ok .bs3-gem { animation: none; } }
+/* A token page with no market (test networks) or no price yet: one quiet line where the chart would be */
+.tk-nomkt { margin: 18px 0 8px; padding: 18px 0; text-align: center; font-size: 14.5px; color: var(--muted); border-top: 1px solid var(--line, rgba(127, 127, 127, .14)); border-bottom: 1px solid var(--line, rgba(127, 127, 127, .14)); }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

@@ -1493,13 +1493,14 @@ function unlock() {
     const ok = S.bioBusy === "ok", R = (c, x, r, k) => `<rect class="${c}" x="${x}" y="${x}" width="${220 - 2 * x}" height="${220 - 2 * x}" rx="${r}" pathLength="100"${k ? ` style="${k}"` : ""}/>`;
     document.activeElement?.blur?.(); // no keyboard behind Face ID
     const top = S.bioTop ??= Math.round(Math.max(screen.height, innerHeight) * 0.3); // fixed spot, measured once: never moves with the keyboard or system sheets
-    // the same Ecrin diamond as the password screen: light racing round its outline while the phone checks, the gem
-    // pulsing at its centre; on success the outline closes, the gem pops and a check draws on it
+    // the same Ecrin diamond as the password screen, kept still; one soft light glides round its edge and the gem breathes
+    // while the phone checks. Only rotation, scale and fade move (the phone's graphics chip draws them on its own), so it
+    // stays smooth while the keys are being opened. On success the outline lights up, the gem settles, a check draws.
     const K = (r) => [[110, 110 - r * 1.18], [110 + r, 110], [110, 110 + r * 1.18], [110 - r, 110]].map((q) => q.join(",")).join(" "), D = (c, r) => `<polygon class="${c}" points="${K(r)}" pathLength="100"/>`;
-    return `<div class="bio-scr bs2${ok ? " ok" : ""}" style="--bt:${top}px"><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
-      <div class="bs-stage"><svg class="lk-lz bs-lz" viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="lkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6c4ff"/><stop offset=".5" stop-color="#4b74ff"/><stop offset="1" stop-color="#00c8ff"/></linearGradient></defs>
-        <g class="lk-dia">${D("lk-base", 76)}${D("lk-run", 76)}${D("lk-full", 76)}<polygon class="lk-gemc" points="${K(31)}"/>${ok ? `<path class="bs-chk" d="M98 111l8.5 8.5L123 102" pathLength="1"/>` : ""}</g></svg>
-        <span class="bs-scan"></span></div>
+    return `<div class="bio-scr bs2 bs3${ok ? " ok" : ""}" style="--bt:${top}px"><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+      <div class="bs-stage"><svg class="lk-lz bs-lz" viewBox="0 0 220 220" aria-hidden="true"><g class="lk-dia">${D("lk-base", 76)}${D("lk-full", 76)}</g></svg>
+        <span class="bs3-orbit" aria-hidden="true"><i></i></span><span class="bs3-gem" aria-hidden="true"></span>
+        ${ok ? `<svg class="bs3-chk" viewBox="0 0 220 220" aria-hidden="true"><path class="bs-chk" d="M98 111l8.5 8.5L123 102" pathLength="1"/></svg>` : ""}</div>
       <p class="bs-t">${ok ? "Unlocked" : `Unlocking with ${bioName()}`}</p></div>`;
   }
   const las = S.lockInfo?.accts?.length ? S.lockInfo.accts : S.lockInfo ? DEF_ACCTS : [], la = las.find((x) => x.id === S.lockInfo?.acctSel) || las[0];
@@ -4107,7 +4108,7 @@ const actions = {
   perms: () => { openPanel("perms"); loadPerms(); },
   xtok: (el) => { const t = (S.extra || []).find((x) => x.mint === el.dataset.m && x.k === el.dataset.n);
     // Any token held on a real network (Chainlink, ARB...) gets the same page as the main coins; NFTs and test tokens keep the plain one.
-    if (!t || t.nft || !NETS[t.k]?.real) return openPanel("xtok", { m: el.dataset.m, n: el.dataset.n });
+    if (!t || t.nft) return openPanel("xtok", { m: el.dataset.m, n: el.dataset.n }); // collectibles keep their own page
     openTokPage(t); },
   nft: (el) => { const t = (S.extra || []).find((x) => x.mint === el.dataset.m); if (t) openPanel("nft", { m: t.mint, n: t.k }); },
   "tog-hidden": () => { S.showHid = !S.showHid; render(); },
@@ -7016,9 +7017,11 @@ async function openTokPage(t) {
   const c = ix.find((x) => String(x.on?.[t.k]?.[0] || "").toLowerCase() === lc);
   openPanel("tok", { u: String(t.symbol || c?.s || "?").slice(0, 12), n: t.k, name: c?.n || tokName(t), thumb: c?.l || S.nftMeta?.[t.mint]?.img || null, x: { k: t.k, mint: String(t.mint) } });
   const P = S.panel;
+  if (!NETS[t.k]?.real) { P.noMkt = true; return renderPanel(); } // test networks: no market, no price to look up
   try {
     const j = await getJSON(`https://ecrinprotocol.app/api/coin-by-contract?net=${t.k}&addr=${encodeURIComponent(t.mint)}`);
-    if (S.panel !== P || !j?.found || !/^[a-z0-9-]+$/.test(j.id || "")) return;
+    if (S.panel !== P) return;
+    if (!j?.found || !/^[a-z0-9-]+$/.test(j.id || "")) { if (tokUsd(`tok:${String(t.mint).toLowerCase()}`, t.k) == null) { P.noPx = true; renderPanel(); } return; }
     P.cg = j.id; P.thumb ||= j.image; P.about = j.about || "";
     if (j.image && safeImg(j.image)) { S.tokLogos = { ...(S.tokLogos || {}), [`${t.k}:${String(t.mint).toLowerCase()}`]: safeImg(j.image) }; local.set({ tokLogos: S.tokLogos }); }
     S.prices[j.id] = { ...(S.prices[j.id] || {}), ...(j.usd != null ? { usd: j.usd } : {}), usd_24h_change: j.usd_24h_change, usd_market_cap: j.usd_market_cap, usd_24h_vol: j.usd_24h_vol };
@@ -7079,12 +7082,13 @@ function tokenView() {
     <div class="tk-top">${icon}<span><b>${esc(name)}</b>${onNets.length > 1 ? `<small class="tk-sub2">${esc(P.u)} · ${netBtn}</small>` : `<small>${esc(P.u)}${nets.length ? ` · ${esc(nets.join(", "))}` : ""}</small>`}</span>${netPick}</div>
     <div class="tk-px" data-tkpx>${px != null ? fig(P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</div>
     <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${Math.abs(pc).toFixed(2)}%) <span>${rl}</span>` : "&nbsp;"}</div>
-    ${chart}${ranges}
+    ${P.x && !v && (P.noMkt || P.noPx) ? `<p class="tk-nomkt">${NETS[P.x.k]?.real ? "No price yet" : "No market price on test networks"}</p>` : `${chart}${ranges}`}
     <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ...(P.x && !tokSafeOk(P.x.k, P.x.mint) ? [] : [["protect", "Protect", I.protect]])].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
-    <div class="tk-bal"><span class="lbl">Your balance</span><b>${S.hide ? "••••" : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
+    <div class="tk-bal"><span class="lbl">Your balance</span><b>${S.hide ? "••••" : P.x && px == null ? `${esc(n(tot.amt, 6))} <small>${esc(P.u)}</small>` : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
       ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}` : ""}</div>
     ${paOk() && P.cg && P.u !== "USDC" && px ? paBlock(P, px) : ""}
     ${list.length > 1 ? `<div class="list-h"><b>By network</b><span></span></div><section class="list">${list.map((i) => `<div class="arow">${coin(i.k)}<span class="ar-t"><b>${esc(nname(NETS[i.k]))}</b><small>${i.sav ? `<span class="tk-sv">${I.lock}${mask(n(i.sav, i.dec))} in Safe${i.stk ? ` · ${mask(n(i.stk, i.dec))} staked` : ""}</span>` : "Wallet"}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></div>`).join("")}</section>` : ""}
+    <div class="tk-mkt"${P.x && px == null ? " hidden" : ""}>
     <div class="list-h"><b>Market</b><span></span></div>
     <div class="tk-stats">
       <div><span>Price</span><b>${px != null ? (P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</b></div>
@@ -7092,6 +7096,7 @@ function tokenView() {
       ${pr.usd_market_cap && pr.usd_24h_vol ? `<div><span>Market cap</span><b>${big(pr.usd_market_cap)}</b></div><div><span>24h volume</span><b>${big(pr.usd_24h_vol)}</b></div>` : ""}
       <div><span>You hold</span><b>${mask(money(tot.usd))}</b></div>
       <div><span>In your Safe</span><b>${tot.amt ? savPct + "%" : "—"}</b></div>
+    </div>
     </div>
     ${acts.length ? `<div class="list-h"><b>Activity</b><span></span></div><div class="tab-body"><section class="list">${actRows(acts).replace(/<div class="act-day">[^<]*<\/div>/g, "")}</section></div>` : ""}
     <div class="list-h"><b>About ${esc(name)}</b><span></span></div>

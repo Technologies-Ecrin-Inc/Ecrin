@@ -5087,19 +5087,32 @@ async function saveWallet(phrase, pw) {
   await useAccount(phrase); await touch();
 }
 
+// A confirming gesture acts only on what was on screen when it began: the same sheet, account,
+// network, amount and destination, with the app in front. Anything else and it does nothing.
+const gestureKey = () => { const P = S.panel; return P ? [P.p, P.step, P.amount, P.asset, P.to, P.raw, P.n, P.m, P.x, S.net].map((v) => String(v ?? "")).join("|") : ""; };
+function gestureSnap() { return { P: S.panel, acct: ACCT, key: gestureKey() }; }
+function gestureStill(g) { return !document.hidden && !!g.P && S.panel === g.P && ACCT === g.acct && gestureKey() === g.key; }
+
 // The send confirmation needs a press and hold: a stray click can't send money.
 function bindHolds(root) {
   root.querySelectorAll("[data-hold]:not([disabled])").forEach((b) => {
     if (b.__bound) return; b.__bound = true;
-    let t0 = 0, raf = 0;
-    const stop = () => { cancelAnimationFrame(raf); b.style.setProperty("--h", 0); b.classList.remove("holding"); };
+    let t0 = 0, raf = 0, snap = null;
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; snap = null; b.style.setProperty("--h", 0); b.classList.remove("holding"); document.removeEventListener("visibilitychange", stop); };
     const tick = () => {
+      if (!snap || !b.isConnected || !gestureStill(snap)) return stop();
       const k = Math.min(1, (performance.now() - t0) / 850); b.style.setProperty("--h", k);
       if (k < 1) raf = requestAnimationFrame(tick); else { stop(); confirmSend(); }
     };
-    const start = (e) => { if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return; if (e.repeat) return; e.preventDefault(); t0 = performance.now(); b.classList.add("holding"); raf = requestAnimationFrame(tick); };
+    const start = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return; if (e.repeat || raf) return;
+      if (e.type === "pointerdown" && (e.button > 0 || !e.isPrimary)) return;
+      e.preventDefault(); snap = gestureSnap(); t0 = performance.now(); b.classList.add("holding");
+      document.addEventListener("visibilitychange", stop); raf = requestAnimationFrame(tick);
+    };
     b.addEventListener("pointerdown", start); b.addEventListener("keydown", start);
-    ["pointerup", "pointerleave", "keyup", "blur"].forEach((ev) => b.addEventListener(ev, stop));
+    // Lifting the finger early, a system interruption (pointercancel), leaving the button or the app all stop the hold.
+    ["pointerup", "pointerleave", "pointercancel", "lostpointercapture", "keyup", "blur", "contextmenu"].forEach((ev) => b.addEventListener(ev, stop));
   });
 }
 
@@ -5322,17 +5335,30 @@ document.addEventListener("pointerdown", (e) => {
   ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => el.addEventListener(ev, release, { once: true }));
 }, { passive: true });
 
+const sl_busy = (k) => !!k._sliding;
 document.addEventListener("pointerdown", (e) => {
   const k = e.target.closest(".slide:not(.off) .sl-k"); if (!k) return;
-  const sl = k.parentElement, act = sl.dataset.slide, max = sl.clientWidth - k.offsetWidth - 8, x0 = e.clientX; let dx = 0;
-  e.preventDefault(); k.setPointerCapture(e.pointerId); sl.classList.add("drag");
-  const move = (ev) => { dx = Math.max(0, Math.min(max, ev.clientX - x0)); k.style.transform = `translateX(${dx}px)`; sl.style.setProperty("--p", (dx / max).toFixed(3)); };
-  const up = () => {
-    k.removeEventListener("pointermove", move); k.removeEventListener("pointerup", up); k.removeEventListener("pointercancel", up); sl.classList.remove("drag");
-    if (dx >= max * 0.9) { k.style.transform = `translateX(${max}px)`; sl.classList.add("done"); haptic("heavy"); setTimeout(() => actions[act](), 160); }
-    else { k.style.transform = ""; sl.style.setProperty("--p", 0); if (dx < 6) { sl.classList.remove("nudge"); void sl.offsetWidth; sl.classList.add("nudge"); } }
+  if (e.button > 0 || !e.isPrimary || sl_busy(k)) return;
+  const sl = k.parentElement, act = sl.dataset.slide, max = sl.clientWidth - k.offsetWidth - 8, x0 = e.clientX, id = e.pointerId, snap = gestureSnap(); let dx = 0;
+  e.preventDefault(); k.setPointerCapture(id); sl.classList.add("drag"); k._sliding = true;
+  const move = (ev) => { if (ev.pointerId !== id) return; dx = Math.max(0, Math.min(max, ev.clientX - x0)); k.style.transform = `translateX(${dx}px)`; sl.style.setProperty("--p", (dx / max).toFixed(3)); };
+  const back = () => { k.style.transform = ""; sl.classList.remove("done"); sl.style.setProperty("--p", 0); };
+  const end = (ok) => {
+    k.removeEventListener("pointermove", move); k.removeEventListener("pointerup", up); k.removeEventListener("pointercancel", cancel); k.removeEventListener("lostpointercapture", cancel);
+    document.removeEventListener("visibilitychange", cancel); sl.classList.remove("drag"); k._sliding = false;
+    if (!ok) return back();
+    if (dx >= max * 0.9 && gestureStill(snap)) {
+      k.style.transform = `translateX(${max}px)`; sl.classList.add("done"); haptic("heavy");
+      // Still the same sheet, account and amounts 160 ms later, with the app in front: only then act.
+      setTimeout(() => { if (gestureStill(snap)) actions[act](); else back(); }, 160);
+    } else { back(); if (dx < 6) { sl.classList.remove("nudge"); void sl.offsetWidth; sl.classList.add("nudge"); } }
   };
-  k.addEventListener("pointermove", move); k.addEventListener("pointerup", up); k.addEventListener("pointercancel", up);
+  // Only a deliberate finger release confirms. A system interruption (pointercancel, lost capture, the app leaving
+  // the screen) puts the knob back, however far it had travelled.
+  const up = (ev) => { if (ev.pointerId === id) end(true); };
+  const cancel = () => end(false);
+  k.addEventListener("pointermove", move); k.addEventListener("pointerup", up); k.addEventListener("pointercancel", cancel); k.addEventListener("lostpointercapture", cancel);
+  document.addEventListener("visibilitychange", cancel);
 });
 
 document.addEventListener("submit", async (e) => {

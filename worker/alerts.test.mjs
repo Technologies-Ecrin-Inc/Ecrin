@@ -1,6 +1,6 @@
 // Tests for worker/alerts.js. Run from evm/ (it borrows ethers from there): node ../worker/alerts.test.mjs
 import { createRequire } from "node:module";
-import { decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES, alertLink, alertLinks, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, diffSol, decodeEvmLog, message, base58, coin, ownerTopic, onCurve, unbase58, tokenAmount, USDC, NETS } from "./alerts.js";
+import { decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES, alertLink, alertLinks, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, diffSol, decodeEvmLog, message, base58, coin, ownerTopic, onCurve, unbase58, tokenAmount, USDC, NETS, suiSnap, WALLET_NETS } from "./alerts.js";
 
 const require = createRequire(new URL("../evm/package.json", import.meta.url));
 const { ethers } = require("ethers");
@@ -253,6 +253,28 @@ test("HyperEVM alerts name HyperEVM and count HYPE", () => {
 test("a token withdrawal's Cancel goes to that token", () => {
   const t = "0x" + "A".repeat(40);
   eq(alertLink({ type: "requested", id: 5, asset: { unit: "LINK", decimals: 18, token: t } }, "arbm").url, `https://ecrinprotocol.app/app?net=arbm&tab=vault&act=cancel-w&id=5&asset=tok:${t.toLowerCase()}`);
+});
+
+// ---- Sui Safes: read as objects, compared like Solana's
+test("a Sui Safe's state turns into the alerts a person needs", () => {
+  const base = { id: "0x835f", owner: "0xffb3", balance: "40000000", policy: { withdraw_delay: "86400", rule_delay: "259200", daily_limit: null, locked_until: null, guardian: null }, trusted: [], withdrawals: [], changes: [], next_id: "2" };
+  const a = suiSnap(base);
+  eq([a.balance, a.withdrawDelay, a.dailyLimit, a.withdrawals.length], ["40000000", "86400", null, 0]);
+  const w = suiSnap({ ...base, withdrawals: [{ id: "2", amount: "15000000", dest: "0xabcd", ready_at: "2000000000" }], changes: [{ id: "3", change: { "@variant": "SetDailyLimit", pos0: { vec: ["5000000"] } }, ready_at: "2000100000" }] });
+  const ev = diffSol(a, w);
+  eq(ev.map((e) => e.type), ["requested", "changeQueued"]);
+  const m = message(ev[0], { net: "suim", owner: "0xffb3", now: 1_999_000_000 });
+  ok(/Sui/.test(m.text) && /0\.015 SUI/.test(m.text) && m.urgent, m.text);
+  ok(!/vault|coffre|[\u{1F300}-\u{1FAFF}]/u.test(m.text.replace(/<code>.*?<\/code>/g, "")), m.text);
+  eq(ev[1].kind, "SetDailyLimit"); eq(ev[1].value, "5000000");
+  const link = alertLink(ev[0], "suim", "https://ecrinprotocol.app", "0xffb3");
+  eq(link.url, "https://ecrinprotocol.app/wallet/?net=suim&go=vault&act=cancel-w&id=2&asset=native&owner=0xffb3");
+  eq(alertLinks(ev[0], "suim", undefined, "0xffb3").length, 1); // no freeze button on Sui
+  eq(diffSol(w, suiSnap({ ...base })).map((e) => e.type), ["cancelled", "changeCancelled"]);
+  eq(diffSol(w, suiSnap({ ...base, balance: "25000000", changes: w.changes })).map((e) => e.type), ["sent"]);
+  eq(diffSol(a, suiSnap({ ...base, balance: "90000000" })).map((e) => [e.type, e.amount]), [["deposit", "50000000"]]);
+  eq(diffSol(a, suiSnap({ ...base, policy: { ...base.policy, withdraw_delay: "259200" } })).map((e) => [e.type, e.kind]), [["changed", "SetWithdrawDelay"]]);
+  ok(WALLET_NETS.has("sui") && !WALLET_NETS.has("eth"));
 });
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

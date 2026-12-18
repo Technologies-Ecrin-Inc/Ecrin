@@ -25,7 +25,35 @@ export const NETS = {
   bnbm: { name: "BNB Chain", unit: "BNB", decimals: 18 },
   avaxm: { name: "Avalanche", unit: "AVAX", decimals: 18 },
   hypem: { name: "HyperEVM", unit: "HYPE", decimals: 18 },
+  // Sui: the Safe is read as an object (its state compared every minute, like Solana's)
+  sui: { name: "Sui Testnet", unit: "SUI", decimals: 9 },
+  suim: { name: "Sui", unit: "SUI", decimals: 9 },
 };
+/** Networks the /app page doesn't open: their alert buttons go to the wallet (which runs the same Cancel). */
+export const WALLET_NETS = new Set(["sui", "suim", "tron", "tronm"]);
+
+/** A Sui Safe object (its JSON from Sui's GraphQL) as a snapshot in the shape diffSol compares (amounts as strings). */
+export function suiSnap(j) {
+  if (!j) return null;
+  const opt = (v) => (v == null ? null : Array.isArray(v) ? (v.length ? v[0] : null) : typeof v === "object" && "vec" in v ? (v.vec.length ? v.vec[0] : null) : v);
+  const s = (v) => (v == null ? null : String(v));
+  const variant = (c) => {
+    if (!c || typeof c !== "object") return { kind: null, value: null };
+    const kind = c["@variant"] || c.variant || c.$kind || Object.keys(c).find((k) => /^[A-Z]/.test(k));
+    const rest = Object.entries(c).filter(([k]) => !["@variant", "variant", "$kind"].includes(k));
+    let v = c[kind] !== undefined ? c[kind] : rest.length ? rest[0][1] : null;
+    if (v && typeof v === "object" && !Array.isArray(v) && !("vec" in v)) { const vals = Object.values(v); if (vals.length === 1) v = vals[0]; }
+    return { kind, value: v };
+  };
+  const p = j.policy || {};
+  return {
+    owner: s(j.owner), balance: s(typeof j.balance === "object" ? j.balance?.value : j.balance) || "0",
+    withdrawDelay: s(p.withdraw_delay) || "0", ruleDelay: s(p.rule_delay) || "0", dailyLimit: s(opt(p.daily_limit)), lockedUntil: s(opt(p.locked_until)), guardian: s(opt(p.guardian)),
+    trusted: (j.trusted || []).map(String),
+    withdrawals: (j.withdrawals || []).map((w) => ({ id: Number(w.id), amount: String(w.amount), dest: String(w.dest), readyAt: String(w.ready_at) })),
+    changes: (j.changes || []).map((c) => { const { kind, value } = variant(c.change); const v = kind === "AddTrusted" || kind === "RemoveTrusted" ? String(value) : s(opt(value)); return { id: Number(c.id), kind, value: v, readyAt: String(c.ready_at) }; }),
+  };
+}
 export const USDC = { unit: "USDC", decimals: 6 };
 // Solana's tags and the Ethereum contracts' Kind enum share this order; Safe v2 adds the last five.
 const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted", "SetTrustedWaits", "SetNoExit", "SetWatcher", "SetHeir", "SetRescueKey"];
@@ -369,7 +397,7 @@ function changeWords(kind, value, fmt, fr) {
 /** Where an alert's button should take the person: straight to the item to cancel when there is one. */
 export function alertLink(event, net, site = "https://ecrinprotocol.app", owner = "", lang = "en") {
   const fr = lang === "fr", open = fr ? "Ouvrir Ecrin" : "Open Ecrin", cancel = fr ? "Annuler" : "Cancel it";
-  const base = `${site}/app?net=${net}&tab=vault`, who = owner ? `&owner=${encodeURIComponent(owner)}` : "", asset = event.asset ? (event.asset.unit === "USDC" ? "usdc" : event.asset.token ? `tok:${String(event.asset.token).toLowerCase()}` : null) : "native";
+  const base = WALLET_NETS.has(net) ? `${site}/wallet/?net=${net}&go=vault` : `${site}/app?net=${net}&tab=vault`, who = owner ? `&owner=${encodeURIComponent(owner)}` : "", asset = event.asset ? (event.asset.unit === "USDC" ? "usdc" : event.asset.token ? `tok:${String(event.asset.token).toLowerCase()}` : null) : "native";
   if (event.id == null || !asset) return { label: open, url: base };
   if (event.type === "requested") return { label: cancel, url: `${base}&act=cancel-w&id=${event.id}&asset=${asset}${who}` };
   if (event.type === "changeQueued") return { label: cancel, url: `${base}&act=cancel-c&id=${event.id}&asset=${asset}${who}` };
@@ -380,6 +408,7 @@ export function alertLink(event, net, site = "https://ecrinprotocol.app", owner 
 export function alertLinks(event, net, site = "https://ecrinprotocol.app", owner = "", lang = "en") {
   const first = alertLink(event, net, site, owner, lang);
   if (event.type !== "requested" && event.type !== "changeQueued") return [first];
+  if (WALLET_NETS.has(net)) return [first]; // freezing is a Safe v2 action on Ethereum-style networks
   const who = owner ? `&owner=${encodeURIComponent(owner)}` : "";
   return [first, { label: lang === "fr" ? "Geler le Safe" : "Freeze Safe", url: `${site}/app?net=${net}&tab=vault&act=freeze${who}` }];
 }

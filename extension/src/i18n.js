@@ -331,6 +331,8 @@ const FR = {
   "Switch to the network of this sale first (Settings → Networks).": "Passez d'abord au réseau de cette vente (Réglages → Réseaux).",
 };
 // Phrases with numbers or names: [pattern, replacement].
+// "0 adresse(s)" reads like a form: say it the way a person would.
+const frTrusted = (n) => (n === "0" ? "aucune adresse de confiance" : n === "1" ? "1 adresse de confiance" : `${n} adresses de confiance`);
 const FR_RE = [
   [/^Sell (.+) for cash$/, "Vendre du $1 contre de l'argent"], [/^Send (.+) to MoonPay$/, "Envoyer $1 à MoonPay"], [/^Your (.+) purchase$/, "Votre achat de $1"],
   [/^(.+) is on its way$/, "$1 est en route"], [/^To finish your sale, send (.+) to MoonPay$/, "Pour terminer votre vente, envoyez $1 à MoonPay"], [/^Your (.+) has arrived$/, "Vos $1 sont arrivés"],
@@ -786,8 +788,8 @@ Object.assign(FR, {
 FR_RE.push(
   [/^(\d+) withdrawals pending$/, "$1 retraits en attente"], [/^(\d+) ready to release$/, "$1 prêts à libérer"],
   [/^Frozen until (.+)$/, "Gelé jusqu'à $1"], [/^Frozen · (.+)$/, "Gelé · $1"], [/^Frozen on (.+)$/, "Gelé sur $1"], [/^(.+) frozen$/, "$1 gelé"], [/^All (\d+) networks frozen$/, "Les $1 réseaux sont gelés"],
-  [/^(\d+) day delay · (\d+) trusted address(es)?$/, "Délai de $1 jour · $2 adresse(s) de confiance"], [/^(\d+) days delay · (\d+) trusted address(es)?$/, "Délai de $1 jours · $2 adresse(s) de confiance"],
-  [/^(\d+) h delay · (\d+) trusted address(es)?$/, "Délai de $1 h · $2 adresse(s) de confiance"],
+  [/^(\d+) days? delay · (\d+) trusted address(es)?$/, (_, d, n) => `Délai de ${d} jour${d === "1" ? "" : "s"} · ${frTrusted(n)}`],
+  [/^(\d+) h delay · (\d+) trusted address(es)?$/, (_, d, n) => `Délai de ${d} h · ${frTrusted(n)}`],
   [/^Ready (.+)$/, "Prêt $1"], [/^To (.+)$/, "Vers $1"], [/^(.+) slow to answer: showing the last known amounts\.$/, "$1 répond lentement : derniers montants connus affichés."],
 );
 Object.assign(FR, { "Protect on another network": "Protéger sur un autre réseau", "Move a Safe here with your rescue key": "Déplacez un Safe ici avec votre clé de secours" });
@@ -847,3 +849,31 @@ FR_RE.unshift([/^Your Safe on (.+) is open\. Not copied yet: (.+)\. Add (them|it
   const fr = { "withdrawal delay": "délai de retrait", "lock date": "date de verrouillage", guardian: "gardien", "trusted address": "adresse de confiance", "daily limit": "limite quotidienne", rule: "règle" };
   return `Votre Safe sur ${net} est ouvert. Pas encore copié : ${what.split(", ").map((w) => fr[w] || w).join(", ")}. Ajoutez-${n === "them" ? "les" : "le"} dans Règles.`;
 }]);
+
+// Withdrawals are released by hand after the wait: the wording says so everywhere.
+Object.assign(FR, {
+  "Ready to release": "Prêt à libérer",
+  ". Until you release it, it stays in your Safe and you can cancel.": ". Tant que vous ne l'avez pas libéré, il reste dans votre Safe et vous pouvez l'annuler.",
+});
+FR_RE.unshift(
+  [/^Your Safe is frozen until (.+), so this is ready to release (.+)$/, "Votre Safe est gelé jusqu'au $1 : ceci sera prêt à libérer le $2"],
+  [/^It can be released to your Wallet in (.+)\. Until you release it, it stays in your Safe and you can cancel it\.$/, (_, d) => `Il pourra être libéré vers votre Wallet dans ${frDur(d)}. Tant que vous ne l'avez pas libéré, il reste dans votre Safe et vous pouvez l'annuler.`],
+  [/^It can be released to (.+) in (.+)\. Until you release it, it stays in your Safe and you can cancel it\.$/, (_, w, d) => `Il pourra être libéré vers ${w} dans ${frDur(d)}. Tant que vous ne l'avez pas libéré, il reste dans votre Safe et vous pouvez l'annuler.`],
+);
+
+// Chart ranges in French: 1 j, 1 sem., 1 mois, 1 an.
+Object.assign(FR, { "1D": "1 j", "1W": "1 sem.", "1M": "1 mois", "1Y": "1 an" });
+
+// Leftovers found in the French pass: hidden amounts, "was", the fee row, Receive's notes.
+Object.assign(FR, {
+  "The same address works on every Ethereum-style network.": "La même adresse fonctionne sur tous les réseaux de type Ethereum.",
+  "This is a native SegWit address: every exchange and wallet can send to it.": "C'est une adresse SegWit native : toutes les plateformes et tous les portefeuilles peuvent y envoyer.",
+  "A new XRP address becomes active once it receives at least 1 XRP; that 1 XRP stays as its reserve.": "Une nouvelle adresse XRP s'active quand elle reçoit au moins 1 XRP ; ce 1 XRP reste en réserve.",
+  "Tron addresses start with T. Test USDT on Nile shows with your tokens.": "Les adresses Tron commencent par T. L'USDT de test sur Nile s'affiche avec vos jetons.",
+});
+FR_RE.unshift(
+  [/^(•+) (\w+) available · ≈ (•+)$/, "$1 $2 disponibles · ≈ $3"], [/^(•+) (\w+) available$/, "$1 $2 disponibles"],
+  [/^was (.+)$/, "avant : $1"],
+  [/^a little (\S+)$/, (_, u) => `un peu ${/^[AEIOUYH]/i.test(u) ? "d'" : "de "}${u}`],
+  [/^Only send (.+) coins to this address\.$/, "N'envoyez que des jetons $1 à cette adresse."],
+);

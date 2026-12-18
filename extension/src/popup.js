@@ -174,7 +174,7 @@ function tokMeta(k, ad) {
   if (x || sv || c) { if (sym0) seen.sym = sym0; if (dec0 != null) seen.dec = Number(dec0); }
   const sym = String(sym0 || "").replace(/[^\p{L}\p{N}._-]/gu, "").slice(0, 12) || "?";
   const name = String(c?.n || x?.name || sym).replace(/[<>&"'`]/g, "").slice(0, 40).trim() || sym;
-  return { sym, dec: Number(dec0 ?? 18), name, logo: safeImg(c?.l || S.nftMeta?.[x?.mint]?.img || ""), x, sv };
+  return { sym, dec: Number(dec0 ?? 18), name, logo: safeImg(c?.l || S.tokLogos?.[`${k}:${ad}`] || S.nftMeta?.[x?.mint]?.img || ""), x, sv };
 }
 function tokCoinFace(k, cls = "") {
   const [, n, ad] = k.split(":"), m = tokMeta(n, ad), ch = esc((m.sym.replace(/[^\p{L}\p{N}]/gu, "").charAt(0) || "?").toUpperCase());
@@ -2016,6 +2016,7 @@ async function loadExtras(dev) {
   bxPrices([...S.extra.filter((t) => !t.nft && !tokHidden(t) && BR_TOKNETS.includes(t.k)).map((t) => brTokId(t.k, t.mint)),
     ...(S.all || []).flatMap((r) => Object.values(r.v?.toks || {}).filter(() => BR_TOKNETS.includes(r.k)).map((t) => brTokId(r.k, t.addr)))]);
   if (S.panel?.p === "xtok" || S.panel?.p === "nft") renderPanel();
+  tokLogos();
   // tokens the Wallet holds are read in the Safe too: if the list grew, read the Safes again (once per change)
   const key = syncSafeToks(); if (S.mode === mode && key !== S.toksKey) { S.toksKey = key; refresh(); loadAll(); }
 }
@@ -2025,8 +2026,10 @@ function emptyArt(kind) {
   return `<span class="eart2" aria-hidden="true"><svg viewBox="0 0 120 120"><g transform="rotate(45 60 60)"><rect class="e-o" x="24" y="24" width="72" height="72" rx="18" pathLength="100"/><rect class="e-i" x="33" y="33" width="54" height="54" rx="13"/></g></svg><i>${ic}</i></span>`;
 }
 function letterIc(t) {
-  const known = { USDT: "usdt", USDC: "usdc" }[String(t.symbol || "").toUpperCase()]; if (known) return coin(known);
-  const m = S.nftMeta?.[t.mint]?.img, ch = esc((t.symbol || t.name || "?").replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase() || "?");
+  // on test networks, test USDT/USDC show the real marks; on main networks a token's logo comes from Ecrin's coin list by
+  // its contract (never by its name: a fake "USDT" gets its letter, not Tether's logo)
+  const known = !NETS[t.k]?.real && { USDT: "usdt", USDC: "usdc" }[String(t.symbol || "").toUpperCase()]; if (known) return coin(known);
+  const m = (t.k && t.mint && tokMeta(t.k, t.mint).logo) || S.nftMeta?.[t.mint]?.img, ch = esc((t.symbol || t.name || "?").replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase() || "?");
   const hue = [...t.mint].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return m ? `<span class="coin img"><img src="${esc(m)}" alt="" data-l="${ch}" loading="lazy" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${hue}">${ch}</span>`;
 }
@@ -6147,6 +6150,22 @@ function updateBanner() {
 }
 
 const BK_DAYS = 3;
+/** Logos for the tokens the Wallet holds on main networks: Ecrin's coin list first, then (for tokens it doesn't have)
+ *  the coin's page by contract, a few at a time, kept on this device. */
+async function tokLogos() {
+  if (S.tokLogoBusy || !isMain()) return; S.tokLogoBusy = true;
+  try {
+    if (!S.tokLogos) S.tokLogos = (await local.get("tokLogos")).tokLogos || {};
+    if (!S.coinIx) { await coinIndex().catch(() => []); S.tokLogoIx = null; }
+    const need = (S.extra || []).filter((t) => !t.nft && NETS[t.k]?.real && !tokHidden(t) && !tokMeta(t.k, t.mint).logo && !(`${t.k}:${String(t.mint).toLowerCase()}` in S.tokLogos)).slice(0, 8);
+    for (const t of need) {
+      const key = `${t.k}:${String(t.mint).toLowerCase()}`;
+      try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-by-contract?net=${t.k}&addr=${encodeURIComponent(t.mint)}`); S.tokLogos[key] = j?.found ? safeImg(j.image || "") : ""; } catch (_) {}
+    }
+    if (need.length) await local.set({ tokLogos: S.tokLogos });
+    if (S.screen === "home" && !S.scrubbing && !S.panel) render();
+  } finally { S.tokLogoBusy = false; }
+}
 // ---- any token in the Safe: which tokens each network's Safe is read for
 /** Tells the engines which tokens to read in each network's Safe: tokens put in from this device (remembered), tokens
  *  found in the contract's history (a new device), and the tokens the Wallet holds. Returns a key that changes with them. */
@@ -7001,6 +7020,7 @@ async function openTokPage(t) {
     const j = await getJSON(`https://ecrinprotocol.app/api/coin-by-contract?net=${t.k}&addr=${encodeURIComponent(t.mint)}`);
     if (S.panel !== P || !j?.found || !/^[a-z0-9-]+$/.test(j.id || "")) return;
     P.cg = j.id; P.thumb ||= j.image; P.about = j.about || "";
+    if (j.image && safeImg(j.image)) { S.tokLogos = { ...(S.tokLogos || {}), [`${t.k}:${String(t.mint).toLowerCase()}`]: safeImg(j.image) }; local.set({ tokLogos: S.tokLogos }); }
     S.prices[j.id] = { ...(S.prices[j.id] || {}), ...(j.usd != null ? { usd: j.usd } : {}), usd_24h_change: j.usd_24h_change, usd_market_cap: j.usd_market_cap, usd_24h_vol: j.usd_24h_vol };
     renderPanel();
     if ((await loadSeriesFor(j.id)) && S.panel === P) renderPanel();

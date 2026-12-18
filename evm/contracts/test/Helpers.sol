@@ -173,3 +173,18 @@ contract ControlledToken {
         require(balanceOf[f] >= a, "balance"); balanceOf[f] -= a; balanceOf[to] += a;
     }
 }
+
+/// Test-only: a plain 18-decimal ERC-20 with a name and symbol, like most tokens (LINK, UNI…).
+contract Token18 {
+    string public name; string public symbol; uint8 public constant decimals = 18;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+    constructor(string memory n, string memory s) { name = n; symbol = s; }
+    function mint(address to, uint256 amount) external { balanceOf[to] += amount; }
+    function approve(address sp, uint256 a) external returns (bool) { allowance[msg.sender][sp] = a; return true; }
+    function transfer(address to, uint256 a) external returns (bool) { _move(msg.sender, to, a); return true; }
+    function transferFrom(address f, address to, uint256 a) external returns (bool) {
+        require(allowance[f][msg.sender] >= a, "allowance"); allowance[f][msg.sender] -= a; _move(f, to, a); return true;
+    }
+    function _move(address f, address to, uint256 a) private { require(balanceOf[f] >= a, "balance"); balanceOf[f] -= a; balanceOf[to] += a; }
+}

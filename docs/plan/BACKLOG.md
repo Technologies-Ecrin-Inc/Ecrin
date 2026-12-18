@@ -37,10 +37,9 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 ## Now (this week)
 0. **[P1] Google Play: review refused for "login credentials missing"** (Dec 17). Ecrin has no accounts: owner fills
    Play Console → App content → App access with the instructions (create a wallet, any password), then resubmits.
-0b. **[P2] Any token in the Safe, wallet side** (in progress Dec 18): code done (picker, Safe rows, withdraw/cancel/
-   release, history, USDT approve, refusing rebasing tokens, discovery from TokenDeposited); local-chain test passes
-   protect (Max, exact), withdraw, cancel, Max withdrawal; release step to re-run; then build 0.30.129 and phone test.
-0c. **[P2] Astra PR #6** (homepage polish, mobile gallery, Safe walkthrough): review and integrate.
+0b. **[P2] Any token in the Safe**: shipped in 0.30.129 (Dec 18). Phone test on Testnet: add a test token, Protect
+   with Max, withdraw, cancel, check Safe and History. On a new device, Safe tokens appear once the token is in the
+   Wallet or added by address (the background scan of past deposits is slow on long chains).
 1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still waiting Dec 18). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
 2. **[P2] Website redesign (Astra)**: Astra opens a PR on the fork (`design/website`). Claude reviews: claims, phone layout, speed, French. Merge, then ship.
    - No top bar; scroll-driven delay section; 3rd section scroll treatment; real 3D Safe in the 4th section.

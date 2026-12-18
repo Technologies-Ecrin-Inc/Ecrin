@@ -6331,3 +6331,5 @@ html .sb .sb-list + .sb-rules { margin-top: 0; }
 .flow > .btn.xl + .btn.xl.later-btn { margin-top: 10px; }
 /* Setup screens on a short phone: the page scrolls; nothing in it is squeezed (buttons kept their 0 px height before) */
 #root .flow { overflow-y: auto; scrollbar-width: none; } #root .flow > * { flex-shrink: 0; }
+/* A token outside the main coins in the Safe's leaving rows: its first letter on the neutral diamond */
+.sq-mk .sq-l { display: grid; place-items: center; width: 100%; height: 100%; font: 600 16px/1 var(--font); color: #fff; }

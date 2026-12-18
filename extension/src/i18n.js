@@ -834,3 +834,12 @@ Object.assign(FR, {
   "Your recovery phrase is saved. Keep that paper safe.": "Votre phrase de récupération est notée. Gardez ce papier en lieu sûr.",
   "Your recovery phrase is saved": "Votre phrase de récupération est notée", "Keep that paper safe.": "Gardez ce papier en lieu sûr.", "Keep that paper safe": "Gardez ce papier en lieu sûr",
 });
+
+// ---- 0.30.129: any token in the Safe
+Object.assign(FR, {
+  "This coin can't be sent from here. Nothing was sent.": "Cette crypto ne peut pas être envoyée d'ici. Rien n'a été envoyé.",
+});
+FR_RE.push(
+  [/^Show all tokens \((\d+) hidden as likely spam\)$/, "Afficher tous les jetons ($1 masqués, probablement indésirables)"],
+  [/^No (.+) in your Wallet to send\. What's in your Safe leaves with Withdraw\.$/, "Aucun $1 à envoyer dans votre Portefeuille. Ce qui est dans votre Safe en sort avec Retirer."],
+);

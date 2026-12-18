@@ -51,6 +51,7 @@ export const ABI = [
   "function proposeTokenLimit(address token, uint256 limit) returns (uint32)",
   "function cancelTokenChange(address token, uint32 id)",
   "function applyTokenChange(address owner, address token, uint32 id)",
+  "event TokenDeposited(address indexed owner, address indexed token, uint256 amount)",
   "function getTokenVault(address owner, address token) view returns (uint256 balance, uint256 dailyLimit, uint64 spentDay, uint256 spentToday, (uint32 id, uint256 amount, address dest, uint64 readyAt)[] withdrawals, (uint32 id, (uint8 kind, uint256 value, address addr) change, uint64 readyAt)[] changes)",
 ];
 
@@ -179,13 +180,16 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     return {
       fetch,
       walletBalance: async (owner) => Number(await erc.balanceOf(H(owner))),
+      walletRaw: async (owner) => BigInt(await erc.balanceOf(H(owner))),
       ops: {
         // The Safe pulls the coins, so the wallet approves the amount first when it hasn't already.
         deposit: async (amount) => {
-          const signer = await getSigner(), me = H(await signer.getAddress());
-          if ((await erc.allowance(me, EVM.address)) < BigInt(amount)) {
-            if (EVM.sendTx) await EVM.sendTx(await erc.approve.populateTransaction(EVM.address, BigInt(amount)));
-            else await (await erc.connect(signer).approve(EVM.address, BigInt(amount))).wait();
+          const signer = await getSigner(), me = H(await signer.getAddress()), left = await erc.allowance(me, EVM.address);
+          const approve = async (v) => { if (EVM.sendTx) await EVM.sendTx(await erc.approve.populateTransaction(EVM.address, v)); else await (await erc.connect(signer).approve(EVM.address, v)).wait(); };
+          if (left < BigInt(amount)) {
+            // USDT (and a few others) refuse to change an allowance from one non-zero amount to another: back to 0 first.
+            if (left > 0n) await approve(0n);
+            await approve(BigInt(amount));
           }
           return tx((c) => c.depositToken(t, BigInt(amount)));
         },
@@ -298,6 +302,12 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     key, fromWei, toWei, fetchVault, token, encodeChange, decodeChange, iface: contract.interface,
     balance: async (k) => fromWei(await read.getBalance(H(k))),
     chainTime: async () => (await read.getBlock("latest")).timestamp,
+    /** Every token `owner` has put in their Safe between two blocks (TokenDeposited events), as checksummed addresses. */
+    async depositedTokens(owner, from, to) {
+      const logs = await contract.queryFilter(contract.filters.TokenDeposited(H(owner)), from, to);
+      return [...new Set(logs.map((l) => ethers.getAddress(l.args.token)))];
+    },
+    latestBlock: () => read.getBlockNumber(),
     ops: {
       create: ({ kind, guardian, until }) => tx((c) => c.createVault(PRESETS[kind], guardian ? H(guardian) : ethers.ZeroAddress, until || 0)),
       deposit: (units) => tx((c) => c.deposit({ value: toWei(units) })),

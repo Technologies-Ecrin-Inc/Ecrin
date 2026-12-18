@@ -7,7 +7,7 @@ import * as web3 from "@solana/web3.js";
 import { ethers } from "ethers";
 import qrcode from "qrcode-generator";
 import { newPhrase, isPhrase, normalize, seal, open, deriveAccount, strength, WORDS } from "./keyring.js";
-import { NETS, BASE, USDC_BASE, engine, modeNets, setPendingHook } from "./chains.js";
+import { NETS, BASE, USDC_BASE, engine, modeNets, setPendingHook, setSafeTokens } from "./chains.js";
 import { txEvents, setPrivate, PROXY } from "./netmode.js";
 import { makeApprovals } from "./approve.js";
 import { mountVault3d } from "./vault3d.js";
@@ -155,11 +155,35 @@ const coinMark = (k) => { const L = logoKey(k), src = LOGOS[L] || LOGOS.eth;
   const bg = src.match(/<circle cx="(?:16|32)" cy="(?:16|32)" r="(?:16|32)" fill="(#[0-9A-Fa-f]{3,6})"\/>|<path fill="(#[0-9A-Fa-f]{3,6})" d="M24 0H0v24h24z"\/>/);
   const svg = bg ? src.replace(bg[0], "") : src;
   return { svg, bg: (bg && (bg[1] || bg[2])) || "#5B84FF", tint: MARK_TINT[L] || (bg && (bg[1] || bg[2])) || "#5B84FF" }; };
-const coin = (k, cls = "") => { const L = logoKey(k); return `<span class="coin logo c-${L} ${cls}" aria-hidden="true">${LOGOS[L] || LOGOS.eth}</span>`; };
+const coin = (k, cls = "") => { if (typeof k === "string" && k.startsWith("x:")) return tokCoinFace(k, cls); const L = logoKey(k); return `<span class="coin logo c-${L} ${cls}" aria-hidden="true">${LOGOS[L] || LOGOS.eth}</span>`; };
 const netCoin = (n = S.net) => coin(n);
-const assetCoin = (a) => (a === "usdc" ? coin("usdc") : netCoin());
+// Any token in the Safe: asset "tok:<address>" (lowercase); its coin key "x:<network>:<address>" draws its logo or letter.
+const isTokA = (a) => typeof a === "string" && a.startsWith("tok:");
+const tokAddrOf = (a) => String(a).slice(4).toLowerCase();
+const tokKey = (k, a) => `x:${k}:${tokAddrOf(a)}`;
+/** A token's symbol, decimals and logo on a network: from the wallet's tokens, the Safe, or the coin list. */
+function tokMeta(k, ad) {
+  ad = String(ad).toLowerCase();
+  const x = (S.extra || []).find((t) => t.k === k && String(t.mint).toLowerCase() === ad);
+  const sv = (k === S.net && S.vault !== undefined ? S.vault : (S.all || []).find((r) => r.k === k)?.v)?.toks?.[ad];
+  if (!S.tokLogoIx && S.coinIx) { S.tokLogoIx = new Map(); for (const c of S.coinIx) for (const [n, v] of Object.entries(c.on || {})) S.tokLogoIx.set(`${n}:${String(v[0]).toLowerCase()}`, c); }
+  const c = S.tokLogoIx?.get(`${k}:${ad}`);
+  // names and symbols come from the token itself (anyone can write them): letters, digits and a few signs only
+  // once seen, a token's symbol and decimals are kept: it can leave the Wallet and the Safe (a release, a cancel)
+  const seen = ((S.tokSeen ||= {})[`${k}:${ad}`] ||= {}), sym0 = x?.symbol || sv?.sym || c?.s || seen.sym, dec0 = x?.dec ?? sv?.dec ?? c?.on?.[k]?.[1] ?? seen.dec;
+  if (x || sv || c) { if (sym0) seen.sym = sym0; if (dec0 != null) seen.dec = Number(dec0); }
+  const sym = String(sym0 || "").replace(/[^\p{L}\p{N}._-]/gu, "").slice(0, 12) || "?";
+  const name = String(c?.n || x?.name || sym).replace(/[<>&"'`]/g, "").slice(0, 40).trim() || sym;
+  return { sym, dec: Number(dec0 ?? 18), name, logo: safeImg(c?.l || S.nftMeta?.[x?.mint]?.img || ""), x, sv };
+}
+function tokCoinFace(k, cls = "") {
+  const [, n, ad] = k.split(":"), m = tokMeta(n, ad), ch = esc((m.sym.replace(/[^\p{L}\p{N}]/gu, "").charAt(0) || "?").toUpperCase());
+  return m.logo ? `<span class="coin img ${cls}" aria-hidden="true"><img src="${esc(m.logo)}" alt="" data-l="${ch}" loading="lazy" referrerpolicy="no-referrer"/></span>`
+    : `<span class="coin letter ${cls}" style="--h:${[...ad].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}" aria-hidden="true">${ch}</span>`;
+}
+const assetCoin = (a) => (a === "usdc" ? coin("usdc") : isTokA(a) ? coin(tokKey(S.net, a)) : netCoin());
 /** The coin itself (USDC, or ETH on every Ethereum network), with the network as a small badge when they differ. */
-const coinOn = (a, n = S.net) => { const m = a === "usdc" ? "usdc" : NETS[n].unit === "ETH" ? "eth" : n; return m === n ? coin(n) : `<span class="cstack">${coin(m)}<span class="cmini">${coin(n)}</span></span>`; };
+const coinOn = (a, n = S.net) => { const m = a === "usdc" ? "usdc" : isTokA(a) ? tokKey(n, a) : NETS[n].unit === "ETH" ? "eth" : n; return m === n ? coin(n) : `<span class="cstack">${coin(m)}<span class="cmini">${coin(n)}</span></span>`; };
 function avatar(addr) {
   let h = 0; for (const c of String(addr)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const a = h % 360, b = (a + 70 + (h >> 9) % 80) % 360;
@@ -168,9 +192,11 @@ function avatar(addr) {
 
 // ------------------------------------------------------------------ amounts
 
-const A = (a) => (a === "usdc" ? { id: "usdc", unit: "USDC", base: USDC_BASE, dec: 2 } : { id: "native", unit: NETS[S.net].unit, base: BASE, dec: NETS[S.net].unit === "SOL" ? 4 : 5 });
+const A = (a) => (a === "usdc" ? { id: "usdc", unit: "USDC", base: USDC_BASE, dec: 2 } : isTokA(a) ? (() => { const m = tokMeta(S.net, tokAddrOf(a)); return { id: a, unit: m.sym, base: 10 ** m.dec, dec: Math.min(m.dec, 6), d: m.dec, tok: true }; })() : { id: "native", unit: NETS[S.net].unit, base: BASE, dec: NETS[S.net].unit === "SOL" ? 4 : 5 });
 const amt = (units, a) => { const x = A(a), v = units / x.base; return v.toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { minimumFractionDigits: x.dec === 2 ? 2 : 0, maximumFractionDigits: x.dec }); };
-const usdOf = (units, a) => (a === "usdc" ? units / USDC_BASE : S.prices[NETS[S.net].cg]?.usd != null ? (units / BASE) * S.prices[NETS[S.net].cg].usd : null);
+/** A token's price in US dollars on this network, or null. */
+const tokUsd = (a, k = S.net) => { const p = S.tokPx?.[brTokId(k, tokAddrOf(a))] ?? S.tokPx?.[brTokId(k, ethers.getAddress(tokAddrOf(a)))]; return p != null && isFinite(p) ? Number(p) : null; };
+const usdOf = (units, a) => (a === "usdc" ? units / USDC_BASE : isTokA(a) ? (tokUsd(a) != null ? (units / A(a).base) * tokUsd(a) : null) : S.prices[NETS[S.net].cg]?.usd != null ? (units / BASE) * S.prices[NETS[S.net].cg].usd : null);
 // Amounts are kept in US dollars and shown in the currency you pick (Settings → Currency), at today's rate.
 const CURS = [["USD", "US dollar"], ["EUR", "Euro"], ["CAD", "Canadian dollar"], ["GBP", "British pound"], ["CHF", "Swiss franc"], ["AUD", "Australian dollar"], ["JPY", "Japanese yen"]];
 const curRate = () => (S.cur && S.cur !== "USD" && S.fx?.[S.cur] ? S.fx[S.cur] : 1);
@@ -219,13 +245,13 @@ const hmTxt = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floo
 const clockTxt = (sec) => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
   return d ? `${d}${S.lang === "fr" ? "j" : "d"} ${h}h` : `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}`; };
 // One coin in your chosen currency (USD, EUR, …), or null when there's no price yet.
-const fxRate = (a) => { if (a === "usdc") return curRate(); const px = S.prices[NETS[S.net].cg]?.usd; return px != null ? px * curRate() : null; };
+const fxRate = (a) => { if (a === "usdc") return curRate(); if (isTokA(a)) { const t = tokUsd(a); return t != null ? t * curRate() : null; } const px = S.prices[NETS[S.net].cg]?.usd; return px != null ? px * curRate() : null; };
 // Currency typing is offered when there's a price, and for USDC only when your currency isn't the dollar.
 const fiatOk = (a) => fxRate(a) != null && !(a === "usdc" && curCode() === "USD");
 const inFiat = (P, a) => !!P.fiat && fiatOk(a);
 const trimNum = (n, d) => { const t = (Math.floor(n * 10 ** d) / 10 ** d).toFixed(d).replace(/\.?0+$/, ""); return t === "0" ? "" : t; };
 // What you typed in currency → the coin amount, rounded down so it never asks for more than you typed.
-const fiatToCoin = (P, a) => { const f = Number(P.famt || 0), r = fxRate(a); P.amount = f > 0 && r ? trimNum(f / r, Math.min(A(a).dec + 3, a === "usdc" ? 6 : 9)) : ""; };
+const fiatToCoin = (P, a) => { const f = Number(P.famt || 0), r = fxRate(a); P.amount = f > 0 && r ? trimNum(f / r, Math.min(A(a).dec + 3, a === "usdc" ? 6 : isTokA(a) ? A(a).dec : 9)) : ""; };
 const coinToFiat = (P, a) => { const r = fxRate(a), n = Number(P.amount || 0); P.famt = n > 0 && r ? trimNum(n * r, 2) : ""; };
 const amtShown = (P, a) => (inFiat(P, a) ? P.famt || "" : P.amount || "");
 const amtUnit = (P, a) => (inFiat(P, a) ? curCode() : A(a).unit);
@@ -239,11 +265,20 @@ const parseAmt = (s, a) => { const v = Number(String(s).replace(/,/g, "")); retu
 const assetDec = (a) => (a === "usdc" ? 6 : A(a).d ?? 6);
 const rawStr = (r, dec, frac = dec) => { const s = BigInt(r).toString().padStart(dec + 1, "0"), w = s.slice(0, s.length - dec), f = s.slice(s.length - dec).slice(0, frac).replace(/0+$/, ""); return f ? `${w}.${f}` : w; };
 const rawOf = (side, k) => { const r = side?.raw?.[k]; return r != null ? BigInt(r) : BigInt(Math.round(Number(side?.[k] || 0))); };
-const tokWalletRaw = () => BigInt(S.bal?.usdcRaw ?? Math.round(Number(S.bal?.usdc || 0)));
+const tokWalletRaw = (a = "usdc") => (isTokA(a) ? BigInt(tokMeta(S.net, tokAddrOf(a)).x?.raw || 0) : BigInt(S.bal?.usdcRaw ?? Math.round(Number(S.bal?.usdc || 0))));
+/** This network's Safe side for an asset: the coin, USDC, or another token. */
+const safeSide = (a, v = S.vault) => (a === "native" ? v?.main : a === "usdc" ? v?.usdc : isTokA(a) ? v?.toks?.[tokAddrOf(a)] : null);
+/** What an asset is called: the network's coin, USDC, or the token's symbol. */
+const unitOfA = (a, k = S.net) => (a === "usdc" ? "USDC" : isTokA(a) ? tokMeta(k, tokAddrOf(a)).sym : NETS[k].unit);
+/** Everything waiting to leave one network's Safe (its coin, USDC, other tokens), each tagged with its asset. */
+const pendIn = (v, r) => [...(v?.main?.withdrawals || []).map((x) => ({ ...x, a: "native", r })), ...(v?.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r })),
+  ...Object.entries(v?.toks || {}).flatMap(([ad, t]) => (t.withdrawals || []).map((x) => ({ ...x, a: `tok:${ad}`, r })))];
+/** An amount on a given network as shown: tokens use their own decimals there. */
+const amtOn = (units, a, k = S.net) => { if (!isTokA(a)) return amt(units, a); const m = tokMeta(k, tokAddrOf(a)); return (Number(units) / 10 ** m.dec).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { maximumFractionDigits: Math.min(m.dec, 6) }); };
 /** The exact amount typed (or picked with Max) for a token, in base units. */
 const sendRaw = (P, a) => (P.exact && P.exact.s === P.amount ? P.exact.raw : toRaw(String(P.amount || "").replace(/,/g, ""), assetDec(a)));
 /** Most that can move for a token: the Wallet's balance (protect, send) or what can leave the Safe (withdraw). */
-const tokMaxRaw = (P) => (P.p === "withdraw" ? rawOf(S.vault?.usdc, "available") : tokWalletRaw());
+const tokMaxRaw = (P) => (P.p === "withdraw" ? rawOf(safeSide(P.asset), "available") : tokWalletRaw(P.asset));
 /** What the engine gets: exact BigInt on Ethereum-style networks, a plain number elsewhere (USDC there is 6 decimals). */
 const engAmt = (P, a, units) => (a === "native" ? units : NETS[S.net]?.fam === "evm" && !globalThis.ECRIN_DEMO ? sendRaw(P, a) : Number(sendRaw(P, a)));
 const mask = (s) => (S.hide ? "••••" : s);
@@ -351,7 +386,7 @@ function readyView() {
 }
 async function home() {
   if (FULL && S.setupFlow) { S.setupFlow = false; S.screen = "ready"; render(); return; }
-  checkUpdate(); loadBackup(); applyPendingLimit(); loadFx();
+  checkUpdate(); loadBackup(); applyPendingLimit(); loadFx(); local.get(["safeToks", "safeScan"]).then((o) => { S.safeToks = o.safeToks || {}; S.safeScan = o.safeScan || {}; syncSafeToks(); }).catch(() => {});
   S.screen = "home"; await restoreSnap(); await eng(); S.histAt = 0; S.hist = []; render(); loadActivity();
   loadAll();
   refresh();
@@ -373,13 +408,13 @@ let liveKey = "";
 function liveSync() {
   const LP = globalThis.Capacitor?.Plugins?.EcrinLive; if (!LP || globalThis.Capacitor?.getPlatform?.() !== "ios" || globalThis.ECRIN_DEMO) return;
   const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean);
-  const pend = openRows().flatMap((r) => [...(r.v.main.withdrawals || []).map((x) => ({ ...x, a: "native", r })), ...(r.v.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r }))])
+  const pend = openRows().flatMap((r) => pendIn(r.v, r))
     .filter((x) => x.readyAt != null).sort((x, y) => x.readyAt - y.readyAt || x.id - y.id);
   const x = pend[0]; let item = null;
   if (x) {
-    const N = NETS[x.r.k], unit = x.a === "usdc" ? "USDC" : N.unit, d = String(x.dest || ""), own = mine.includes(d) || mine.includes(d.toLowerCase());
+    const N = NETS[x.r.k], unit = unitOfA(x.a, x.r.k), d = String(x.dest || ""), own = mine.includes(d) || mine.includes(d.toLowerCase());
     const name = !own && d ? nameFor(x.r.k, d) : null, fr = S.lang === "fr";
-    item = { amount: S.hide ? "•••" : `${amt(x.amount, x.a)} ${unit}`, network: N.name, dest: own ? (fr ? "votre Wallet" : "your Wallet") : name || (d.length > 12 ? `${d.slice(0, 6)}…${d.slice(-4)}` : d),
+    item = { amount: S.hide ? "•••" : `${amtOn(x.amount, x.a, x.r.k)} ${unit}`, network: N.name, dest: own ? (fr ? "votre Wallet" : "your Wallet") : name || (d.length > 12 ? `${d.slice(0, 6)}…${d.slice(-4)}` : d),
       destIsName: own || !!name, start: x.readyAt - (x.r.v.main.withdrawDelay || 86400), readyAt: x.readyAt, count: pend.length, link: `ecrin://cancel?net=${x.r.k}&id=${x.id}&asset=${x.a}` };
   }
   const key = JSON.stringify([item, S.lang]); if (key === liveKey) return; liveKey = key;
@@ -391,15 +426,15 @@ globalThis.ecrinOpenLink = (url) => { S.pendingLink = url; if (S.screen === "hom
 async function runLink() {
   const url = S.pendingLink; if (!url || S.screen !== "home") return; S.pendingLink = null;
   let q; try { q = new URL(url, location.href).searchParams; } catch (_) { return; }
-  const k = q.get("net"), act = q.get("act"), id = Number(q.get("id")), a = q.get("asset") === "usdc" ? "usdc" : "native";
+  const k = q.get("net"), act = q.get("act"), id = Number(q.get("id")), qa = String(q.get("asset") || ""), a = qa === "usdc" ? "usdc" : /^tok:0x[0-9a-f]{40}$/i.test(qa) ? qa.toLowerCase() : "native";
   if (act === "cancel-c") return openPanel("rules");
   openPanel("vault");
   if (act !== "cancel-w" || !k || !NETS[k] || !Number.isFinite(id)) return;
   let w = null;
-  for (let i = 0; i < 40 && !w; i++) { const row = openRows().find((r) => r.k === k), list = a === "usdc" ? row?.v.usdc?.withdrawals : row?.v.main.withdrawals; w = (list || []).find((x) => x.id === id) || null; if (!w) await new Promise((r) => setTimeout(r, 250)); }
+  for (let i = 0; i < 40 && !w; i++) { const row = openRows().find((r) => r.k === k), list = safeSide(a, row?.v)?.withdrawals; w = (list || []).find((x) => x.id === id) || null; if (!w) await new Promise((r) => setTimeout(r, 250)); }
   if (!w) return toast("This withdrawal was already released or cancelled.");
-  const unit = a === "usdc" ? "USDC" : NETS[k].unit;
-  if (await ask(`${amt(w.amount, a)} ${unit} on ${NETS[k].name} is waiting to leave your Safe. Cancel it? The money stays in your Safe.`, { title: "Cancel this withdrawal?", ok: "Cancel withdrawal", danger: true }))
+  const unit = unitOfA(a, k);
+  if (await ask(`${amtOn(w.amount, a, k)} ${unit} on ${NETS[k].name} is waiting to leave your Safe. Cancel it? The money stays in your Safe.`, { title: "Cancel this withdrawal?", ok: "Cancel withdrawal", danger: true }))
     actions["cancel-w"]({ dataset: { n: k, a, id: String(id) } });
 }
 // ---- Safe alerts as notifications on this phone (Web Push from Ecrin's server, the same alerts as Telegram and email).
@@ -468,6 +503,7 @@ async function offerBio() {
 
 async function refresh() {
   try {
+    syncSafeToks();
     const e = await eng(), net = S.net, acct = ACCT;
     // A Safe that can't be read right now is not a Safe that doesn't exist: keep the last reading (never count it as
     // empty, never offer to open a new one) and read it again shortly.
@@ -640,6 +676,19 @@ function worth() {
       coins[N.cg] = (coins[N.cg] || 0) + (natC + natS) / BASE;
       const c = px != null ? (natC / BASE) * px : 0, v = px != null ? (natS / BASE) * px : 0; chq += c; sav += v;
       items.push({ k: r.k, a: "native", coin: N.unit === "ETH" ? "eth" : r.k === "solm" ? "sol" : r.k, cg: N.cg, unit: N.unit, name: COIN_NAME[N.unit] || N.unit, net: nname(N), real: !!N.real, chq: natC / BASE, sav: natS / BASE, stk: stk / BASE, usd: px != null ? c + v : null, dec: N.unit === "SOL" ? 4 : 5 });
+    }
+    // Other tokens in this Safe (LINK, ARB…): one row each, with what the Wallet holds of it too. Their Safe part counts in
+    // the Safe and the totals; the Wallet part only shows on the row (like every other token the Wallet holds).
+    for (const [ad, t] of Object.entries(V?.toks || {})) {
+      const a = `tok:${ad}`, m = tokMeta(r.k, ad), base = 10 ** m.dec, px = tokUsd(a, r.k);
+      const inSafe = Number(t.raw?.balance ?? t.balance) / base, inWal = m.x ? Number(BigInt(m.x.raw || 0)) / base : 0;
+      leaving += t.withdrawals?.length || 0;
+      for (const x of t.withdrawals || []) leaveAmt[m.sym] = (leaveAmt[m.sym] || 0) + Number(x.raw ?? x.amount) / base;
+      if (inSafe + inWal <= 0) continue;
+      if (px != null) sav += inSafe * px;
+      // a token named like a real coin (a fake "USDC" or "ETH") never merges with it: its unit carries its address
+      const unit = MAIN_UNITS().has(m.sym.toUpperCase()) ? `${m.sym}·${ad.slice(2, 6)}` : m.sym;
+      items.push({ k: r.k, a, coin: tokKey(r.k, a), cg: null, unit, name: m.name, net: nname(N), real: !!N.real, chq: inWal, sav: inSafe, usd: px != null ? (inSafe + inWal) * px : null, dec: 4, tok: true });
     }
     if (uC + uS > 0) {
       usdc += (uC + uS) / USDC_BASE; chq += uC / USDC_BASE; sav += uS / USDC_BASE;
@@ -1500,17 +1549,17 @@ function totals() {
 /** Every withdrawal waiting to leave a Safe, on every network, soonest first. The network you're on has the freshest
  *  copy in S.vault; the others come from the last scan. */
 const safePend = () => openRows().flatMap((r) => { const v = r.k === S.net && S.vault ? S.vault : r.v; if (!v?.main) return [];
-  return [...v.main.withdrawals.map((x) => ({ ...x, a: "native", r })), ...(v.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r }))]; }).sort((x, y) => x.readyAt - y.readyAt);
+  return pendIn(v, r); }).sort((x, y) => x.readyAt - y.readyAt);
 function leaveBanner() {
   // One quiet line under your account: what's leaving your Safe, when, and Cancel. The small diamond empties as the
   // wait runs out (like the Safe's own ring). Tap the line for the Safe itself.
   const pend = safePend(), x = pend[0]; if (!x) return "";
-  const t = now() + (S.clockOff || 0), left = x.readyAt - t, unit = x.a === "usdc" ? "USDC" : NETS[x.r.k].unit;
+  const t = now() + (S.clockOff || 0), left = x.readyAt - t, unit = unitOfA(x.a, x.r.k);
   const v = x.r.k === S.net && S.vault ? S.vault : x.r.v, D = Number(v?.main?.withdrawDelay) || 86400, f = Math.max(0, Math.min(1, left / D));
   return `<section class="sfl" role="alert">
     <button class="sfl-main" data-act="panel" data-p="vault" aria-label="Open your Safe">
       <svg class="sfl-d" viewBox="0 0 24 24" aria-hidden="true"><rect class="sfl-b" x="5.5" y="5.5" width="13" height="13" rx="3.4" transform="rotate(45 12 12)"/><rect class="sfl-p" data-hu="${x.readyAt}" data-hd="${D}" x="5.5" y="5.5" width="13" height="13" rx="3.4" transform="rotate(45 12 12)" pathLength="100" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
-      <span class="sfl-t"><b>${amt(x.amount, x.a)} ${unit}</b> ${left > 0 ? `leaves in <b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready to leave"}${pend.length > 1 ? `<em class="sfl-more">+${pend.length - 1}</em>` : ""}</span>
+      <span class="sfl-t"><b>${amtOn(x.amount, x.a, x.r.k)} ${esc(unit)}</b> ${left > 0 ? `leaves in <b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready to leave"}${pend.length > 1 ? `<em class="sfl-more">+${pend.length - 1}</em>` : ""}</span>
     </button>
     <button class="sfl-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button>
   </section>`;
@@ -1520,7 +1569,7 @@ function leaveBanner() {
 function dashSide(w, loading) {
   const rows = openRows(), t = now() + (S.clockOff || 0);
   const pend = rows.flatMap((r) => { const v = r.k === S.net && S.vault ? S.vault : r.v; if (!v?.main) return [];
-    return [...v.main.withdrawals.map((x) => ({ ...x, a: "native", r })), ...(v.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r }))]; }).sort((x, y) => x.readyAt - y.readyAt);
+    return pendIn(v, r); }).sort((x, y) => x.readyAt - y.readyAt);
   const next = pend[0], share = w.total ? Math.round((w.sav / w.total) * 100) : 0, safeHere = netKeys().some(canSafe);
   const hms = clockTxt;
   const acts = (S.activity || []).slice(0, 6);
@@ -1530,7 +1579,7 @@ function dashSide(w, loading) {
       ${!safeHere ? `<p class="dk-sub">The Safe comes to mainnet after its audit. Try it on Testnet.</p>`
         : `<div class="dk-big">${loading ? `<b class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b>` : mask(fig(money(w.sav)))}</div>
       <div class="dk-bar"><i style="width:${share}%"></i></div><p class="dk-sub">${share}% of everything you own is protected${rows.length ? "" : " · no Safe open yet"}</p>
-      ${next ? `<button class="dk-next" data-act="panel" data-p="vault"><span class="dk-ic">${I.clock}</span><span><b>${amt(next.amount, next.a)} ${next.a === "usdc" ? "USDC" : NETS[next.r.k].unit} leaving</b><small>${pend.length > 1 ? `+${pend.length - 1} more · ` : ""}tap to cancel</small></span><b class="cd" data-until="${next.readyAt}">${hms(next.readyAt - t)}</b></button>` : `<p class="dk-quiet">${I.shield}Nothing is leaving. All quiet.</p>`}
+      ${next ? `<button class="dk-next" data-act="panel" data-p="vault"><span class="dk-ic">${I.clock}</span><span><b>${amtOn(next.amount, next.a, next.r.k)} ${esc(unitOfA(next.a, next.r.k))} leaving</b><small>${pend.length > 1 ? `+${pend.length - 1} more · ` : ""}tap to cancel</small></span><b class="cd" data-until="${next.readyAt}">${hms(next.readyAt - t)}</b></button>` : `<p class="dk-quiet">${I.shield}Nothing is leaving. All quiet.</p>`}
       <button class="btn primary dk-go" data-act="panel" data-p="protect">${I.protect}${rows.length ? "Protect more" : "Open my Safe"}</button>`}
     </section>
     <section class="dk-card">
@@ -1891,6 +1940,7 @@ function loadAll() { const who = [ACCT, S.mode]; if (allRun && allRunFor[0] === 
   const run = loadAllNow().finally(() => { if (allRun === run) allRun = null; }); allRun = run; allRunFor = who; return run; }
 const SLOW_MS = 6000, GIVE_UP_MS = 25000;
 async function loadAllNow() {
+  S.toksKey = syncSafeToks();
   const { dev } = await local.get("dev"), acct = ACCT, mode = S.mode, keys = netKeys(), same = () => ACCT === acct && S.mode === mode;
   // Each network shows on the Safe screen the moment it answers; one that takes long is named as slow, never waited on.
   S.allWait = new Set(keys); S.allSlow = new Set();
@@ -1920,7 +1970,7 @@ async function readNet(k, dev) {
 function finishAll(rows, acct, mode, dev) {
   if (ACCT !== acct || S.mode !== mode) return; // switched account or networks while this was loading
   S.all = rows; queueMicrotask(checkIncoming); saveSnap(rows); liveSync();
-  loadExtras(dev);
+  loadExtras(dev).then(() => scanSafeToks(rows, dev));
   if (S.panel?.p === "all") { S.panel.rows = rows; renderPanel(); }
   if (S.panel?.p === "vault" || S.panel?.p === "rules" || S.panel?.p === "nets") renderPanel();
   if (S.screen === "home" && !S.scrubbing) render();
@@ -1963,8 +2013,11 @@ async function loadExtras(dev) {
   S.nftMeta = meta;
   if (S.screen === "home" && !S.scrubbing) render();
   // What each token is worth (Mainnet), so its row shows a value like your other coins.
-  bxPrices(S.extra.filter((t) => !t.nft && !tokHidden(t) && BR_TOKNETS.includes(t.k)).map((t) => brTokId(t.k, t.mint)));
+  bxPrices([...S.extra.filter((t) => !t.nft && !tokHidden(t) && BR_TOKNETS.includes(t.k)).map((t) => brTokId(t.k, t.mint)),
+    ...(S.all || []).flatMap((r) => Object.values(r.v?.toks || {}).filter(() => BR_TOKNETS.includes(r.k)).map((t) => brTokId(r.k, t.addr)))]);
   if (S.panel?.p === "xtok" || S.panel?.p === "nft") renderPanel();
+  // tokens the Wallet holds are read in the Safe too: if the list grew, read the Safes again (once per change)
+  const key = syncSafeToks(); if (S.mode === mode && key !== S.toksKey) { S.toksKey = key; refresh(); loadAll(); }
 }
 /** Calm line drawings for empty screens, in the same thin-laser style as the Safe. */
 function emptyArt(kind) {
@@ -1978,7 +2031,9 @@ function letterIc(t) {
   return m ? `<span class="coin img"><img src="${esc(m)}" alt="" data-l="${ch}" loading="lazy" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${hue}">${ch}</span>`;
 }
 function extraRows() {
-  const list = (S.extra || []).filter((t) => !t.nft), shown = list.filter((t) => !tokHidden(t)), hid = list.length - shown.length;
+  // a token that's also in the Safe has one row with both parts (with the coins above), not a second one here
+  const inSafe = new Set(worth().items.filter((i) => i.tok).map((i) => `${i.k}:${tokAddrOf(i.a)}`));
+  const list = (S.extra || []).filter((t) => !t.nft && !inSafe.has(`${t.k}:${String(t.mint).toLowerCase()}`)), shown = list.filter((t) => !tokHidden(t)), hid = list.length - shown.length;
   const n = (v) => v.toLocaleString("en-US", { maximumFractionDigits: v < 1 ? 6 : 2 });
   const row = (t) => `<button class="arow${tokHidden(t) ? " muted" : ""}" data-act="xtok" data-m="${esc(t.mint)}" data-n="${t.k}"><span class="cstack">${letterIc(t)}<span class="cmini">${coin(t.k)}</span></span>
     <span class="ar-t"><b>${esc(tokName(t))}</b><small>${NETS[t.k].name}${isSpam(t) ? ` · <span class="dn">Likely spam</span>` : ""}</small></span>
@@ -2279,8 +2334,8 @@ function actLive() {
   const spin = `<svg class="al-spin" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="11" width="18" height="18" rx="5" transform="rotate(45 20 20)"/></svg>`;
   return `<div class="act-day live"><i></i>In progress</div><div class="act-live">
     ${run ? `<button class="arow al-row" data-act="mo-last" style="--cc:${COIN_COL[run.unit] || "#5b84ff"}"><span class="act-ico al-ic">${spin}</span><span class="ar-t"><b>${esc(run.title)}</b><small>${esc(run.sub || "")} · confirming</small></span></button>` : ""}
-    ${pend.slice(0, 3).map((x) => { const left = x.readyAt - t, unit = x.a === "usdc" ? "USDC" : NETS[x.r.k].unit, nm = nameFor(x.r.k, String(x.dest));
-      return `<div class="arow al-row al-safe"><span class="act-ico al-ic">${I.clock}</span><span class="ar-t"><b>${amt(x.amount, x.a)} ${unit} leaving your Safe</b><small>to ${esc(nm || short(String(x.dest)))} · ${left > 0 ? `<b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready"}</small></span>
+    ${pend.slice(0, 3).map((x) => { const left = x.readyAt - t, unit = esc(unitOfA(x.a, x.r.k)), nm = nameFor(x.r.k, String(x.dest));
+      return `<div class="arow al-row al-safe"><span class="act-ico al-ic">${I.clock}</span><span class="ar-t"><b>${amtOn(x.amount, x.a, x.r.k)} ${unit} leaving your Safe</b><small>to ${esc(nm || short(String(x.dest)))} · ${left > 0 ? `<b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready"}</small></span>
         <button class="al-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button></div>`; }).join("")}</div>`;
 }
 function actRows(only) {
@@ -2292,7 +2347,7 @@ function actRows(only) {
   let day = ""; S.actShown ||= {};
   return (only ? "" : actLive()) + rows.slice(0, 120).map((row) => { const { e, title, ic, cls } = row, ix = `${e.at || 0}:${e.t}:${e.sig || e.n || ""}`.replace(/"/g, ""); S.actShown[ix] = row;
     const d = dayLabel(e.at), head = d !== day ? `<div class="act-day">${(day = d)}</div>` : "";
-    const N = NETS[e.k] || NETS.sol, unit = e.sym || (e.a === "usdc" ? "USDC" : N.unit), val = e.n ? (e.a === "usdc" ? e.n / USDC_BASE : e.t === "tsend" ? e.n : e.n / BASE) : null;
+    const N = NETS[e.k] || NETS.sol, unit = e.sym || (e.a === "usdc" ? "USDC" : N.unit), val = e.n ? (e.a === "usdc" ? e.n / USDC_BASE : isTokA(e.a) ? Number(e.n) / 10 ** (e.dec ?? 18) : e.t === "tsend" ? e.n : e.n / BASE) : null;
     const sign = cls === "out" ? "−" : cls === "in" ? "+" : "";
     const tag = `button data-act="txd" data-i="${ix}"`;
     const safeEv = /^(protect|auto|withdraw|release|cancel|vault|freeze)$/.test(e.t), cu = e.a === "usdc" ? "USDC" : unit;
@@ -2305,7 +2360,12 @@ function actRows(only) {
 // ------------------------------------------------------------------ monthly report
 const monthKey = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 7);
 async function bump(stat) { const { stats = {} } = await local.get("stats"), k = monthKey(); stats[k] = { ...(stats[k] || {}), [stat]: (stats[k]?.[stat] || 0) + 1 }; await local.set({ stats }); }
-const usdOfEntry = (e) => { if (!e.n || e.t === "tsend") return 0; if (e.a === "usdc") return e.n / USDC_BASE; const px = S.prices[NETS[e.k]?.cg]?.usd; return px ? (e.n / BASE) * px : 0; };
+/** A History entry's amount as shown: tokens with the decimals they had when it happened. */
+const amtE = (e) => (isTokA(e.a) ? (Number(e.n) / 10 ** (e.dec ?? 18)).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { maximumFractionDigits: 6 }) : amt(e.n, e.a || "native"));
+/** What a token's History entry keeps about it: its symbol and decimals (the token can leave the wallet's list later). */
+const tokLog = (a, k = S.net) => { if (!isTokA(a)) return {}; const m = tokMeta(k, tokAddrOf(a)); return { sym: m.sym, dec: m.dec }; };
+const usdOfEntry = (e) => { if (!e.n || e.t === "tsend") return 0; if (e.a === "usdc") return e.n / USDC_BASE;
+  if (isTokA(e.a)) { const px = tokUsd(e.a, e.k), d = e.dec ?? tokMeta(e.k, tokAddrOf(e.a)).dec; return px != null ? (Number(e.n) / 10 ** d) * px : 0; } const px = S.prices[NETS[e.k]?.cg]?.usd; return px ? (e.n / BASE) * px : 0; };
 function reportHTML() {
   const P = S.panel, m = P.month || monthKey(), d = new Date(m + "-15T00:00:00Z");
   const label = d.toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -2331,7 +2391,7 @@ function reportHTML() {
 function txdView() {
   const r = S.actShown?.[S.panel.i]; if (!r) return `${phead("Details")}<p class="fine pad">This item isn't available anymore.</p>`;
   const { e, ic, cls } = r, N = NETS[e.k] || NETS.sol, unit = e.sym || (e.a === "usdc" ? "USDC" : N.unit);
-  const val = e.n ? (e.a === "usdc" ? e.n / USDC_BASE : e.t === "tsend" ? e.n : e.n / BASE) : null, usd = usdOfEntry(e);
+  const val = e.n ? (e.a === "usdc" ? e.n / USDC_BASE : isTokA(e.a) ? Number(e.n) / 10 ** (e.dec ?? 18) : e.t === "tsend" ? e.n : e.n / BASE) : null, usd = usdOfEntry(e);
   // Only sends and receives carry an address: a swap's "to" is a coin, a bridge's is a network.
   const addrs = ["send", "tsend", "recv"].includes(e.t), who = addrs ? e.to || e.from : null, whoName = who ? nameFor(e.k, who) : null;
   // a contact saved from this screen names the header at once
@@ -2535,7 +2595,7 @@ function sheetOf(P) {
   if (!P) return null;
   if (P.p === "bridge" && P.pick) { S.sheetBuild = true; try { return { t: P.pick === "from" ? "Pay with" : "Get", html: bridgeView(), close: "br-pick-close" }; } finally { S.sheetBuild = false; } }
   if (P.picking) {
-    const real = S.panel; S.panel = { p: "pick", back: P.p, step: "form", openG: P.openG };
+    const real = S.panel; S.panel = { p: "pick", back: P.p, step: "form", openG: P.openG, showAllTok: P.showAllTok };
     try { return { t: { send: "Send which coin?", protect: "Protect which coin?", withdraw: "Withdraw which coin?", receive: "Receive which coin?", payreq: "Request which coin?" }[P.p] || "Choose a coin", html: pickView().replace(/<header class="phead">[\s\S]*?<\/header>/, ""), close: "pick-close" }; }
     finally { S.panel = real; }
   }
@@ -2626,7 +2686,7 @@ function amountBlock(max, label) {
   </div>`;
 }
 
-function sendMax() { const a = S.panel.asset; return a === "native" ? Math.max(0, (S.bal?.native || 0) - (S.panel.reserve || 0)) : S.bal?.usdc || 0; }
+function sendMax() { const a = S.panel.asset; return a === "native" ? Math.max(0, (S.bal?.native || 0) - (S.panel.reserve || 0)) : isTokA(a) ? Number(tokWalletRaw(a)) : S.bal?.usdc || 0; }
 
 /** An address in one piece, its first and last four characters stressed (what people check). */
 const addrGroups = (a) => `<b>${esc(a.slice(0, 4))}</b>${esc(a.slice(4, -4))}<b>${esc(a.slice(-4))}</b>`;
@@ -2852,15 +2912,15 @@ const MO_IC = { send: I.send, protect: I.protect, withdraw: I.clock, swap: I.swa
 const motionGone = (title) => `${phead(title)}<div class="cv"><div class="cv-art">${I.clock}</div><h2>Details not available</h2><p class="sub">This movement isn't on this device anymore. Your Safe's history shows every withdrawal.</p></div><div class="pfoot"><button class="btn primary xl" data-act="panel" data-p="vault">Open my Safe</button></div>`;
 function releasedView() {
   if (!NETS[S.panel?.k] || S.panel.amount == null) return motionGone("Safe");
-  const P = S.panel, N = NETS[P.k], u = P.a === "usdc" ? "USDC" : N.unit, usd = usdOf(P.amount, P.a), me = String(ENG?.address || ""), out = P.dest && P.dest !== me;
-  return motionView(P, { kind: "release", N, title: ["Releasing from your Safe", out ? "Sent from your Safe" : "Back in your Wallet"], amount: `${amt(P.amount, P.a)} ${u}`, usd: usd != null ? money(usd) : "",
+  const P = S.panel, N = NETS[P.k], u = esc(unitOfA(P.a, P.k)), usd = usdOfEntry({ a: P.a, n: P.amount, k: P.k }) || null, me = String(ENG?.address || ""), out = P.dest && P.dest !== me;
+  return motionView(P, { kind: "release", N, title: ["Releasing from your Safe", out ? "Sent from your Safe" : "Back in your Wallet"], amount: `${amtOn(P.amount, P.a, P.k)} ${u}`, usd: usd != null ? money(usd) : "",
     line: out ? `Safe → <span class="mono">${esc(short(P.dest))}</span>` : "Safe → Wallet", note: out ? "It waited the full delay and has now left your Safe." : "It waited the full delay. It's in your Wallet now, ready to spend.",
     rows: [...(P.waited ? [["Waited", delay(P.waited)]] : []), ["To", out ? `<span class="mono">${esc(short(P.dest))}</span>` : "Your Wallet"]] });
 }
 function keptView() {
   if (!NETS[S.panel?.k] || S.panel.amount == null) return motionGone("Safe");
-  const P = S.panel, N = NETS[P.k], u = P.a === "usdc" ? "USDC" : N.unit, usd = usdOf(P.amount, P.a);
-  return motionView(P, { kind: "keep", N, title: ["Cancelling", "Withdrawal cancelled"], amount: `${amt(P.amount, P.a)} ${u}`, usd: usd != null ? money(usd) : "",
+  const P = S.panel, N = NETS[P.k], u = esc(unitOfA(P.a, P.k)), usd = usdOfEntry({ a: P.a, n: P.amount, k: P.k }) || null;
+  return motionView(P, { kind: "keep", N, title: ["Cancelling", "Withdrawal cancelled"], amount: `${amtOn(P.amount, P.a, P.k)} ${u}`, usd: usd != null ? money(usd) : "",
     line: "Stays in your Safe", note: "Nothing left your Safe. To move it out again, a new withdrawal waits the full delay.",
     rows: P.dest ? [["Was going to", `<span class="mono">${esc(short(P.dest))}</span>`]] : [] });
 }
@@ -3195,7 +3255,7 @@ function moveView() {
   // First Safe ever: open it. Already have one elsewhere: protect straight away, it opens here as part of the deposit.
   if (!v && (!isIn || !anySafe())) return createVaultView(isIn ? "Protect" : "Withdraw");
   const vv = v || { main: openRows()[0].v.main, usdc: null };
-  const units = parseAmt(P.amount, a), main = vv.main, tv = a === "usdc" ? vv.usdc : v ? main : null;
+  const units = parseAmt(P.amount, a), main = vv.main, tv = a === "native" ? (v ? main : null) : safeSide(a, vv);
   const max = isIn ? sendMaxProtect() : tv?.available || 0;
   if (P.step === "done" || P.step === "sending") {
     const n = P.sent || units, usd = usdOf(n, a), d = delay(main.withdrawDelay);
@@ -3205,13 +3265,14 @@ function moveView() {
       : { kind: "withdraw", N: NETS[S.net], title: ["Starting your withdrawal", "Withdrawal started"], amount: `${amt(n, a)} ${A(a).unit}`, usd: usd != null ? money(usd) : "", line: `Safe → ${P.dest ? short(P.dest) : "Wallet"}`,
           note: `It ${P.dest ? `can leave for ${short(P.dest)}` : "reaches your Wallet"} in ${d}. Until then you can cancel it from your Safe.`, rows: [["Arrives", new Date(Date.now() + main.withdrawDelay * 1000).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })]] });
   }
-  const lim = a === "usdc" ? vv.usdc?.dailyLimit : main.dailyLimit, tok = a !== "native", xr = tok ? sendRaw(P, a) : 0n;
-  const overLim = !isIn && lim && (tok ? xr > rawOf(vv.usdc, "dailyLimit") : units > lim);
+  const lim = a === "native" ? main.dailyLimit : safeSide(a, vv)?.dailyLimit, tok = a !== "native", xr = tok ? sendRaw(P, a) : 0n;
+  const overLim = !isIn && lim && (tok ? xr > rawOf(safeSide(a, vv), "dailyLimit") : units > lim);
   const overMax = tok ? xr > tokMaxRaw(P) : units > max, valid = units > 0 && (tok ? xr > 0n : true) && !overMax && !overLim;
   if (!isIn && P.step === "to") return wdToView(P);
   if (!isIn && P.step === "review" && valid) return wdReviewView(P, { units, main, a });
   // Rail + keypad: where the money goes, how much, what each side holds after, then slide to confirm.
-  const bal = isIn ? (S.bal?.[a] || 0) : (tv?.balance || 0), other = isIn ? (tv?.balance || 0) : (S.bal?.[a] || 0), u = A(a).unit;
+  const walN = isTokA(a) ? Number(tokWalletRaw(a)) : S.bal?.[a] || 0; // the Wallet's side, in base units (display)
+  const bal = isIn ? walN : (tv?.balance || 0), other = isIn ? (tv?.balance || 0) : walN, u = esc(A(a).unit);
   const f = max ? Math.min(1, units / max) : 0, usd = usdOf(units, a);
   const arrive = new Date(Math.max(Date.now() + main.withdrawDelay * 1000, (main.lockedUntil || 0) * 1000));
   const when = arrive.toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -3241,6 +3302,14 @@ function moveView() {
    same rules, the first time you protect something there. */
 // Test networks have their Safe; on mainnet a Safe contract (Base) only shows to someone who turned on early access
 // in Settings, knowing it has not been audited yet.
+const MAIN_UNITS = () => (S.mainUnits ||= new Set([...Object.values(NETS).map((N) => String(N.unit).toUpperCase()), "USDC"]));
+/** Tokens whose balance changes by itself (stETH, AMPL, Aave's aTokens…). The Safe records the amount at deposit, so
+ *  growth would stay stuck in it and a loss would leave the last person short: they are never offered for the Safe. */
+const REBASING = new Set(["0xae7ab96520de3a18e5e111b5eaab095312d7fe84" /* stETH */, "0xd46ba6d942050d489dbd938a2c909a5d5039a161" /* AMPL */]);
+const REBASING_RE = /^(stETH|AMPL|sOHM|USDM|rUSDY|eUSD|a(Eth|Arb|Pol|Bas|Opt|Ava|Bnb|Gno|Lin|Scr|Zks|Sca|Met|Son)[A-Z0-9].*|aWETH|aUSDC|aUSDT|aDAI)$/;
+const tokRebases = (ad, sym) => REBASING.has(String(ad).toLowerCase()) || REBASING_RE.test(String(sym || ""));
+/** A token that can go in this network's Safe: an Ethereum-style Safe that holds tokens, and not a rebasing token. */
+const tokSafeOk = (k, ad) => { const N = NETS[k]; return N?.fam === "evm" && !!N.tokens && canSafe(k) && !tokRebases(ad, tokMeta(k, ad).sym); };
 const canSafe = (k) => { const N = NETS[k]; return (!!N?.contract || !!N?.cosafe) && (!N.real || STORE || !!S.earlySafe); };
 /** Bitcoin and XRP: a co-signed Safe, opened on its own (it needs its recovery key first), never in a batch. */
 const isCo = (k) => !!NETS[k]?.cosafe;
@@ -3297,7 +3366,7 @@ async function openSafeEverywhere(kind) {
   }
   return { done, skipped };
 }
-function sendMaxProtect() { const a = S.panel.asset, open = !S.vault ? (NETS[S.net].fam === "sol" ? 6_000_000 : 0) : 0; return a === "native" ? Math.max(0, (S.bal?.native || 0) - (S.panel.reserve || 0) - (NETS[S.net].fam === "sol" ? 3_000_000 : 0) - open) : S.bal?.usdc || 0; }
+function sendMaxProtect() { const a = S.panel.asset, open = !S.vault ? (NETS[S.net].fam === "sol" ? 6_000_000 : 0) : 0; return a === "native" ? Math.max(0, (S.bal?.native || 0) - (S.panel.reserve || 0) - (NETS[S.net].fam === "sol" ? 3_000_000 : 0) - open) : isTokA(a) ? Number(tokWalletRaw(a)) : S.bal?.usdc || 0; }
 
 /** Opening a Safe: the Shield from the Safe page, its arc filling as you arrive, the delay you're choosing in the middle. */
 function cvShield(label) {
@@ -3352,7 +3421,7 @@ function vaultView() {
   const lvl = !safes.length ? ["off", "No shield yet"] : pct >= 70 ? ["max", "Fortress"] : pct >= 40 ? ["strong", "Strong"] : pct >= 15 ? ["mid", "Building"] : ["low", "Exposed"];
   if (!S.shT0) S.shT0 = performance.now();
   const el = performance.now() - S.shT0, intro = el < 2600 ? " intro" : "";
-  const pend = safes.flatMap((r) => [...r.v.main.withdrawals.map((x) => ({ ...x, a: "native", r })), ...(r.v.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r }))]).filter((x) => x.readyAt != null).sort((x, y) => x.readyAt - y.readyAt);
+  const pend = safes.flatMap((r) => pendIn(r.v, r)).filter((x) => x.readyAt != null).sort((x, y) => x.readyAt - y.readyAt);
   const next = pend[0], dl = safes[0]?.v.main.withdrawDelay;
   const blocked = (S.activity || []).filter((e) => e.t === "cancel"), saved = blocked.reduce((t, e) => t + usdOfEntry(e), 0);
   const hms = clockTxt;
@@ -3373,16 +3442,16 @@ function vaultView() {
     const line = (a, units) => `<span class="sn-l">${a === "usdc" ? coin("usdc") : coin(r.k)}<b>${mask(fig(amt(units, a)))}</b><small>${a === "usdc" ? "USDC" : N.unit}</small></span>`;
     return `<section class="sf-net">
       <div class="sn-h">${coin(r.k)}<span class="sn-t"><b>${N.name}</b><small>${delay(main.withdrawDelay)} delay</small></span><span class="sn-v">${px(r.k) != null || v.usdc ? mask(money(usdOf(r))) : ""}</span></div>
-      <div class="sn-b">${line("native", main.balance)}${N.usdc && (N.fam === "sol" || N.tokens) ? line("usdc", v.usdc?.balance || 0) : ""}</div>
-      ${list.map((x) => { const left = x.readyAt - t, ready = left <= 0, unit = x.a === "usdc" ? "USDC" : N.unit;
-        return `<div class="sf-w ${ready ? "ready" : ""}">${ring(left, main.withdrawDelay, x.readyAt)}<span class="wr-t"><b>${amt(x.amount, x.a)} ${unit}</b><small><span>to ${isMine(x.dest) ? "your Wallet" : short(String(x.dest))}</span></small></span>
+      <div class="sn-b">${line("native", main.balance)}${N.usdc && (N.fam === "sol" || N.tokens) ? line("usdc", v.usdc?.balance || 0) : ""}${Object.entries(v.toks || {}).map(([ad, tk]) => `<span class="sn-l">${coin(`x:${r.k}:${ad}`)}<b>${mask(fig(amtOn(Number(rawOf(tk, "balance")), `tok:${ad}`, r.k)))}</b><small>${esc(unitOfA(`tok:${ad}`, r.k))}</small></span>`).join("")}</div>
+      ${list.map((x) => { const left = x.readyAt - t, ready = left <= 0, unit = esc(unitOfA(x.a, x.r.k));
+        return `<div class="sf-w ${ready ? "ready" : ""}">${ring(left, main.withdrawDelay, x.readyAt)}<span class="wr-t"><b>${amtOn(x.amount, x.a, x.r.k)} ${unit}</b><small><span>to ${isMine(x.dest) ? "your Wallet" : short(String(x.dest))}</span></small></span>
           <span class="wr-r"><b class="cd" data-until="${x.readyAt}">${ready ? "Ready" : hms(left)}</b>${ready ? `<button class="btn sm primary" data-act="execute" data-n="${r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button>` : ""}<button class="btn sm danger" data-act="cancel-w" data-n="${r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button></span></div>`; }).join("")}
       <div class="sn-a"><button class="btn sm" data-act="safe-go" data-n="${r.k}" data-p="protect">${I.protect}Protect</button><button class="btn sm" data-act="safe-go" data-n="${r.k}" data-p="withdraw">${I.out}Withdraw</button></div>
     </section>`;
   };
   // ---- Safe, redesigned: one gem, the total, two actions, what is leaving, what is inside, settings, history
   const first = S.sxOpen !== S.panel; if (first) S.sxOpen = S.panel;
-  const by = {}; for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; if (!g.nets.includes(i.net)) g.nets.push(i.net); }
+  const by = {}; for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.noPx = g.noPx !== false && i.usd == null; g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; if (!g.nets.includes(i.net)) g.nets.push(i.net); }
   const coins = Object.values(by).sort((x, y) => y.val - x.val), cv = coins.reduce((a, c) => a + c.val, 0) || 1;
   const nx = pend[0], nxF = nx ? Math.max(0, Math.min(1, (nx.readyAt - t) / (nx.r.v.main.withdrawDelay || 86400))) : 0;
   // The hero: the Ecrin mark alone, bright, inside one faint hairline diamond (the mark's own shape, larger). The diamond
@@ -3398,18 +3467,18 @@ function vaultView() {
   const gem = `<span class="zd zd-dia" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><defs><mask id="zdm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="356" height="356">${dia("zd-mk")}</mask></defs>${dia("zd-h h2")}<g class="zd-ring" mask="url(#zdm)">${track}</g><g class="zd-run">${[9, 5, 2.5, 1].map((l) => dia("zd-rn", `style="stroke-dasharray:0 ${100 - l} ${l} 0;animation-delay:-${((Date.now() % 8000) / 1000).toFixed(2)}s"`)).join("")}</g></svg>
     <i class="zd-glow"></i>${first ? `<svg class="zd-mark zd-soft" viewBox="0 0 32 32"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg>` : ""}<svg class="zd-mark" viewBox="0 0 32 32"><defs><linearGradient id="zdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient></defs><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg></span>`;
   const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });
-  const leaving = pend.map((x, i) => { const N = NETS[x.r.k], d = x.r.v.main.withdrawDelay, left = x.readyAt - t, ready = left <= 0, f = Math.max(0, Math.min(1, left / (d || 86400))), unit = x.a === "usdc" ? "USDC" : N.unit, usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
+  const leaving = pend.map((x, i) => { const N = NETS[x.r.k], d = x.r.v.main.withdrawDelay, left = x.readyAt - t, ready = left <= 0, f = Math.max(0, Math.min(1, left / (d || 86400))), unit = esc(unitOfA(x.a, x.r.k)), usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
     const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
     return `<article class="sx-card sz-out${ready ? " ready" : ""}" style="--d:${i}"><div class="sx-row"><span class="sx-k">Leaving your Safe</span><b class="sz-t${ready ? "" : " cd"}" ${ready ? "" : `data-until="${x.readyAt}"`}>${ready ? "Ready" : hms(left)}</b></div>
-      <div class="sx-row sz-amt"><b>${mask(amt(x.amount, x.a))} ${unit}</b>${usd >= 1 ? `<span class="sx-mut">${mask(money(usd))}</span>` : ""}</div>
+      <div class="sx-row sz-amt"><b>${mask(amtOn(x.amount, x.a, x.r.k))} ${unit}</b>${usd >= 1 ? `<span class="sx-mut">${mask(money(usd))}</span>` : ""}</div>
       <small class="sx-mut sz-when"><span>${ready ? "You can release it now" : `Ready ${when}`}</span> · <span>to ${(x.dest === undefined ? x.own : isMine(x.dest)) ? "your Wallet" : esc(x.dest === undefined ? x.ds || "" : short(String(x.dest)))}</span></small>
       <svg class="sz-tr" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><line class="b" x1="0" y1="1" x2="100" y2="1"/><line class="p" x1="0" y1="1" x2="100" y2="1" pathLength="100" data-ru="${x.readyAt}" data-rd="${d}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
       <div class="sx-row sz-foot"><span class="sz-two">${x.r.stale ? `<button class="sz-b off" disabled>Release</button><button class="sz-b off" disabled>Cancel</button>` : `<button class="sz-b${ready ? " pri" : " off"}" ${ready ? "" : "disabled"} data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button><button class="sz-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button>`}</span></div></article>`; }).join("");
   const ageMin = S.snapAt ? Math.round((Date.now() - S.snapAt) / 60000) : 0;
-  const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.nets.some((n) => slowNames.includes(n)) && ageMin >= 10 ? `<span class="sz-age">Updated ${ageMin} min ago</span>` : c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v"><b>${mask(money(c.val))}</b><small>${c.val / cv < 0.01 ? "<1" : Math.round((c.val / cv) * 100)}%</small></span></button>`).join("") : "";
+  const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.tok ? c.coin : c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.noPx ? esc(c.nets.join(" · ")) : c.nets.some((n) => slowNames.includes(n)) && ageMin >= 10 ? `<span class="sz-age">Updated ${ageMin} min ago</span>` : c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v">${c.noPx ? `<b>${mask(c.sav.toLocaleString("en-US", { maximumFractionDigits: 4 }))}</b><small>${esc(c.unit)}</small>` : `<b>${mask(money(c.val))}</b><small>${c.val / cv < 0.01 ? "<1" : Math.round((c.val / cv) * 100)}%</small>`}</span></button>`).join("") : "";
   const K = { vault: ["Safe opened", "a"], protect: ["Protected", "a"], auto: ["Protected automatically", "a"], withdraw: ["Withdrawal started", "b"], cancel: ["Withdrawal stopped", "c"], release: ["Released to your Wallet", "b"], freeze: ["Safe frozen", "c"] };
   const ev = (S.activity || []).filter((e) => K[e.t]).slice(0, 6);
-  const hist = ev.map((e) => { const N = NETS[e.k] || NETS[S.net], unit = e.a === "usdc" ? "USDC" : N.unit; return `<li class="${K[e.t][1]}"><i></i><span><b>${K[e.t][0]}</b><small>${e.n ? `${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amt(e.n, e.a || "native"))} ${unit} · ` : ""}${N.name}</small></span><em>${e.at ? day(e.at) : ""}</em></li>`; }).join("");
+  const hist = ev.map((e) => { const N = NETS[e.k] || NETS[S.net], unit = esc(e.sym || (e.a === "usdc" ? "USDC" : N.unit)); return `<li class="${K[e.t][1]}"><i></i><span><b>${K[e.t][0]}</b><small>${e.n ? `${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amtE(e))} ${unit} · ` : ""}${N.name}</small></span><em>${e.at ? day(e.at) : ""}</em></li>`; }).join("");
   const sum = "Delay, limits, guardian";
   // Rules at a glance (this network's Safe first): the pills open Safe settings.
   const cur = [safes.find((r) => r.k === S.net && !r.stale), safes.find((r) => !r.stale), safes.find((r) => r.k === S.net), safes[0]].find((r) => r?.v.main.withdrawDelay != null), tr = cur?.v.main.trusted?.length ?? cur?.v.main.tn ?? 0, lim = cur?.v.main.dailyLimit;
@@ -3449,16 +3518,17 @@ function vaultView() {
   // what is leaving: one card each, Cancel right there; Release only once it's ready
   const addr = (d) => { const a2 = String(d); return a2.length > 12 ? `<b>${esc(a2.slice(0, 6))}</b>…<b>${esc(a2.slice(-4))}</b>` : esc(a2); };
   const multiNet = new Set(pend.map((x) => x.r.k)).size > 1;
-  const rowsW = pend.map((x, i) => { const N = NETS[x.r.k], left = x.readyAt - t, ready = left <= 0, unit = x.a === "usdc" ? "USDC" : N.unit;
+  const rowsW = pend.map((x, i) => { const N = NETS[x.r.k], left = x.readyAt - t, ready = left <= 0, unit = esc(unitOfA(x.a, x.r.k));
     const own = x.dest === undefined ? x.own : isMine(x.dest), cname = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
     const to = own ? "your Wallet" : cname ? `<b class="sb-cn">${esc(cname)}</b>` : x.dest === undefined ? esc(x.ds || "") : `<span class="mono">${addr(x.dest)}</span>`;
     const off = x.r.stale ? " disabled" : "";
     const dl = x.r.v.main.withdrawDelay || 86400, rem = ready ? 1 : Math.max(0, Math.min(1, left / dl));
-    const ck = x.a === "usdc" ? "usdc" : unit === "ETH" ? "eth" : x.r.k, mk = coinMark(ck);
+    // a token outside the main coins: a neutral Ecrin-blue diamond with its first letter
+    const ck = x.a === "usdc" ? "usdc" : unit === "ETH" ? "eth" : x.r.k, mk = isTokA(x.a) ? { bg: "#5B84FF", svg: `<b class="sq-l">${esc((unitOfA(x.a, x.r.k).replace(/[^\p{L}\p{N}]/gu, "").charAt(0) || "?").toUpperCase())}</b>` } : coinMark(ck);
     const D = "M26 3L49 30L26 57L3 30Z";
     const icon = `<span class="sq-ic" aria-hidden="true"><svg viewBox="0 0 52 60"><path d="${D}" fill="${mk.bg}" stroke="${mk.bg}" stroke-width="1" stroke-linejoin="round"/><path class="sq-dp" d="${D}" pathLength="100" ${ready ? "" : `data-ru="${x.readyAt}" data-rd="${dl}"`} style="stroke-dasharray:${(rem * 100).toFixed(2)} 100"/></svg><span class="sq-mk">${mk.svg}</span></span>`;
     return `<li class="sq-r${ready ? " ready" : ""}" style="--d:${i}">${icon}<div class="sq-m">
-      <div class="sq-1"><b class="sq-a">${mask(amt(x.amount, x.a))} <span class="sq-u">${unit}</span></b><b class="sq-t">${ready ? "Ready" : `<span class="cd" data-fmt="dim" data-until="${x.readyAt}">${dimSec(clockTxt(left))}</span>`}</b></div>
+      <div class="sq-1"><b class="sq-a">${mask(amtOn(x.amount, x.a, x.r.k))} <span class="sq-u">${unit}</span></b><b class="sq-t">${ready ? "Ready" : `<span class="cd" data-fmt="dim" data-until="${x.readyAt}">${dimSec(clockTxt(left))}</span>`}</b></div>
       ${(() => { const line = `<span>To ${to}${multiNet ? ` · ${esc(N.name)}` : ""}</span>`, cx = `<button class="sq-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>`;
         return ready ? `<div class="sq-2">${line}</div><div class="sq-2 sq-acts"><span class="sq-3">${cx}<button class="sq-x pri" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button></span></div>` : `<div class="sq-2">${line}<span class="sq-3">${cx}</span></div>`; })()}</div></li>`; }).join("");
   const leavingSec = pend.length ? `<div class="sb-h"><b>Leaving</b><span>${pend.length === 1 ? "1 withdrawal" : `${pend.length} withdrawals`}</span></div><ol class="sq-rows">${rowsW}</ol>` : "";
@@ -3503,21 +3573,21 @@ function safeTimeline() {
   const ev = (S.activity || []).filter((e) => K[e.t]).slice(0, 8);
   if (!ev.length) return "";
   return `<div class="list-h"><b>History</b><span>${ev.length === 8 ? "latest 8" : `${ev.length} event${ev.length > 1 ? "s" : ""}`}</span></div>
-    <ol class="sf-tl">${ev.map((e) => { const [ic, label, cls] = K[e.t], N = NETS[e.k] || NETS[S.net], unit = e.a === "usdc" ? "USDC" : N.unit;
-      const v = e.n ? `${mask(amt(e.n, e.a || "native"))} ${unit}` : "", when = e.at ? new Date(e.at).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+    <ol class="sf-tl">${ev.map((e) => { const [ic, label, cls] = K[e.t], N = NETS[e.k] || NETS[S.net], unit = esc(e.sym || (e.a === "usdc" ? "USDC" : N.unit));
+      const v = e.n ? `${mask(amtE(e))} ${unit}` : "", when = e.at ? new Date(e.at).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
       return `<li class="${cls}"><i class="tl-dot">${ic}</i><span class="tl-t"><b>${label}</b><small>${when}${N ? ` · ${N.name}` : ""}</small></span>${v ? `<b class="tl-v">${v}</b>` : ""}</li>`; }).join("")}</ol>`;
 }
 /** Everything in your Safe as one list, coin by coin (ETH on several networks adds up into one row), then anything
  *  on its way out, each with its countdown. Tapping a coin opens its page, where Protect and Withdraw are. */
 function safeHoldings(pend, t, isMine, ring, hms) {
   const w = worth(), by = {};
-  for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; g.nets.push(i.net); }
+  for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.noPx = g.noPx !== false && i.usd == null; g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; g.nets.push(i.net); }
   const coins = Object.values(by).sort((x, y) => y.val - x.val);
   const n = (v, d) => v.toLocaleString("en-US", { maximumFractionDigits: d });
-  const rows = coins.length ? coins.map((c) => `<button class="arow" data-act="tok" data-u="${c.unit}">${coin(c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="ar-t"><b>${c.name}</b><small>${c.nets.length > 1 ? `${c.nets.length} networks` : c.nets[0]}</small></span><span class="ar-r"><b>${mask(money(c.val))}</b><small>${mask(n(c.sav, c.dec))} ${c.unit}</small></span></button>`).join("")
+  const rows = coins.length ? coins.map((c) => `<button class="arow" data-act="tok" data-u="${c.unit}">${coin(c.tok ? c.coin : c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="ar-t"><b>${c.name}</b><small>${c.nets.length > 1 ? `${c.nets.length} networks` : c.nets[0]}</small></span><span class="ar-r"><b>${c.noPx ? "—" : mask(money(c.val))}</b><small>${mask(n(c.sav, c.dec))} ${esc(c.unit)}</small></span></button>`).join("")
     : `<div class="sb-empty"><b>Nothing protected yet.</b><span>Tap Protect more and pick any coin you hold, on any network.</span></div>`;
-  const out = pend.map((x) => { const N = NETS[x.r.k], left = x.readyAt - t, ready = left <= 0, unit = x.a === "usdc" ? "USDC" : N.unit, d = x.r.v.main.withdrawDelay;
-    return `<div class="sf-w ${ready ? "ready" : ""}">${ring(left, d, x.readyAt)}<span class="wr-t"><b>${amt(x.amount, x.a)} ${unit}</b><small><span>to ${isMine(x.dest) ? "your Wallet" : short(String(x.dest))}</span> · ${N.name}</small></span>
+  const out = pend.map((x) => { const N = NETS[x.r.k], left = x.readyAt - t, ready = left <= 0, unit = esc(unitOfA(x.a, x.r.k)), d = x.r.v.main.withdrawDelay;
+    return `<div class="sf-w ${ready ? "ready" : ""}">${ring(left, d, x.readyAt)}<span class="wr-t"><b>${amtOn(x.amount, x.a, x.r.k)} ${unit}</b><small><span>to ${isMine(x.dest) ? "your Wallet" : short(String(x.dest))}</span> · ${N.name}</small></span>
       <span class="wr-r"><b class="cd" data-until="${x.readyAt}">${ready ? "Ready" : hms(left)}</b>${ready ? `<button class="btn sm primary" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button>` : ""}<button class="btn sm danger" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button></span></div>`; }).join("");
   return `<div class="list-h"><b>In your Safe</b><span>${coins.length} coin${coins.length === 1 ? "" : "s"}</span></div><section class="list sf-coins">${rows}</section>
     ${out ? `<div class="list-h"><b>Waiting to leave</b><span>cancel any time</span></div><section class="sf-net sf-out">${out}</section>` : ""}`;
@@ -3849,7 +3919,7 @@ async function txRun(fn, after, log) {
   const P = S.panel; P.step = "sending"; P.sig = null; motionStart(P, STEPS(NETS[S.net], log?.t === "protect" ? "In your Safe" : log?.t === "withdraw" ? "Withdrawal started" : log?.t === "stake" ? "Staked" : log?.t === "unstake" ? "Unstaking" : log?.t === "reclaim" ? "Back in your Safe" : "Confirmed")); renderPanel();
   try { S.lastTx = Date.now(); const sig = await fn(); S.lastTx = Date.now(); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P); await after?.(); if (log) await logActivity({ ...log, sig: P.sig }); P.step = "done"; haptic("success");
     // Show it done now and move the numbers on screen at once; the network's own numbers replace them a moment later.
-    if (log && S.bal && (log.t === "send" || log.t === "protect") && log.n) { const k = log.a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - Number(log.n)), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; }
+    if (log && S.bal && (log.t === "send" || log.t === "protect") && log.n && !isTokA(log.a)) { const k = log.a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - Number(log.n)), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; }
     renderPanel(); refresh().then(() => { loadActivity(); loadAll(); }); return; }
   catch (e) {
     console.warn(e); txEvents.sent = null;
@@ -4217,8 +4287,10 @@ const actions = {
         const e = await v2Eng(r.k), m = r.v.main, rules = { withdrawDelay: m.withdrawDelay, ruleDelay: m.ruleDelay, dailyLimit: m.dailyLimit, trusted: (m.trusted || []).map(String) };
         if (m.available > 0) await e.request("native", me, m.available);
         if (r.v.usdc?.available > 0) await e.request("usdc", me, r.v.usdc.available);
+        for (const [ad, t] of Object.entries(r.v.toks || {})) if (rawOf(t, "available") > 0n) await e.request(`tok:${ad}`, me, rawOf(t, "available")); // every other token too
         const v = await e.vault(), mine = (x) => String(x.dest).toLowerCase() === me.toLowerCase();
-        const items = [...(v?.main?.withdrawals || []).filter(mine).map((w) => ({ a: "native", id: w.id, n: w.amount, at: w.readyAt })), ...(v?.usdc?.withdrawals || []).filter(mine).map((w) => ({ a: "usdc", id: w.id, n: w.amount, at: w.readyAt }))];
+        const items = [...(v?.main?.withdrawals || []).filter(mine).map((w) => ({ a: "native", id: w.id, n: w.amount, at: w.readyAt })), ...(v?.usdc?.withdrawals || []).filter(mine).map((w) => ({ a: "usdc", id: w.id, n: w.amount, at: w.readyAt })),
+          ...Object.entries(v?.toks || {}).flatMap(([ad, t]) => (t.withdrawals || []).filter(mine).map((w) => ({ a: `tok:${ad}`, id: w.id, n: String(w.raw ?? w.amount), at: w.readyAt })))]; // token amounts kept exact, as text
         if (!items.length) throw new Error("Nothing to move.");
         done.push({ k: r.k, owner: me, items, readyAt: Math.max(...items.map((x) => x.at)), rules });
       } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
@@ -4241,7 +4313,7 @@ const actions = {
       try {
         const e = await v2Eng(u.k);
         // 1. out of the v1 Safe, into your Wallet (skipping any you already released with the withdrawal card's Release)
-        const v1 = await e.vault(), left = (a) => new Set(((a === "usdc" ? v1?.usdc : v1?.main)?.withdrawals || []).map((w) => w.id));
+        const v1 = await e.vault(), left = (a) => new Set((safeSide(a, v1)?.withdrawals || []).map((w) => w.id));
         for (const x of u.items) if (left(x.a).has(x.id)) await e.execute(x.a, x.id);
         e.useV2();                                                        // 2. from here on: the v2 contract
         if (!(await e.vault())) await e.createVault(u.rules.withdrawDelay > 86400 ? "strong" : "gentle");
@@ -4249,6 +4321,11 @@ const actions = {
         const fee = await e.reserve("native");
         if (nat - fee > 0) await e.protect("native", nat - fee);           // 3. into the new Safe (keeping a little for fees)
         if (usd > 0) await e.protect("usdc", usd);
+        // every other token: what came back (a token that keeps a fee on transfers brings back a little less)
+        for (const a of [...new Set(u.items.filter((x) => isTokA(x.a)).map((x) => x.a))]) {
+          const want = u.items.filter((x) => x.a === a).reduce((s, x) => s + BigInt(x.n), 0n), have = await e.tokWallet(a), n = want < have ? want : have;
+          if (n > 0n) { await e.protect(a, n); await rememberSafeTok(u.k, tokAddrOf(a)); }
+        }
         // 4. your rules come along: stricter ones apply now; trusted addresses wait your rule delay, as always
         const v = (await e.vault())?.main;
         if (v && u.rules.withdrawDelay > v.withdrawDelay) await e.propose({ kind: "SetWithdrawDelay", value: u.rules.withdrawDelay });
@@ -4387,12 +4464,17 @@ const actions = {
   "rc-cancel": (el) => rcRun(el, "cancelChange", "Change cancelled"),
   "al-tg": async () => { try { const r = await alertCall("/api/alerts/start", {}); if (!r.url) throw new Error(r.error || "Alerts aren't available right now."); window.open(r.url, "_blank"); S.alertsOn = true; local.set({ alertsOn: true }); toast("Telegram opened: tap Start in the chat.", "win"); } catch (e) { toast(e.message, "err"); } },
   "al-mail": async () => { const email = ($("#panel [data-mail]")?.value || "").trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Enter your email address", "err"); try { const r = await alertCall("/api/alerts/email", { email }); if (r.error) throw new Error(r.error); S.alertsOn = true; local.set({ alertsOn: true }); toast(r.already ? "Email alerts are already on." : "Check your inbox to confirm.", "win"); } catch (e) { toast(e.message, "err"); } },
-  tok: (el) => { S.tkDrawKey = null; if (el.isConnected && !S.panel) { const r = el.getBoundingClientRect(), pr = $("#panel").getBoundingClientRect(); S.grow = { x: r.left + r.width / 2 - pr.left, y: r.top + r.height / 2 - pr.top }; } const u = el.dataset.u, cg = u === "USDC" ? null : { SOL: "solana", ETH: "ethereum", HYPE: "hyperliquid", POL: "polygon-ecosystem-token", BNB: "binancecoin", AVAX: "avalanche-2", TRX: "tron", SUI: "sui", BTC: "bitcoin", XRP: "ripple", USDT: "tether" }[u]; const src = el.isConnected && !S.panel ? el.querySelector(".cstack > .coin, .coin") : null; openPanel("tok", { u, cg, n: el.dataset.n }); if (src) flyLogo(src, "#panel .tk-top .coin"); if (cg) loadSeriesFor(cg).then(() => S.panel?.p === "tok" && renderPanel()); },
+  tok: (el) => { S.tkDrawKey = null;
+    // a token outside the main coins (in the Safe): its own page, found by its contract
+    { const ti = worth().items.find((i) => i.tok && i.unit === el.dataset.u && (!el.dataset.n || i.k === el.dataset.n)); if (ti) return openTokPage({ k: ti.k, mint: tokAddrOf(ti.a), symbol: tokMeta(ti.k, tokAddrOf(ti.a)).sym, name: ti.name }); } if (el.isConnected && !S.panel) { const r = el.getBoundingClientRect(), pr = $("#panel").getBoundingClientRect(); S.grow = { x: r.left + r.width / 2 - pr.left, y: r.top + r.height / 2 - pr.top }; } const u = el.dataset.u, cg = u === "USDC" ? null : { SOL: "solana", ETH: "ethereum", HYPE: "hyperliquid", POL: "polygon-ecosystem-token", BNB: "binancecoin", AVAX: "avalanche-2", TRX: "tron", SUI: "sui", BTC: "bitcoin", XRP: "ripple", USDT: "tether" }[u]; const src = el.isConnected && !S.panel ? el.querySelector(".cstack > .coin, .coin") : null; openPanel("tok", { u, cg, n: el.dataset.n }); if (src) flyLogo(src, "#panel .tk-top .coin"); if (cg) loadSeriesFor(cg).then(() => S.panel?.p === "tok" && renderPanel()); },
   "tok-do": async (el) => { const P = S.panel, w = worth(), list = w.items.filter((i) => i.unit === P.u), p = el.dataset.p;
-    if (P.x) { // a token outside the main coins: its own send form, the network's receive page, or a swap into it
-      if (p === "send") return openPanel("xtok", { m: P.x.mint, n: P.x.k });
+    if (P.x) { // a token outside the main coins: its own send form, the network's receive page, a swap into it, or Protect
+      const xt = (S.extra || []).find((t) => t.k === P.x.k && String(t.mint).toLowerCase() === String(P.x.mint).toLowerCase());
+      if (p === "send") return xt ? openPanel("xtok", { m: xt.mint, n: xt.k }) : toast(`No ${P.u} in your Wallet to send. What's in your Safe leaves with Withdraw.`);
       if (p === "swap" && isMain()) return swapToCoin(P);
-      await useNet(P.x.k); return openPanel(p); }
+      await useNet(P.x.k);
+      if (p === "protect") { openPanel("protect", { a: `tok:${String(P.x.mint).toLowerCase()}` }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); return renderPanel(); }
+      return openPanel(p); }
     const best = list.filter((i) => (p === "withdraw" ? i.sav : i.chq) > 0).sort((x, y) => (y.usd || 0) - (x.usd || 0))[0] || list[0];
     const k = P.sel || best?.k || P.n || (P.u === "SOL" ? "sol" : P.u === "POL" ? "pol" : "eth"), a = P.u === "USDC" ? "usdc" : "native";
     // Swap from a coin's page: that coin is what you get; you pay with your biggest other holding.
@@ -4403,7 +4485,11 @@ const actions = {
   "mkt-all": () => { S.mktAll = !S.mktAll; render(); },
   "pick-grp": (el) => { const g = el.dataset.g; S.panel.openG = S.panel.openG === g ? null : g; S.panel.picking ? renderPanel() : patchPanel(); },
   "pick-coin": () => { const P = S.panel; if (!P) return; P.picking = true; P.sheetFresh = true; renderPanel(); },
+  "pick-all-tok": () => { const P = S.panel; if (!P) return; P.showAllTok = true; renderPanel(); },
   "pick-go": async (el) => {
+    if (isTokA(el.dataset.a) && el.dataset.p !== "protect" && el.dataset.p !== "withdraw") { // a token sends (and is received) through its own screen
+      const t = (S.extra || []).find((x) => x.k === el.dataset.n && String(x.mint).toLowerCase() === tokAddrOf(el.dataset.a));
+      S.panel = null; return t ? openPanel("xtok", { m: t.mint, n: t.k }) : openPanel("receive"); }
     const cur = S.panel, keep = cur?.keep || (cur?.p === "send" && cur.to ? { to: cur.to, whoDone: cur.whoDone } : null); await useNet(el.dataset.n);
     // Send keeps who you were sending to, if that address works on the coin's network.
     const k2 = keep && (await eng()).isAddress(keep.to.trim()) ? keep : {};
@@ -4779,7 +4865,7 @@ const actions = {
   },
   "do-protect": () => { const P = S.panel, units = parseAmt(P.amount, P.asset); if (!units) return;
     if (!canSafe(S.net)) { toast(`The Safe isn't on ${NETS[S.net]?.name || "this network"} yet. Nothing was sent.`, "err"); renderPanel(); return; } if (isCo(S.net) && !S.vault) return openPanel("protect", { a: P.asset }); P.sent = units;
-    txRun(async () => { const e = await eng(); if (!S.vault) { await e.createVault(safeKind() || "strong"); S.vault = await e.vault().catch(() => null) || S.vault; await syncRulesTo(S.net, e); } return e.protect(P.asset, engAmt(P, P.asset, units)); }, null, { t: "protect", a: P.asset, n: units }); },
+    txRun(async () => { const e = await eng(); if (!S.vault) { await e.createVault(safeKind() || "strong"); S.vault = await e.vault().catch(() => null) || S.vault; await syncRulesTo(S.net, e); } const sig = await e.protect(P.asset, engAmt(P, P.asset, units)); if (isTokA(P.asset)) await rememberSafeTok(S.net, tokAddrOf(P.asset)); return sig; }, null, { t: "protect", a: P.asset, n: isTokA(P.asset) ? Number(sendRaw(P, P.asset)) : units, ...tokLog(P.asset) }); },
   "safe-pick": async (el) => {
     // Withdraw with a single coin in the Safe: straight to its amount, no "which coin?" with one answer
     if (el.dataset.p === "withdraw") { const one = worth().items.filter((i) => i.sav > 0); if (one.length === 1) { await useNet(one[0].k); openPanel("withdraw", { a: one[0].a }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); return renderPanel(); } }
@@ -4856,7 +4942,7 @@ const actions = {
     if (P.step !== "review") { P.step = "review"; renderPanel(); return; } // look it over first
     const units = parseAmt(P.amount, P.asset), dest = P.dest || ENG.address; P.sent = units; P.step = null;
     const amount = engAmt(P, P.asset, units);
-    txRun(async () => (await eng()).request(P.asset, dest, amount), null, { t: "withdraw", a: P.asset, n: units }); },
+    txRun(async () => (await eng()).request(P.asset, dest, amount), null, { t: "withdraw", a: P.asset, n: isTokA(P.asset) ? Number(sendRaw(P, P.asset)) : units, ...tokLog(P.asset) }); },
   "wd-to": () => { const P = S.panel; P.to = P.dest || ""; P.step = "to"; renderPanel(); setTimeout(() => $("#panel [data-wdto]")?.focus(), 60); },
   "wd-to-ok": () => { const P = S.panel, v = String(P.to || "").trim();
     if (!v) { P.dest = null; P.step = null; renderPanel(); return; }
@@ -4925,13 +5011,13 @@ const actions = {
   "cancel-w": async (el) => {
     // Cancelling gets the same sheet as every other money move: live steps, then a clear receipt.
     const k = el.dataset.n, a = el.dataset.a, id = Number(el.dataset.id), N = NETS[k];
-    const row = openRows().find((r) => r.k === k), list = a === "usdc" ? row?.v.usdc?.withdrawals : row?.v.main.withdrawals;
+    const row = openRows().find((r) => r.k === k), list = safeSide(a, row?.v)?.withdrawals;
     const w = (list || []).find((x) => x.id === id) || { amount: 0, dest: "" };
     S.panel = { p: "kept", k, a, id, amount: w.amount, dest: String(w.dest || ""), step: "sending" };
     const P = S.panel; motionStart(P, STEPS(N, "Kept in your Safe")); renderPanel(true);
     try {
       await useNet(k); const sig = await (await eng()).cancel(a, id); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P);
-      await logActivity({ t: "cancel", a, sig: P.sig }); P.step = "done"; haptic("success");
+      await logActivity({ t: "cancel", a, ...tokLog(a, k), sig: P.sig }); P.step = "done"; haptic("success");
       renderPanel(); refresh().then(() => { loadActivity(); loadAll(); });
     } catch (e) { txEvents.sent = null; closePanel(); toast(errText(e), "err"); }
   },
@@ -4941,7 +5027,7 @@ const actions = {
   execute: async (el) => {
     if (!(await confirmBio("Release"))) return;
     const k = el.dataset.n, a = el.dataset.a, id = Number(el.dataset.id), N = NETS[k];
-    const row = openRows().find((r) => r.k === k), list = a === "usdc" ? row?.v.usdc?.withdrawals : row?.v.main.withdrawals;
+    const row = openRows().find((r) => r.k === k), list = safeSide(a, row?.v)?.withdrawals;
     const w = (list || []).find((x) => x.id === id) || { amount: 0, dest: "" };
     const waited = row?.v?.main?.withdrawDelay || 0;
     if (S.panel) S.pstack = [];
@@ -4949,7 +5035,7 @@ const actions = {
     const P = S.panel; motionStart(P, STEPS(N, w.dest && String(w.dest) !== String((await eng()).address) ? "Sent" : "In your Wallet")); renderPanel(true);
     try {
       await useNet(k); const sig = await (await eng()).execute(a, id, el.dataset.d); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P);
-      await logActivity({ t: "release", a, sig: P.sig }); P.step = "done"; haptic("success");
+      await logActivity({ t: "release", a, ...tokLog(a, k), sig: P.sig }); P.step = "done"; haptic("success");
       renderPanel(); refresh().then(() => { loadActivity(); loadAll(); });
     } catch (e) { txEvents.sent = null; closePanel(); toast(errText(e), "err"); }
   },
@@ -5032,7 +5118,7 @@ async function confirmSend() {
   try {
     S.lastTx = Date.now(); const e = await eng(); const sig = await e.send(a, to, engAmt(P, a, units), { speed: P.speed, tag: P.tag || null }); S.lastTx = Date.now();
     await rememberDest(to); await countSpend(usd); await logActivity({ t: "send", a, n: units, to, sig: typeof sig === "string" ? sig : null });
-    if (S.bal && S.net === net) { const k = a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - units), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; render(); }
+    if (S.bal && S.net === net && !isTokA(a)) { const k = a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - units), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; render(); }
     haptic("success"); if (S.sentNotify !== false) notifyHere(`Sent ${what} to ${who}`); txPill("ok", `Sent ${what}`, `to ${who}`, typeof sig === "string" && NETS[net].explorer ? NETS[net].explorer("tx", sig) : null, A(a).unit);
     refresh().then(() => { loadActivity(); loadAll(); });
   } catch (err) { console.warn(err); txPill(null); toast(errText(err), "err"); }
@@ -6061,6 +6147,40 @@ function updateBanner() {
 }
 
 const BK_DAYS = 3;
+// ---- any token in the Safe: which tokens each network's Safe is read for
+/** Tells the engines which tokens to read in each network's Safe: tokens put in from this device (remembered), tokens
+ *  found in the contract's history (a new device), and the tokens the Wallet holds. Returns a key that changes with them. */
+function syncSafeToks() {
+  let key = "";
+  for (const k of Object.keys(NETS)) {
+    if (NETS[k].fam !== "evm") continue;
+    // (tokens added by address count even with none left in the Wallet: on a new device, adding one brings back its Safe side)
+    const list = [...(S.safeToks?.[k] || []), ...(S.extra || []).filter((t) => t.k === k && !t.nft).map((t) => String(t.mint).toLowerCase()), ...(S.tokList?.[k] || []).map((t) => String(t.mint).toLowerCase())];
+    setSafeTokens(k, list); key += `${k}:${[...new Set(list)].sort().join(",")};`;
+  }
+  return key;
+}
+async function rememberSafeTok(k, ad) {
+  const st = { ...(S.safeToks || {}) }, l = new Set(st[k] || []); l.add(String(ad).toLowerCase()); st[k] = [...l];
+  S.safeToks = st; await local.set({ safeToks: st }); syncSafeToks();
+}
+/** A new device or a re-import: finds the tokens already in each open Safe from the contract's TokenDeposited events,
+ *  a slice of its history per visit (where it stopped is kept per wallet and network), then reads them. */
+async function scanSafeToks(rows, dev) {
+  if (S.scanning || !ACCT) return; S.scanning = true;
+  try {
+    let found = false;
+    for (const r of rows || []) {
+      const N = NETS[r.k]; if (N?.fam !== "evm" || !N.tokens || !r.ok || !r.v?.main) continue;
+      const e = r.k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }), id = `${String(e.address).toLowerCase()}:${r.k}`;
+      const c = S.safeScan?.[id]; if (c?.done && Date.now() - c.at < 6 * 3600_000) continue; // finished: look again for new ones every few hours
+      const res = await e.scanSafeToks?.(c?.next).catch(() => null); if (!res) continue;
+      for (const a of res.found) if (!(S.safeToks?.[r.k] || []).includes(a.toLowerCase())) { await rememberSafeTok(r.k, a); found = true; }
+      S.safeScan = { ...(S.safeScan || {}), [id]: { next: res.next, done: res.done, at: Date.now() } }; await local.set({ safeScan: S.safeScan });
+    }
+    if (found) { refresh(); loadAll(); }
+  } catch (_) {} finally { S.scanning = false; }
+}
 async function loadBackup() { const o = await local.get(["backup", "wbk"]); S.backup = o.backup || null; S.wbk = o.wbk || {}; }
 // Wallets made inside Ecrin (their own 12 words) get their own backup check, a day after they are created.
 const WBK_DAYS = 1;
@@ -6735,7 +6855,7 @@ async function bridgeNow() {
 /* ------------------------------------------------------------------ coin first: pick a coin, Ecrin picks the network */
 function fromRow() {
   const P = S.panel, N = NETS[S.net], a = P.asset || "native";
-  return `<button class="from" data-act="pick-coin">${coinOn(a)}<span><b>${a === "usdc" ? "USDC" : N.unit}</b><small>on ${N.name}</small></span>${I.chev}</button>`;
+  return `<button class="from" data-act="pick-coin">${coinOn(a)}<span><b>${esc(unitOfA(a))}</b><small>on ${N.name}</small></span>${I.chev}</button>`;
 }
 /** Opening a Bitcoin or XRP Safe: how its three keys work, the recovery words (shown once, then checked), the waiting
  *  time, and for XRP the three steps on the ledger. The words live only in this panel and are dropped once checked. */
@@ -6813,12 +6933,24 @@ function corecView() {
 function pickView() {
   const P = S.panel, w = worth(), need = P.back === "withdraw" ? "sav" : P.back === "receive" ? null : "chq";
   // Protect only offers coins on networks where a Safe can live (the Safe program or contract is deployed there).
-  let list = need ? w.items.filter((i) => i[need] > 0 && (P.back !== "protect" || canSafe(i.k))) : [];
+  let list = need ? w.items.filter((i) => i[need] > 0 && (P.back !== "protect" || (i.tok ? tokSafeOk(i.k, tokAddrOf(i.a)) : canSafe(i.k)))) : [];
+  // Protect: every token the Wallet holds that a Safe can take, likely spam behind "Show all tokens".
+  let hiddenTok = 0;
+  if (P.back === "protect") {
+    const have = new Set(list.filter((i) => i.tok).map((i) => `${i.k}:${i.a}`));
+    for (const t of S.extra || []) {
+      const a = `tok:${String(t.mint).toLowerCase()}`;
+      if (t.nft || have.has(`${t.k}:${a}`) || !(BigInt(t.raw || 0) > 0n) || !tokSafeOk(t.k, t.mint)) continue;
+      if (tokHidden(t) && !P.showAllTok) { hiddenTok++; continue; }
+      const px = tokUsd(a, t.k), n = tokAmt(t), m = tokMeta(t.k, t.mint), u = MAIN_UNITS().has(m.sym.toUpperCase()) ? `${m.sym}·${String(t.mint).slice(2, 6).toLowerCase()}` : m.sym;
+      list.push({ k: t.k, a, coin: tokKey(t.k, a), unit: u, name: m.name, net: nname(NETS[t.k]), real: !!NETS[t.k].real, chq: n, sav: 0, usd: px != null ? n * px : null, dec: 4, tok: true });
+    }
+  }
   if (!need) list = netKeys().map((k) => NETS[k]).flatMap((N) => [{ k: N.key, a: "native", unit: N.unit, name: COIN_NAME[N.unit] || N.unit, net: nname(N), coin: N.key }, ...(N.usdc ? [{ k: N.key, a: "usdc", unit: "USDC", name: "USD Coin", net: nname(N), coin: "usdc" }] : [])]);
   // Each coin shows once (ETH, USDC…). A coin on several networks opens its networks when tapped, and you pick where:
   // a transaction lives on one network. With balances, the row shows the total and the fullest network comes first.
   const groups = [];
-  for (const i of list) { const g = i.a === "usdc" ? "USDC" : i.unit; let G = groups.find((x) => x.g === g); if (!G) groups.push((G = { g, items: [] })); G.items.push(i); }
+  for (const i of list) { const g = i.tok ? `${i.k}:${i.a}` : i.a === "usdc" ? "USDC" : i.unit; let G = groups.find((x) => x.g === g); if (!G) groups.push((G = { g, items: [] })); G.items.push(i); }
   const amt = (x) => (need ? x[need] || 0 : 0);
   list = groups.map(({ g, items }) => {
     if (items.length === 1) return items[0];
@@ -6829,11 +6961,12 @@ function pickView() {
   const n = (v, d) => v.toLocaleString("en-US", { maximumFractionDigits: d });
   return `${phead({ send: "Send which coin?", protect: "Protect which coin?", withdraw: "Withdraw which coin?", receive: "Receive which coin?", payreq: "Request which coin?" }[P.back] || "Choose a coin")}
     <section class="list">${list.length ? list.map((i) => {
-      const right = (x) => (need ? `<span class="ar-r"><b>${mask(n(x[need], x.dec))} ${x.unit}</b><small>${x.usd != null ? mask(money(x.usd * (x[need] / ((x.chq + x.sav) || 1)))) : ""}</small></span>` : "");
+      const right = (x) => (need ? `<span class="ar-r"><b>${mask(n(x[need], x.dec))} ${esc(x.unit)}</b><small>${x.usd != null ? mask(money(x.usd * (x[need] / ((x.chq + x.sav) || 1)))) : ""}</small></span>` : "");
       if (i.merged) { const isOpen = P.openG === i.merged; return `<button class="arow pk-u${isOpen ? " open" : ""}" data-act="pick-grp" data-g="${i.merged}" aria-expanded="${isOpen}"><span class="cstack">${coin(i.coin)}</span><span class="ar-t"><b>${i.name}</b><small>${i.net}</small></span>${right(i)}</button>
         ${isOpen ? `<div class="pk-nets">${i.nets.map((x, j) => `<button class="arow sub" data-act="pick-go" data-n="${x.k}" data-a="${x.a}" data-p="${P.back}"><span class="cstack">${coin(x.k)}</span><span class="ar-t"><b>on ${x.net}</b><small>${need && j === 0 && amt(x) > 0 ? "most here" : "&nbsp;"}</small></span>${right(x)}</button>`).join("")}</div>` : ""}`; }
       return `<button class="arow" data-act="pick-go" data-n="${i.k}" data-a="${i.a}" data-p="${P.back}"><span class="cstack">${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>
-      <span class="ar-t"><b>${i.name}${P.back === "protect" && isCo(i.k) ? ` <em class="co-tag">2 of 3 keys</em>` : ""}</b><small>${i.net}</small></span>${right(i)}</button>`; }).join("") : `<div class="empty">${I.recv}<b>Nothing here yet</b><span>${need === "sav" ? "Your Safe is empty." : isMain() ? "Use Receive to add some." : "Use Receive to get free test coins."}</span></div>`}</section>`;
+      <span class="ar-t"><b>${esc(i.name)}${P.back === "protect" && isCo(i.k) ? ` <em class="co-tag">2 of 3 keys</em>` : ""}</b><small>${i.net}</small></span>${right(i)}</button>`; }).join("") : `<div class="empty">${I.recv}<b>Nothing here yet</b><span>${need === "sav" ? "Your Safe is empty." : isMain() ? "Use Receive to add some." : "Use Receive to get free test coins."}</span></div>`}</section>
+    ${hiddenTok ? `<button class="link center pk-all" data-act="pick-all-tok">Show all tokens (${hiddenTok} hidden as likely spam)</button>` : ""}`;
 }
 
 /* ------------------------------------------------------------------ the token page */
@@ -6862,7 +6995,7 @@ function paBlock(P, px) {
 async function openTokPage(t) {
   const ix = S.coinIx || (await coinIndex().catch(() => [])), lc = String(t.mint).toLowerCase();
   const c = ix.find((x) => String(x.on?.[t.k]?.[0] || "").toLowerCase() === lc);
-  openPanel("tok", { u: String(t.symbol || c?.s || "?").slice(0, 12), n: t.k, name: c?.n || tokName(t), thumb: c?.l || S.nftMeta?.[t.mint]?.img || null, x: { k: t.k, mint: t.mint } });
+  openPanel("tok", { u: String(t.symbol || c?.s || "?").slice(0, 12), n: t.k, name: c?.n || tokName(t), thumb: c?.l || S.nftMeta?.[t.mint]?.img || null, x: { k: t.k, mint: String(t.mint) } });
   const P = S.panel;
   try {
     const j = await getJSON(`https://ecrinprotocol.app/api/coin-by-contract?net=${t.k}&addr=${encodeURIComponent(t.mint)}`);
@@ -6874,10 +7007,12 @@ async function openTokPage(t) {
   } catch (_) {}
 }
 function tokenView() {
-  const P = S.panel, w = worth(), xt = P.x && (S.extra || []).find((t) => t.mint === P.x.mint && t.k === P.x.k);
-  const xpx = xt ? S.prices[P.cg]?.usd ?? S.tokPx?.[brTokId(xt.k, xt.mint)] ?? null : null;
-  const list = xt ? [{ k: xt.k, a: "x", unit: P.u, name: P.name, chq: tokAmt(xt), sav: 0, stk: 0, usd: xpx != null ? tokAmt(xt) * xpx : null, dec: 6 }] : w.items.filter((i) => i.unit === P.u), f = list[0];
-  const name = f?.name || P.name || COIN_NAME[P.u] || P.u, pr = P.u === "USDC" ? { usd: 1 } : xt ? { ...(S.prices[P.cg] || {}), usd: xpx } : S.prices[P.cg] || (P.u === "USDT" ? { usd: 1 } : {}), px = pr.usd;
+  const P = S.panel, w = worth(), lc = (x) => String(x).toLowerCase();
+  // A token outside the main coins (P.x): its Wallet part (from the wallet's tokens) and its Safe part (from the Safe).
+  const xa = P.x ? `tok:${lc(P.x.mint)}` : null, xt = P.x && (S.extra || []).find((t) => t.k === P.x.k && lc(t.mint) === lc(P.x.mint));
+  const xpx = P.x ? S.prices[P.cg]?.usd ?? tokUsd(xa, P.x.k) : null, xi = P.x ? w.items.find((i) => i.k === P.x.k && i.a === xa) : null;
+  const list = P.x ? (xi ? [{ ...xi, usd: xpx != null ? (xi.chq + xi.sav) * xpx : null, dec: 6 }] : xt ? [{ k: xt.k, a: xa, unit: P.u, name: P.name, chq: tokAmt(xt), sav: 0, stk: 0, usd: xpx != null ? tokAmt(xt) * xpx : null, dec: 6 }] : []) : w.items.filter((i) => i.unit === P.u), f = list[0];
+  const name = f?.name || P.name || COIN_NAME[P.u] || P.u, pr = P.u === "USDC" ? { usd: 1 } : P.x ? { ...(S.prices[P.cg] || {}), usd: xpx } : S.prices[P.cg] || (P.u === "USDT" ? { usd: 1 } : {}), px = pr.usd;
   const tot = list.reduce((a, i) => ({ amt: a.amt + i.chq + i.sav, chq: a.chq + i.chq, sav: a.sav + i.sav, stk: a.stk + (i.stk || 0), usd: a.usd + (i.usd || 0) }), { amt: 0, chq: 0, sav: 0, stk: 0, usd: 0 }), dec = f?.dec ?? 4;
   const n = (v, d) => v.toLocaleString("en-US", { maximumFractionDigits: d }), big = (v) => (v >= 1e6 ? money(v, { notation: "compact", maximumFractionDigits: v >= 1e9 ? 2 : 1 }) : money(v));
   // Price history for the range: the change shown is over that range, like the home chart.
@@ -6909,7 +7044,7 @@ function tokenView() {
   const nets = [...new Set(list.map((i) => NETS[i.k].name))];
   // Which network the buttons below use: a coin on several networks shows them all, where you hold it first.
   if (isMain() && !S.coinIx && !S.coinIxFail) coinIndex().then(() => S.panel?.p === "tok" && renderPanel());
-  const onNets = xt ? [xt.k] : coinNets(P.u, name, list);
+  const onNets = P.x ? [P.x.k] : coinNets(P.u, name, list);
   if (!onNets.includes(P.sel)) P.sel = onNets.includes(P.n) ? P.n : onNets[0];
   const netPick = onNets.length > 1 && P.netPop ? `<div class="sxb-pop tk-pop" role="dialog" aria-label="Network"><div class="bx-nets sxb-popn" role="radiogroup" aria-label="Network">${onNets.map((k) => { const h = list.filter((i) => i.k === k).reduce((a, i) => a + i.chq + i.sav, 0);
     return `<button class="chip${k === P.sel ? " on" : ""}" role="radio" aria-checked="${k === P.sel}" data-act="tk-net" data-k="${k}">${coin(k)}${esc(NETS[k].name)}${h > 0 ? `<em>${mask(n(h, dec))}</em>` : ""}</button>`; }).join("")}</div></div>` : "";
@@ -6922,17 +7057,17 @@ function tokenView() {
   const savPct = tot.amt ? Math.round((tot.sav / tot.amt) * 100) : 0;
   return `<div class="tk-page" style="--cc:${cc}">${phead(`<span class="tk-ht">${icon}${esc(name)}</span>`)}
     <div class="tk-top">${icon}<span><b>${esc(name)}</b>${onNets.length > 1 ? `<small class="tk-sub2">${esc(P.u)} · ${netBtn}</small>` : `<small>${esc(P.u)}${nets.length ? ` · ${esc(nets.join(", "))}` : ""}</small>`}</span>${netPick}</div>
-    <div class="tk-px" data-tkpx>${px != null ? fig(xt && px < 1 ? tokPx(px) : money(px)) : "—"}</div>
+    <div class="tk-px" data-tkpx>${px != null ? fig(P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</div>
     <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${Math.abs(pc).toFixed(2)}%) <span>${rl}</span>` : "&nbsp;"}</div>
     ${chart}${ranges}
-    <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ...(xt ? [] : [["protect", "Protect", I.protect]])].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
+    <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ...(P.x && !tokSafeOk(P.x.k, P.x.mint) ? [] : [["protect", "Protect", I.protect]])].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
     <div class="tk-bal"><span class="lbl">Your balance</span><b>${S.hide ? "••••" : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
       ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}` : ""}</div>
     ${paOk() && P.cg && P.u !== "USDC" && px ? paBlock(P, px) : ""}
     ${list.length > 1 ? `<div class="list-h"><b>By network</b><span></span></div><section class="list">${list.map((i) => `<div class="arow">${coin(i.k)}<span class="ar-t"><b>${esc(nname(NETS[i.k]))}</b><small>${i.sav ? `<span class="tk-sv">${I.lock}${mask(n(i.sav, i.dec))} in Safe${i.stk ? ` · ${mask(n(i.stk, i.dec))} staked` : ""}</span>` : "Wallet"}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></div>`).join("")}</section>` : ""}
     <div class="list-h"><b>Market</b><span></span></div>
     <div class="tk-stats">
-      <div><span>Price</span><b>${px != null ? (xt && px < 1 ? tokPx(px) : money(px)) : "—"}</b></div>
+      <div><span>Price</span><b>${px != null ? (P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</b></div>
       <div><span>24h change</span><b class="${(pr.usd_24h_change ?? 0) >= 0 ? "up" : "dn"}">${pr.usd_24h_change != null ? `${pr.usd_24h_change >= 0 ? "+" : "−"}${Math.abs(pr.usd_24h_change).toFixed(2)}%` : "—"}</b></div>
       ${pr.usd_market_cap && pr.usd_24h_vol ? `<div><span>Market cap</span><b>${big(pr.usd_market_cap)}</b></div><div><span>24h volume</span><b>${big(pr.usd_24h_vol)}</b></div>` : ""}
       <div><span>You hold</span><b>${mask(money(tot.usd))}</b></div>
@@ -6940,7 +7075,7 @@ function tokenView() {
     </div>
     ${acts.length ? `<div class="list-h"><b>Activity</b><span></span></div><div class="tab-body"><section class="list">${actRows(acts).replace(/<div class="act-day">[^<]*<\/div>/g, "")}</section></div>` : ""}
     <div class="list-h"><b>About ${esc(name)}</b><span></span></div>
-    <p class="tk-about">${xt ? esc(P.about || `${name} (${P.u}) on ${NETS[xt.k].name}. Contract ${short(xt.mint)}.`) : ABOUT[P.u] || ""}</p></div>`;
+    <p class="tk-about">${P.x ? esc(P.about || `${name} (${P.u}) on ${NETS[P.x.k].name}. Contract ${short(P.x.mint)}.`) : ABOUT[P.u] || ""}</p></div>`;
 }
 
 /** Scrubbing the token chart: price and date follow the finger. */

@@ -372,6 +372,11 @@ function solEngine({ web3, acct, N, dev }) {
 /** The wallet hears about every transaction it sends (for Speed up / Cancel and Activity). */
 let onPending = null;
 export const setPendingHook = (f) => { onPending = f; };
+/** Tokens (other than USDC) whose Safe side each EVM network reads with the Safe: tokens held in the wallet, tokens
+ *  remembered from deposits, and tokens found in the contract's TokenDeposited events. Set by the app. */
+const SAFE_TOKS = {};
+export const setSafeTokens = (net, addrs) => { SAFE_TOKS[net] = [...new Set((addrs || []).map((a) => String(a).toLowerCase()))]; };
+const TOK_INFO = {}; // address (lowercase) → { sym, dec }, read once from the token
 
 function evmEngine({ ethers, acct, N, dev }) {
   const E = { ...N.E, ...(dev.evm?.[N.key] || {}) };
@@ -408,6 +413,28 @@ function evmEngine({ ethers, acct, N, dev }) {
   };
   let vt = client && E.usdc ? client.token(E.usdc) : null;
   const use = (c) => { client = c; vt = c && E.usdc ? c.token(E.usdc) : null; picked = true; };
+  /** "tok:0x…" (any token in the Safe) → its address, or null. */
+  const tokOf = (asset) => (typeof asset === "string" && asset.startsWith("tok:") ? ethers.getAddress(asset.slice(4)) : null);
+  const tokSide = (asset) => client.token(tokOf(asset));
+  async function tokInfo(a) {
+    const k = a.toLowerCase(); if (TOK_INFO[k]) return TOK_INFO[k];
+    const c = new ethers.Contract(a, ["function symbol() view returns (string)", "function decimals() view returns (uint8)"], provider);
+    const [sym, dec] = await Promise.all([c.symbol().catch(() => "?"), c.decimals().catch(() => 18)]); // never hide a token for a missing decimals()
+    return (TOK_INFO[k] = { sym: String(sym).replace(/[^\p{L}\p{N}._-]/gu, "").slice(0, 12) || "?", dec: Number(dec) });
+  }
+  /** Each listed token's side of this Safe, kept when it holds something or has something waiting. */
+  async function safeToks() {
+    const usdcL = E.usdc?.toLowerCase(), list = (SAFE_TOKS[N.key] || []).filter((a) => a !== usdcL).slice(0, 40);
+    const out = {};
+    await Promise.all(list.map(async (a) => {
+      try {
+        const addr = ethers.getAddress(a), t = await client.token(addr).fetch(wallet.address);
+        if (!t || (t.raw.balance === 0n && !t.withdrawals.length && !t.changes.length)) return;
+        out[a] = { ...t, addr, ...(await tokInfo(addr)) };
+      } catch (_) {}
+    }));
+    return out;
+  }
   /**
    * The fee you offer, MetaMask style: the tip is what changes with Slow / Normal / Fast; the ceiling (max fee) always
    * covers the network's base fee doubling, so even a Slow send doesn't get stuck. `expect` is the per-gas price you
@@ -469,7 +496,8 @@ function evmEngine({ ethers, acct, N, dev }) {
       const [v, u, roles] = await Promise.all([client.fetchVault(wallet.address), N.tokens && vt ? vt.fetch(wallet.address).catch(() => null) : null,
         client.roles ? client.roles.fetch(wallet.address).catch(() => null) : null]);
       if (!v) return null;
-      return { main: v, usdc: u, roles, v2: !!client.roles, v2avail: !!c2 && client === c1 };
+      const toks = N.tokens ? await safeToks() : {};
+      return { main: v, usdc: u, toks, roles, v2: !!client.roles, v2avail: !!c2 && client === c1 };
     },
     /** Safe v2's roles, on a network whose Safe is on v2: the watcher's and heir's actions, and the rescue. */
     get roles() { return client?.roles || null; },
@@ -535,6 +563,9 @@ function evmEngine({ ethers, acct, N, dev }) {
     async send(asset, to, amount, opts = {}) {
       const ov = await feeFor(opts.speed);
       if (asset === "native") return done(await wallet.sendTransaction({ to: ethers.getAddress(to), value: BigInt(amount) * GWEI, ...ov }));
+      // Any other token sends itself, never USDC in its place.
+      if (tokOf(asset)) return done(await new ethers.Contract(tokOf(asset), ["function transfer(address,uint256) returns (bool)"], wallet).transfer(ethers.getAddress(to), BigInt(amount), ov));
+      if (asset !== "usdc" || !usdc) throw new Error("This coin can't be sent from here. Nothing was sent.");
       return done(await usdc.transfer(ethers.getAddress(to), BigInt(amount), ov));
     },
     /** ERC-20 tokens you added by address (Ethereum has no standard way to list every token an address holds). */
@@ -571,10 +602,25 @@ function evmEngine({ ethers, acct, N, dev }) {
       async reclaim(item, to = "safe") { const h = await client.staking.ops.claim(wallet.address, item.id); return to === "wallet" ? client.ops.requestWithdrawal(wallet.address, item.amount) : h; },
     } : null,
     createVault: (kind) => client.ops.create({ kind }),
-    protect: (asset, amount) => (asset === "native" ? client.ops.deposit(amount) : vt.ops.deposit(amount)),
-    request: (asset, dest, amount) => (asset === "native" ? client.ops.requestWithdrawal(dest, amount) : vt.ops.requestWithdrawal(dest, amount)),
-    cancel: (asset, id) => (asset === "native" ? client.ops.cancelWithdrawal(id) : vt.ops.cancelWithdrawal(id)),
-    execute: (asset, id) => (asset === "native" ? client.ops.executeWithdrawal(wallet.address, id) : vt.ops.executeWithdrawal(wallet.address, id)),
+    protect: (asset, amount) => (asset === "native" ? client.ops.deposit(amount) : tokOf(asset) ? tokSide(asset).ops.deposit(amount) : vt.ops.deposit(amount)),
+    request: (asset, dest, amount) => (asset === "native" ? client.ops.requestWithdrawal(dest, amount) : tokOf(asset) ? tokSide(asset).ops.requestWithdrawal(dest, amount) : vt.ops.requestWithdrawal(dest, amount)),
+    cancel: (asset, id) => (asset === "native" ? client.ops.cancelWithdrawal(id) : tokOf(asset) ? tokSide(asset).ops.cancelWithdrawal(id) : vt.ops.cancelWithdrawal(id)),
+    execute: (asset, id) => (asset === "native" ? client.ops.executeWithdrawal(wallet.address, id) : tokOf(asset) ? tokSide(asset).ops.executeWithdrawal(wallet.address, id) : vt.ops.executeWithdrawal(wallet.address, id)),
+    /** How much of a token ("tok:0x…") the Wallet holds, exactly. */
+    tokWallet: (asset) => tokSide(asset).walletRaw(wallet.address),
+    /** Finding tokens already in this Safe (a new device, a re-import): reads the contract's TokenDeposited events for
+     *  this wallet, a slice at a time from `from` (the deployment block at first). Returns what it found and where to go on. */
+    async scanSafeToks(from) {
+      if (!client || !N.tokens) return { found: [], next: null, done: true };
+      const latest = await client.latestBlock(), start = Math.max(Number(from ?? E.fromBlock ?? 0), Number(E.fromBlock || 0));
+      let step = 50_000, found = [], at = start;
+      for (let calls = 0; calls < 12 && at <= latest; calls++) {
+        const to = Math.min(latest, at + step - 1);
+        try { found.push(...(await client.depositedTokens(wallet.address, at, to))); at = to + 1; }
+        catch (_) { if (step <= 1000) break; step = Math.floor(step / 5); calls--; }
+      }
+      return { found: [...new Set(found)], next: at, done: at > latest };
+    },
     chainTime: () => client.chainTime(),
     propose: (c) => client.ops.proposeChange(c),
     cancelChange: (id) => client.ops.cancelChange(id),

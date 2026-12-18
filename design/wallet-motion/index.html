@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ecrin · motion</title>
+<link rel="stylesheet" href="study.css">
+<aside>Design study · Code not audited
+<select aria-label="State" id="state"><option>normal</option><option>reduced</option></select>
+<select aria-label="Language" id="lang"><option>EN</option><option>FR</option></select>
+<select aria-label="Theme" id="theme"><option>Dark</option><option>Light</option></select>
+<select aria-label="Viewport" id="size"><option>390×844</option><option>360×640</option><option>360×600</option></select>
+</aside>
+<main></main>
+<script>
+const art = {
+  "arrow": "<svg viewBox=\"0 0 24 24\"><path d=\"M9 6l6 6-6 6\"/></svg>",
+  "back": "<svg viewBox=\"0 0 24 24\"><path d=\"M15 6l-6 6 6 6\"/></svg>",
+  "clock": "<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/></svg>",
+  "lock": "<svg viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/></svg>"
+}
+
+const get=id=>document.getElementById(id)
+const root=document.querySelector('main')
+const t=(en,fr)=>get('lang').value==='FR'?fr:en
+const ic=k=>art[k], coin=ic
+const head=title=>`<header><button class="icon" aria-label="${t('Back','Retour')}">${ic('back')}</button>${title}</header>`
+const row=(icon,title,sub='',end=ic('arrow'))=>`<button class="row">${icon}<span class="grow">${title}${sub?`<small>${sub}</small>`:''}</span>${end}</button>`
+const pill=(title,primary=false,attrs='')=>`<button class="pill ${primary?'primary':''}" ${attrs}>${title}</button>`
+const go=s=>{get('state').value=s;render()}
+
+function toggle(open){
+ root.classList.toggle('open',open)
+ get('start').inert=open
+ get('detail').inert=!open
+ get(open?'back':'open').focus({preventScroll:true})
+}
+function view(s){
+ root.classList.toggle('reduced',s==='reduced')
+ return `<section id="start" class="aura"><div class="jewel">${ic('lock')}</div>
+ <h1>${t('Your Safe','Votre Safe')}</h1>
+ <p>${t('Withdrawal delay · 72 h','Délai de retrait · 72 h')}</p>
+ ${pill(t('View rules','Voir les règles'),true,'id="open" onclick="toggle(true)"')}</section>
+ <section class="panel" id="detail" inert><div class="jewel">${ic('clock')}</div><h1>72 h</h1>
+ <p>${t('You can cancel while you wait.','Vous pouvez annuler pendant le délai.')}</p>
+ ${pill(t('Back','Retour'),false,'id="back" onclick="toggle(false)"')}</section>`
+}
+
+function render(){
+ document.documentElement.lang=get('lang').value.toLowerCase()
+ root.className=get('theme').value.toLowerCase()
+ const [w,h]=get('size').value.split('×')
+ root.style.width='min(100%,'+w+'px)'
+ root.style.height=h+'px'
+ root.classList.toggle('short',h<=640)
+ root.innerHTML=view(get('state').value)
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=render)
+render()
+</script></html>

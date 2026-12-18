@@ -22,17 +22,31 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 
 ## Dated
 - Dec 21, 05:30 UTC: Safe v2 live test, day-10 check (scheduled).
-- Any token in the Safe (item 10a): brief ready at docs/plan/any-token.md; run it in a fresh session; precision fix first.
+
+## Done Dec 17–18
+- 0.30.125 Solana mainnet Safe fix, 0.30.126 exact token amounts (precision fix), 0.30.127 a page for every token
+  (chart, logo, market data), visible checkmark, review warning above the buttons, extension Safe spacing,
+  0.30.128 recovery phrase "Later" (checked when real coins arrive). All on TestFlight and Android.
+- Website: support form no longer stuck on "Sending…"; old pages, home-screen shortcut and the homepage link open the
+  web wallet ("Web app"). Worker: /api/coin-by-contract.
+- Contract tests for unusual tokens (evm/test/TokensOdd.test.js): exact 18-decimal amounts, issuer pause/freeze,
+  USDT approve; tokens that grow or shrink by themselves shown unsafe (the app refuses them). No contract change.
 - When Astra's usage is back: website pull request review (item 2).
 - Decided Dec 17: the 8 AM plan stays in the long session (owner's choice).
 
 ## Now (this week)
-1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
+0. **[P1] Google Play: review refused for "login credentials missing"** (Dec 17). Ecrin has no accounts: owner fills
+   Play Console → App content → App access with the instructions (create a wallet, any password), then resubmits.
+0b. **[P2] Any token in the Safe, wallet side** (in progress Dec 18): code done (picker, Safe rows, withdraw/cancel/
+   release, history, USDT approve, refusing rebasing tokens, discovery from TokenDeposited); local-chain test passes
+   protect (Max, exact), withdraw, cancel, Max withdrawal; release step to re-run; then build 0.30.129 and phone test.
+0c. **[P2] Astra PR #6** (homepage polish, mobile gallery, Safe walkthrough): review and integrate.
+1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still waiting Dec 18). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
 2. **[P2] Website redesign (Astra)**: Astra opens a PR on the fork (`design/website`). Claude reviews: claims, phone layout, speed, French. Merge, then ship.
    - No top bar; scroll-driven delay section; 3rd section scroll treatment; real 3D Safe in the 4th section.
 3. **[P1] Terms page**: still says "testnet beta, don't send real funds". Claude drafts new wording, owner approves.
 4. **[P1] Android to production**: submit to Google Play review (internal track is green on 0.30.118).
-5. **[P1] Chrome Web Store**: 0.30.108 in review; resubmit the latest once approved.
+5. **[P1] Chrome Web Store**: 0.30.124 in review (submitted Dec 17); resubmit the latest once approved.
 
 ## Next
 6. **[P1] Ethereum mainnet roles**: owner funds the deployer (about 0.0006 ETH), then move the brake and fee roles (owner approves first).
@@ -47,7 +61,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     - Recommended default for anyone who chooses protection against urges. Draft the exact rules for the owner's approval before building; contract tests; in scope for the audit. The live Ethereum v1 contract is fixed and stays as is.
     - Meanwhile (wallet only): new Safes start with "Trusted sends also wait" on.
 10b. **[P3] Safe screen polish, next round** (with the any-token work): hide the "100%" share when there's one coin; "Protect on another network" as a quiet text link; coin-coloured diamonds in "In your Safe" and in History to match the withdrawal rows; a soft haptic and glow when a withdrawal becomes ready; "See all" in History after six entries.
-10a. **[P2] Any token in the Safe** (approved Dec 16, start next): the contract already accepts any ERC-20; let Protect pick any token held on the network (warn on rebasing tokens like stETH, hide unknown tokens behind "Show all").
+10a. **[P2] Any token in the Safe** (approved Dec 16; precision fix shipped in 0.30.126; wallet side: see 0b): the contract already accepts any ERC-20; let Protect pick any token held on the network (warn on rebasing tokens like stETH, hide unknown tokens behind "Show all").
     - Must first: the Safe client keeps token amounts as JS numbers, which lose precision past 2^53 base units (an 18-decimal token above ~0.009 units). Switch Safe token amounts to exact BigInt end to end before allowing any 18-decimal token. Money correctness, so tests on the local chain with an 18-decimal token, deposit, withdraw, cancel, release.
     - Token discovery: tokens held in the wallet + tokens remembered from deposits + TokenDeposited events for this owner.
     - About a day, then a phone test.

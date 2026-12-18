@@ -64,6 +64,22 @@ const worker = {
       if (!r || !r.ok) return Response.json({ prices: [] }, { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
       const j = await r.json(); const res = Response.json({ prices: j.prices || [] }, { headers: cors }); if ((j.prices || []).length > 2) await cache.put(key, res.clone()); return res;
     }
+    if (url.pathname === "/api/coin-by-contract") {
+      // Any token by its contract: CoinGecko's id (for the chart), logo, price and market data, cached 15 minutes.
+      const PLAT = { ethm: "ethereum", basem: "base", arbm: "arbitrum-one", opm: "optimistic-ethereum", polm: "polygon-pos", bnbm: "binance-smart-chain", avaxm: "avalanche", hypem: "hyperevm", solm: "solana", tronm: "tron", suim: "sui" };
+      const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=900" };
+      const cache = caches.default, key = new Request(url.toString()), hit = await cache.match(key); if (hit) return hit;
+      const plat = PLAT[url.searchParams.get("net")], addr = (url.searchParams.get("addr") || "").trim().slice(0, 120);
+      if (!plat || !/^[A-Za-z0-9:_]+$/.test(addr)) return Response.json({ error: "bad request" }, { status: 400, headers: cors });
+      const r = await fetch(`https://api.coingecko.com/api/v3/coins/${plat}/contract/${plat === "solana" || plat === "sui" ? addr : addr.toLowerCase()}`, { headers: { accept: "application/json", ...(env.COINGECKO_KEY ? { "x-cg-demo-api-key": env.COINGECKO_KEY } : {}) } }).catch(() => null);
+      if (r && r.status === 404) { const res = Response.json({ found: false }, { headers: cors }); await cache.put(key, res.clone()); return res; }
+      if (!r || !r.ok) return Response.json({ found: false }, { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
+      const j = await r.json(), m = j.market_data || {}, n = (x) => (typeof x === "number" && isFinite(x) ? x : null);
+      const res = Response.json({ found: true, id: j.id, name: j.name, symbol: String(j.symbol || "").toUpperCase(), image: j.image?.large || j.image?.small || null,
+        usd: n(m.current_price?.usd), usd_24h_change: n(m.price_change_percentage_24h), usd_market_cap: n(m.market_cap?.usd), usd_24h_vol: n(m.total_volume?.usd),
+        about: String(j.description?.en || "").replace(/<[^>]+>/g, "").split(/\n\s*\n/)[0].slice(0, 600) }, { headers: cors });
+      await cache.put(key, res.clone()); return res;
+    }
     if (url.pathname === "/api/coin-search" || url.pathname === "/api/coin-price") {
       const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300" };
       const cache = caches.default, key = new Request(url.toString()), hit = await cache.match(key); if (hit) return hit;

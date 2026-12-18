@@ -2002,7 +2002,7 @@ function xtokView() {
     <div class="pfoot">${hold("Hold to send")}<button class="btn ghost" data-act="x-back">Back</button></div>`;
   return `${phead(t.nft ? "Collectible" : esc(t.symbol || "Token"))}
     ${t.nft ? `<div class="nft-big">${m.img ? `<img src="${esc(m.img)}" alt="" referrerpolicy="no-referrer"/>` : `<span class="nft-ph">${I.img}</span>`}</div>` : `<div class="tk-top">${letterIc(t)}<span><b>${esc(tokName(t))}</b><small>${N.name}</small></span></div>
-    <div class="tk-bal"><b>${mask(tokAmt(t).toLocaleString("en-US", { maximumFractionDigits: 6 }))} ${esc(t.symbol || "")}</b><small>No market price on test networks</small></div>`}
+    <div class="tk-bal"><b>${mask(tokAmt(t).toLocaleString("en-US", { maximumFractionDigits: 6 }))} ${esc(t.symbol || "")}</b><small>${(() => { const px = S.tokPx?.[brTokId(t.k, t.mint)]; return px ? `≈ ${mask(money(tokAmt(t) * px))}` : N.real ? "No price yet" : "No market price on test networks"; })()}</small></div>`}
     ${t.nft ? `<h3 class="nft-t">${esc(tokName(t))}</h3>${m.col ? `<p class="fine">${esc(m.col)}</p>` : ""}${m.desc ? `<p class="tk-about">${esc(m.desc)}</p>` : ""}` : ""}
     ${isSpam(t) ? `<div class="note warn">${I.warn}<span>This looks like a scam airdrop: its name points you to a website. Don't visit it or try to sell it there, it's how drainers get you.</span></div>` : ""}
     ${hidden && !isSpam(t) ? "" : ""}
@@ -2633,7 +2633,7 @@ function sendFee(a, speed) {
   const N = NETS[S.net], sp = speed || S.panel?.speed || "normal", k = `${S.net}:${a}:${sp}`, c = (S.feeEst ||= {})[k];
   if (N.fam === "evm") {
     // what it will most likely cost at this speed (posting fee included on Base and Optimism), and the most it can
-    const q = ENG?.feeQuote ? (x) => ENG.feeQuote(a, sp).then((v) => x(v)) : (x) => ENG.feeEstimate(a).then((v) => x({ expect: v, max: v }));
+    const q = ENG?.feeQuote ? (x) => ENG.feeQuote(a, sp).then((v) => x(v)) : (x) => Promise.resolve().then(() => ENG.feeEstimate(a)).then((v) => x({ expect: v, max: v })); // an engine without one (the demo) just shows no fee
     if ((!c || Date.now() - c.at > 30_000) && ENG && !c?.busy) { (S.feeEst[k] = { ...(c || {}), busy: true }); q((v) => { S.feeEst[k] = { v: v.expect, max: v.max, at: Date.now() }; if (S.panel?.p === "send") patchPanel(); }).catch(() => { S.feeEst[k] = { at: Date.now() }; }); }
     if (c?.v == null) return null;
     const px = S.prices[N.cg]?.usd; return { coin: `≈ ${bxNum(c.v, `${S.net}:native`)} ${N.unit}`, usd: px != null ? c.v * px : null, max: c.max, maxUsd: px != null && c.max != null ? c.max * px : null };
@@ -2675,6 +2675,7 @@ function sendView() {
     return `${phead("Review")}
       <div class="rev rev-card"><i class="sheet-h" aria-hidden="true"></i>
         <div class="rev-amt">${assetCoin(a, "lg")}<b>${fig(amt(units, a))}</b><span>${A(a).unit}</span><small>${usdOf(units, a) != null ? money(usdOf(units, a)) : ""}</small></div>
+        ${self ? `<p class="warn-n">That's your own address.</p>` : P.lookalike ? lookalikeNote(P) : P.newTo ? `<p class="warn-n">${I.shield}<span>You've never sent to this address from Ecrin. Check the first and last characters against where you copied it.</span></p>` : ""}
         <dl class="rev-l">
           <div><dt>From</dt><dd class="rev-from">${esc(curAcct().name)}<small class="rev-eta mono">${short(e.address)}</small></dd></div>
           <div><dt>To</dt><dd class="mono rev-to">${P.toName ? `<b class="to-name">${esc(P.toName)}</b>` : ""}${addrGroups(P.to.trim())}</dd></div>
@@ -2685,7 +2686,6 @@ function sendView() {
         </dl>
         ${NETS[S.net].fam === "evm" ? `<div class="fee-rows" role="radiogroup" aria-label="Network fee">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => { const f = sendFee(a, k), on = (P.speed || "normal") === k;
           return `<button class="fee-row${on ? " on" : ""}" data-act="speed" data-v="${k}" role="radio" aria-checked="${on}"><span class="fr-t"><b>${l}</b><small>${speedEta(S.net, k)}</small></span><span class="fr-v">${f ? `<b>${f.coin.replace("≈ ", "")}</b><small>${f.usd != null ? (f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)) : "&nbsp;"}</small>` : `<b class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</b>`}</span></button>`; }).join("")}</div>` : ""}
-        ${self ? `<p class="warn-n">That's your own address.</p>` : P.lookalike ? lookalikeNote(P) : P.newTo ? `<p class="warn-n">${I.shield}<span>You've never sent to this address from Ecrin. Check the first and last characters against where you copied it.</span></p>` : ""}
       </div>
       ${P.coolUntil > Date.now() ? `<div class="cool"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="cl-p" cx="20" cy="20" r="17" style="stroke-dashoffset:${(106.8 * (P.coolUntil - Date.now())) / (S.guard.cool * 1000)}"/></svg><span><b data-cool>${Math.ceil((P.coolUntil - Date.now()) / 1000)}s</b><small>Cooling-off pause for big sends. Take a breath: is this really who you think it is?</small></span></div>` : ""}
       <div class="pfoot snd-foot"><button class="btn xl" data-act="close">Cancel</button>${P.coolUntil > Date.now() ? `<button class="btn primary xl" disabled>${I.clock}Wait for the pause</button>` : `<button class="btn primary xl" data-act="send-confirm">Confirm</button>`}</div>`;
@@ -4030,7 +4030,10 @@ const actions = {
     } catch (err) { el.disabled = false; el.textContent = "Revoke"; toast(errText(err), "err"); }
   },
   perms: () => { openPanel("perms"); loadPerms(); },
-  xtok: (el) => openPanel("xtok", { m: el.dataset.m, n: el.dataset.n }),
+  xtok: (el) => { const t = (S.extra || []).find((x) => x.mint === el.dataset.m && x.k === el.dataset.n);
+    // Any token held on a real network (Chainlink, ARB...) gets the same page as the main coins; NFTs and test tokens keep the plain one.
+    if (!t || t.nft || !NETS[t.k]?.real) return openPanel("xtok", { m: el.dataset.m, n: el.dataset.n });
+    openTokPage(t); },
   nft: (el) => { const t = (S.extra || []).find((x) => x.mint === el.dataset.m); if (t) openPanel("nft", { m: t.mint, n: t.k }); },
   "tog-hidden": () => { S.showHid = !S.showHid; render(); },
   "tok-pref": async (el) => {
@@ -4384,6 +4387,10 @@ const actions = {
   "al-mail": async () => { const email = ($("#panel [data-mail]")?.value || "").trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Enter your email address", "err"); try { const r = await alertCall("/api/alerts/email", { email }); if (r.error) throw new Error(r.error); S.alertsOn = true; local.set({ alertsOn: true }); toast(r.already ? "Email alerts are already on." : "Check your inbox to confirm.", "win"); } catch (e) { toast(e.message, "err"); } },
   tok: (el) => { S.tkDrawKey = null; if (el.isConnected && !S.panel) { const r = el.getBoundingClientRect(), pr = $("#panel").getBoundingClientRect(); S.grow = { x: r.left + r.width / 2 - pr.left, y: r.top + r.height / 2 - pr.top }; } const u = el.dataset.u, cg = u === "USDC" ? null : { SOL: "solana", ETH: "ethereum", HYPE: "hyperliquid", POL: "polygon-ecosystem-token", BNB: "binancecoin", AVAX: "avalanche-2", TRX: "tron", SUI: "sui", BTC: "bitcoin", XRP: "ripple", USDT: "tether" }[u]; const src = el.isConnected && !S.panel ? el.querySelector(".cstack > .coin, .coin") : null; openPanel("tok", { u, cg, n: el.dataset.n }); if (src) flyLogo(src, "#panel .tk-top .coin"); if (cg) loadSeriesFor(cg).then(() => S.panel?.p === "tok" && renderPanel()); },
   "tok-do": async (el) => { const P = S.panel, w = worth(), list = w.items.filter((i) => i.unit === P.u), p = el.dataset.p;
+    if (P.x) { // a token outside the main coins: its own send form, the network's receive page, or a swap into it
+      if (p === "send") return openPanel("xtok", { m: P.x.mint, n: P.x.k });
+      if (p === "swap" && isMain()) return swapToCoin(P);
+      await useNet(P.x.k); return openPanel(p); }
     const best = list.filter((i) => (p === "withdraw" ? i.sav : i.chq) > 0).sort((x, y) => (y.usd || 0) - (x.usd || 0))[0] || list[0];
     const k = P.sel || best?.k || P.n || (P.u === "SOL" ? "sol" : P.u === "POL" ? "pol" : "eth"), a = P.u === "USDC" ? "usdc" : "native";
     // Swap from a coin's page: that coin is what you get; you pay with your biggest other holding.
@@ -4849,10 +4856,10 @@ const actions = {
     if (String(P.text || "").trim().length < 5) { const keep = S.lastErr; toast("Tell us a little more about what happened.", "err"); S.lastErr = keep; return; }
     P.busy = true; renderPanel();
     try {
-      const r = await fetch(REPORT_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: P.k === "support" ? "support" : "report", text: P.text, contact: P.who || "", info: bugInfo() }) });
+      const r = await fetch(REPORT_URL, { signal: AbortSignal.timeout?.(20000), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: P.k === "support" ? "support" : "report", text: P.text, contact: P.who || "", info: bugInfo() }) });
       const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't send it. Try again in a minute.");
       P.sent = true; haptic("success");
-    } catch (e) { toast(e.message || "Couldn't reach Ecrin. Check your connection and try again.", "err"); }
+    } catch (e) { toast((e.name !== "TimeoutError" && e.message) || "Couldn't reach Ecrin. Check your connection and try again.", "err"); }
     P.busy = false; renderPanel();
   },
   "wd-pick": (el) => { const P = S.panel; P.to = el.dataset.a; renderPanel(); },
@@ -6796,9 +6803,26 @@ function paBlock(P, px) {
     </div>` : ""}
   </div>`;
 }
+/** A token you hold that isn't one of the main coins: its page, found by its contract (logo, chart, price, market data). */
+async function openTokPage(t) {
+  const ix = S.coinIx || (await coinIndex().catch(() => [])), lc = String(t.mint).toLowerCase();
+  const c = ix.find((x) => String(x.on?.[t.k]?.[0] || "").toLowerCase() === lc);
+  openPanel("tok", { u: String(t.symbol || c?.s || "?").slice(0, 12), n: t.k, name: c?.n || tokName(t), thumb: c?.l || S.nftMeta?.[t.mint]?.img || null, x: { k: t.k, mint: t.mint } });
+  const P = S.panel;
+  try {
+    const j = await getJSON(`https://ecrinprotocol.app/api/coin-by-contract?net=${t.k}&addr=${encodeURIComponent(t.mint)}`);
+    if (S.panel !== P || !j?.found || !/^[a-z0-9-]+$/.test(j.id || "")) return;
+    P.cg = j.id; P.thumb ||= j.image; P.about = j.about || "";
+    S.prices[j.id] = { ...(S.prices[j.id] || {}), ...(j.usd != null ? { usd: j.usd } : {}), usd_24h_change: j.usd_24h_change, usd_market_cap: j.usd_market_cap, usd_24h_vol: j.usd_24h_vol };
+    renderPanel();
+    if ((await loadSeriesFor(j.id)) && S.panel === P) renderPanel();
+  } catch (_) {}
+}
 function tokenView() {
-  const P = S.panel, w = worth(), list = w.items.filter((i) => i.unit === P.u), f = list[0];
-  const name = f?.name || P.name || COIN_NAME[P.u] || P.u, pr = P.u === "USDC" ? { usd: 1 } : S.prices[P.cg] || (P.u === "USDT" ? { usd: 1 } : {}), px = pr.usd;
+  const P = S.panel, w = worth(), xt = P.x && (S.extra || []).find((t) => t.mint === P.x.mint && t.k === P.x.k);
+  const xpx = xt ? S.prices[P.cg]?.usd ?? S.tokPx?.[brTokId(xt.k, xt.mint)] ?? null : null;
+  const list = xt ? [{ k: xt.k, a: "x", unit: P.u, name: P.name, chq: tokAmt(xt), sav: 0, stk: 0, usd: xpx != null ? tokAmt(xt) * xpx : null, dec: 6 }] : w.items.filter((i) => i.unit === P.u), f = list[0];
+  const name = f?.name || P.name || COIN_NAME[P.u] || P.u, pr = P.u === "USDC" ? { usd: 1 } : xt ? { ...(S.prices[P.cg] || {}), usd: xpx } : S.prices[P.cg] || (P.u === "USDT" ? { usd: 1 } : {}), px = pr.usd;
   const tot = list.reduce((a, i) => ({ amt: a.amt + i.chq + i.sav, chq: a.chq + i.chq, sav: a.sav + i.sav, stk: a.stk + (i.stk || 0), usd: a.usd + (i.usd || 0) }), { amt: 0, chq: 0, sav: 0, stk: 0, usd: 0 }), dec = f?.dec ?? 4;
   const n = (v, d) => v.toLocaleString("en-US", { maximumFractionDigits: d }), big = (v) => (v >= 1e6 ? money(v, { notation: "compact", maximumFractionDigits: v >= 1e9 ? 2 : 1 }) : money(v));
   // Price history for the range: the change shown is over that range, like the home chart.
@@ -6823,14 +6847,14 @@ function tokenView() {
   }
   const rl = { 1: "today", 7: "this week", 30: "this month", 365: "this year" }[S.range];
   const ranges = `<div class="ranges">${[["1", "1D"], ["7", "1W"], ["30", "1M"], ["365", "1Y"]].map(([x, l]) => `<button data-act="range" data-d="${x}" aria-pressed="${S.range === x}">${l}</button>`).join("")}</div>`;
-  const icon = P.thumb ? `<img class="coin" src="${esc(P.thumb.replace("/thumb/", "/large/"))}" alt="">` : P.name && !COIN_NAME[P.u] ? `<span class="coin" style="display:grid;place-items:center;background:#3360ff;color:#fff;font-weight:600">${esc(P.u.slice(0, 1))}</span>` : coin({ USDC: "usdc", USDT: "usdt", ETH: "eth", SOL: "sol", POL: "pol", BNB: "bnb", AVAX: "avax", TRX: "tron", HYPE: "hype", SUI: "sui", BTC: "btc", XRP: "xrp" }[P.u] || "eth");
+  const icon = P.thumb && P.x ? `<span class="coin img"><img src="${esc(P.thumb)}" alt="" data-l="${esc(P.u.charAt(0).toUpperCase())}" referrerpolicy="no-referrer"/></span>` : P.thumb ? `<img class="coin" src="${esc(P.thumb.replace("/thumb/", "/large/"))}" alt="">` : P.name && !COIN_NAME[P.u] ? `<span class="coin" style="display:grid;place-items:center;background:#3360ff;color:#fff;font-weight:600">${esc(P.u.slice(0, 1))}</span>` : coin({ USDC: "usdc", USDT: "usdt", ETH: "eth", SOL: "sol", POL: "pol", BNB: "bnb", AVAX: "avax", TRX: "tron", HYPE: "hype", SUI: "sui", BTC: "btc", XRP: "xrp" }[P.u] || "eth");
   // Each coin's own brand colour on its page (the home diamond keeps Ecrin's blue palette).
   const BRAND = { SOL: "#9b6bff", ETH: "#7f96ff", USDC: "#3b8ff0", USDT: "#26a17b", POL: "#8f5cf0", BNB: "#f0b90b", AVAX: "#e84142", TRX: "#ff3b4e", SUI: "#4da2ff", HYPE: "#50d2c1", BTC: "#f7931a", XRP: "#8fa3ff" };
   const cc = BRAND[P.u] || COIN_COL[P.u] || "#5b7cff";
   const nets = [...new Set(list.map((i) => NETS[i.k].name))];
   // Which network the buttons below use: a coin on several networks shows them all, where you hold it first.
   if (isMain() && !S.coinIx && !S.coinIxFail) coinIndex().then(() => S.panel?.p === "tok" && renderPanel());
-  const onNets = coinNets(P.u, name, list);
+  const onNets = xt ? [xt.k] : coinNets(P.u, name, list);
   if (!onNets.includes(P.sel)) P.sel = onNets.includes(P.n) ? P.n : onNets[0];
   const netPick = onNets.length > 1 && P.netPop ? `<div class="sxb-pop tk-pop" role="dialog" aria-label="Network"><div class="bx-nets sxb-popn" role="radiogroup" aria-label="Network">${onNets.map((k) => { const h = list.filter((i) => i.k === k).reduce((a, i) => a + i.chq + i.sav, 0);
     return `<button class="chip${k === P.sel ? " on" : ""}" role="radio" aria-checked="${k === P.sel}" data-act="tk-net" data-k="${k}">${coin(k)}${esc(NETS[k].name)}${h > 0 ? `<em>${mask(n(h, dec))}</em>` : ""}</button>`; }).join("")}</div></div>` : "";
@@ -6843,17 +6867,17 @@ function tokenView() {
   const savPct = tot.amt ? Math.round((tot.sav / tot.amt) * 100) : 0;
   return `<div class="tk-page" style="--cc:${cc}">${phead(`<span class="tk-ht">${icon}${esc(name)}</span>`)}
     <div class="tk-top">${icon}<span><b>${esc(name)}</b>${onNets.length > 1 ? `<small class="tk-sub2">${esc(P.u)} · ${netBtn}</small>` : `<small>${esc(P.u)}${nets.length ? ` · ${esc(nets.join(", "))}` : ""}</small>`}</span>${netPick}</div>
-    <div class="tk-px" data-tkpx>${px != null ? fig(money(px)) : "—"}</div>
+    <div class="tk-px" data-tkpx>${px != null ? fig(xt && px < 1 ? tokPx(px) : money(px)) : "—"}</div>
     <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${Math.abs(pc).toFixed(2)}%) <span>${rl}</span>` : "&nbsp;"}</div>
     ${chart}${ranges}
-    <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
+    <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ...(xt ? [] : [["protect", "Protect", I.protect]])].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
     <div class="tk-bal"><span class="lbl">Your balance</span><b>${S.hide ? "••••" : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
       ${tot.amt ? `<div class="tk-split"><i style="width:${100 - savPct}%"></i><i class="s" style="width:${savPct}%"></i></div><div class="tk-leg"><span><i></i>Wallet ${mask(n(tot.chq, dec))}</span><span><i class="s"></i>${I.lock}Safe ${mask(n(tot.sav, dec))}</span></div>${tot.stk ? `<div class="tk-stk">${I.spark}<span>${mask(n(tot.stk, dec))} ${esc(P.u)} staked, earning inside your Safe</span></div>` : ""}` : ""}</div>
     ${paOk() && P.cg && P.u !== "USDC" && px ? paBlock(P, px) : ""}
     ${list.length > 1 ? `<div class="list-h"><b>By network</b><span></span></div><section class="list">${list.map((i) => `<div class="arow">${coin(i.k)}<span class="ar-t"><b>${esc(nname(NETS[i.k]))}</b><small>${i.sav ? `<span class="tk-sv">${I.lock}${mask(n(i.sav, i.dec))} in Safe${i.stk ? ` · ${mask(n(i.stk, i.dec))} staked` : ""}</span>` : "Wallet"}</small></span><span class="ar-r"><b>${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}</small></span></div>`).join("")}</section>` : ""}
     <div class="list-h"><b>Market</b><span></span></div>
     <div class="tk-stats">
-      <div><span>Price</span><b>${px != null ? money(px) : "—"}</b></div>
+      <div><span>Price</span><b>${px != null ? (xt && px < 1 ? tokPx(px) : money(px)) : "—"}</b></div>
       <div><span>24h change</span><b class="${(pr.usd_24h_change ?? 0) >= 0 ? "up" : "dn"}">${pr.usd_24h_change != null ? `${pr.usd_24h_change >= 0 ? "+" : "−"}${Math.abs(pr.usd_24h_change).toFixed(2)}%` : "—"}</b></div>
       ${pr.usd_market_cap && pr.usd_24h_vol ? `<div><span>Market cap</span><b>${big(pr.usd_market_cap)}</b></div><div><span>24h volume</span><b>${big(pr.usd_24h_vol)}</b></div>` : ""}
       <div><span>You hold</span><b>${mask(money(tot.usd))}</b></div>
@@ -6861,7 +6885,7 @@ function tokenView() {
     </div>
     ${acts.length ? `<div class="list-h"><b>Activity</b><span></span></div><div class="tab-body"><section class="list">${actRows(acts).replace(/<div class="act-day">[^<]*<\/div>/g, "")}</section></div>` : ""}
     <div class="list-h"><b>About ${esc(name)}</b><span></span></div>
-    <p class="tk-about">${ABOUT[P.u] || ""}</p></div>`;
+    <p class="tk-about">${xt ? esc(P.about || `${name} (${P.u}) on ${NETS[xt.k].name}. Contract ${short(xt.mint)}.`) : ABOUT[P.u] || ""}</p></div>`;
 }
 
 /** Scrubbing the token chart: price and date follow the finger. */

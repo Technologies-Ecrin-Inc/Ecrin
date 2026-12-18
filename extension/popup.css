@@ -5891,7 +5891,7 @@ html.moving #panel .phead, html.moving #tabbar#tabbar, html.moving #ntf .ntf, ht
 .pend-b { display: flex; gap: 6px; flex: none; } .pend-b .btn { min-height: 32px; padding: 0 10px; font-size: 13px; }
 /* The done pulse: a soft diamond in Ecrin blue, the same for every coin (it used to take the coin's colour: red for AVAX) */
 html:root[data-theme] #panel .mo.ok > .mo-hero::after { box-shadow: 0 0 0 1.5px rgba(160, 185, 255, .75), 0 0 30px rgba(91, 132, 255, .4) !important; border-radius: 30px !important; }
-html:root[data-theme] #panel .mo.ok .lk-ok path { stroke: #fff !important; }
+html:root[data-theme] #panel .mo.ok .lk-ok path { stroke: var(--ivory-ink, #0b1a4a) !important; } /* navy on the ivory tile (white vanished on it) */
 :root[data-theme="light"] #panel .mo.ok > .mo-hero::after { box-shadow: 0 0 0 1.5px rgba(47, 91, 255, .55), 0 0 26px rgba(47, 91, 255, .25) !important; }
 :root[data-theme="light"] #panel .mo.ok .lk-ok path { stroke: #2f5bff !important; }
 
@@ -6319,3 +6319,11 @@ html:root[data-theme] .sb .sx-card.sx-set:not(#z), html:root[data-theme] .sb .rs
 html:root[data-theme] .sb .sx-card.sx-set:not(#z)::before, html:root[data-theme] .sb .sx-card.sx-set:not(#z)::after { display: none !important; }
 html .rl-who .rl-more { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 7px; margin-left: -8px; border-radius: 14px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--he-ink, #fff); background: color-mix(in srgb, var(--he-ink, #fff) 12%, #0c1a6b); box-shadow: 0 0 0 2px #0c1a6b; position: relative; }
 html .rl-who .rl-more { font-size: 15px; font-weight: 500; min-width: 28px; padding: 0; }
+
+/* Review: labels like "Network fee" stay on one line; the address warning sits under the amount, above the details */
+html:root[data-theme] #panel .rev-l dt { white-space: nowrap; }
+html:root[data-theme] #panel .rev-card > .warn-n { margin: 0 0 14px; }
+/* Finished screen: the transaction id and its copy button stay on one line */
+html:root[data-theme] #panel .mo-rc b:has(> .ib) { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; overflow-wrap: normal; }
+/* Safe: Rules sits the same distance under the coin list as every other section (it was 32 + 10 + 12 px) */
+html .sb .sb-list + .sb-rules { margin-top: 0; }

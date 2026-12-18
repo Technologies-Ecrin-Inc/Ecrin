@@ -140,7 +140,7 @@ export class AlertHub extends DurableObject {
 
   // --- Telegram
   async tg(method, body) {
-    const r = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/${method}`, { signal: AbortSignal.timeout(10000), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     return r.json().catch(() => ({ ok: false }));
   }
   async say(chat, text, net, links, lang) {
@@ -156,7 +156,7 @@ export class AlertHub extends DurableObject {
   async mail(to, subject, html, unsub) {
     const headers = unsub ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined;
     const r = await fetch("https://api.resend.com/emails", {
-      method: "POST", headers: { authorization: `Bearer ${this.env.RESEND_API_KEY}`, "content-type": "application/json" },
+      signal: AbortSignal.timeout(10000), method: "POST", headers: { authorization: `Bearer ${this.env.RESEND_API_KEY}`, "content-type": "application/json" },
       body: JSON.stringify({ from: this.env.ALERTS_FROM || "Ecrin Alerts <alerts@ecrinprotocol.app>", to: [to], subject, html, headers }),
     });
     if (!r.ok) {

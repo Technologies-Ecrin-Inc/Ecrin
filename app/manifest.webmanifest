@@ -3,7 +3,7 @@
   "name": "Ecrin",
   "short_name": "Ecrin",
   "description": "Your Ecrin vault: crypto that can't be taken in a hurry.",
-  "start_url": "/app?source=homescreen",
+  "start_url": "/wallet/?source=homescreen",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

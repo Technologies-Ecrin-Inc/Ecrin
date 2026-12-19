@@ -903,3 +903,14 @@ Object.assign(FR, { "Until you release it, it stays in your Safe.": "Tant que vo
   "Funds protected": "Fonds protégés", "Protecting funds": "Protection en cours", "New Safe total": "Nouveau solde du Safe", "Waiting for network confirmation.": "En attente de confirmation du réseau.",
   "View Safe": "Voir le Safe", "View activity": "Voir l'activité", "Done": "Terminé" });
 FR_RE.unshift([/^Withdrawals wait (.+)\. You can cancel while you wait\.$/, (_, d) => `Les retraits attendent ${frDur(d)}. Vous pouvez les annuler pendant ce délai.`]);
+
+// Send (Astra round 2).
+Object.assign(FR, { "Paste": "Coller", "Contacts": "Contacts", "Scan": "Scanner", "Search by name": "Rechercher par nom", "My accounts": "Mes comptes", "No matches. Try another name.": "Aucun résultat. Essayez un autre nom.",
+  "Couldn't read the clipboard. Paste straight into the field.": "Presse-papiers inaccessible. Collez directement dans le champ.", "Enter an amount within your available balance.": "Saisissez un montant dans la limite de votre solde disponible.",
+  "Stay on Testnet": "Rester sur Testnet", "Transfer submitted": "Transfert envoyé", "Sending": "Envoi", "Signing on this device.": "Signature sur cet appareil.", "Transfer confirmed": "Transfert confirmé",
+  "Transfer declined": "Transfert refusé", "Nothing was sent. Check the details before trying again.": "Rien n'a été envoyé. Vérifiez les détails avant de réessayer.", "Transfer failed": "Échec du transfert",
+  "Checking status": "Vérification en cours", "This transfer may still go through. Don't send it again.": "Ce transfert peut encore aboutir. Ne l'envoyez pas une seconde fois.", "View receipt": "Voir le reçu",
+  "Edit transfer": "Modifier le transfert", "Receipt": "Reçu", "Confirmed": "Confirmé", "View transaction": "Voir la transaction" });
+FR_RE.unshift([/^Check the first and last characters of the (.+) address before sending\.(?: A name works too \(like (.+)\)\.)?$/, (_, n, ex) => `Vérifiez les premiers et les derniers caractères de l'adresse ${n} avant l'envoi.${ex ? ` Un nom fonctionne aussi (comme ${ex}).` : ""}`],
+  [/^Waiting for confirmation on (.+)\.$/, "En attente de confirmation sur $1."]);
+Object.assign(FR, { "The transaction failed on-chain.": "La transaction a échoué sur le réseau." });

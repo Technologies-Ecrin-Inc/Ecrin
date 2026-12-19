@@ -6458,3 +6458,40 @@ html:root[data-theme] #panel :is(.pr, .ae) + .pfoot .btn.ghost:not(.primary):not
 @keyframes sb-elig { 0% { filter: brightness(1); } 35% { filter: brightness(1.55) drop-shadow(0 0 6px rgba(131, 227, 194, .45)); } 100% { filter: brightness(1); } }
 html .sb .sb-hero.elig .sb-face { animation: sb-elig 320ms cubic-bezier(.2, .75, .25, 1) 1; }
 @media (prefers-reduced-motion: reduce) { html .sb .sb-hero.elig .sb-face { animation: none; } }
+
+/* ===== Send (Astra round 2): one address field with Paste, Contacts and Scan, outcomes ===== */
+#panel .in-paste { flex: none; align-self: stretch; min-width: 64px; min-height: 44px; padding: 0 14px; margin: -4px -6px -4px 6px; border: 0; border-left: 1px solid var(--line-2, var(--line)); background: none; color: var(--ecrin, #98AFFF); font: 500 15px var(--font); cursor: pointer; }
+:root[data-theme="light"] #panel .in-paste { color: #244ED2; }
+.paste-err { display: flex; gap: 8px; align-items: baseline; margin: 10px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line-2, var(--line)); font-size: 14.5px; color: var(--ink); }
+.paste-err i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #FFCC88; transform: translateY(-1px); }
+:root[data-theme="light"] .paste-err i { background: #905509; }
+.who-pills { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
+html:root[data-theme] #panel .who-pills .btn:not(.primary):not(.danger):not(.link) { min-height: 46px; border-radius: 99px; background: transparent !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; color: var(--ink) !important; font: 500 15px var(--font); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.who-pills .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.who-help { margin: 12px 2px 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.who-q { margin: 0 0 6px; }
+.who-q .in-btn > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.6; margin-right: 6px; }
+.who-none { text-align: center; color: var(--muted); font-size: 15px; margin: 28px 0; }
+.amt-err { margin: 10px auto 0; text-align: center; font-size: 14px; color: #FFCC88; }
+:root[data-theme="light"] .amt-err { color: #905509; }
+.pr-clock .pr-icon, .pr-x .pr-icon { stroke: var(--pr-ink); }
+.pr-icon circle { fill: none; }
+.pr-why { margin-top: 10px; }
+.pr .book-save { margin-top: 20px; }
+.pr-rc { justify-content: flex-start; }
+.rc-amt { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 10px 0 22px; }
+.rc-amt b { font: 400 34px/1.1 "IBM Plex Sans", var(--font); letter-spacing: -.045em; color: var(--ink); }
+.ok-dot { font-size: 14px; color: var(--muted); } .ok-dot::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #83E3C2; transform: translateY(-1px); }
+.pr-rc .rv-card { width: 100%; }
+.pfoot.sw-f { margin-top: 10px; padding-top: 0; }
+html:root[data-theme] #panel .pfoot.two .btn.ghost:not(.primary):not(.danger):not(.link) { background: transparent !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; color: var(--ink) !important; }
+html:root[data-theme] #panel .pr + .pfoot a.btn.ghost { background: transparent !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; color: var(--ink) !important; width: 100%; }
+/* The pinned footer bleeds to the page's real 16 px padding (it assumed 18 px and scrolled sideways by 2 px) */
+#panel .pfoot.snd-foot { margin-left: -16px; margin-right: -16px; width: calc(100% + 32px); padding-left: 16px !important; padding-right: 16px !important; }
+#panel :is(.pr, .ae) + .pfoot:not(.two) { grid-template-columns: minmax(0, 1fr) !important; }
+/* the Paste action sits inside the address field, on its right edge */
+#panel .who-in .in-btn input { padding-right: 88px; }
+#panel .who-in .in-btn .in-paste { position: absolute; top: 4px; right: 4px; bottom: 4px; margin: 0; min-height: 0; border-radius: 0 12px 12px 0; }
+/* search field: the magnifier inside, on the left */
+#panel .who-q .in-btn > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); margin: 0; pointer-events: none; }
+#panel .who-q .in-btn input { padding-left: 42px; padding-right: 14px; }

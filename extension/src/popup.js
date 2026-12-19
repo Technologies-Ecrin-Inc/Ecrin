@@ -2617,6 +2617,8 @@ function goBack() {
   if (P.picking) return actions["pick-close"]();
   if (P.p === "bridge" && P.step === "review") { P.step = "form"; return renderPanel(); }
   if (P.p === "acctNew" && P.st && P.st !== "words") { P.nm = $("#panel [data-pkname]")?.value ?? P.nm; P.st = { check: "words", name: "check", confirm: "words" }[P.st] || "words"; return renderPanel(); }
+  if (P.p === "send" && P.whoPick && !P.whoDone) { P.whoPick = false; return renderPanel(); }
+  if (P.p === "send" && P.step === "receipt") { P.step = "done"; return renderPanel(); }
   if (P.p === "send" && P.step === "form" && P.whoDone) { P.whoDone = false; P.anim = false; return renderPanel(); }
   if (P.step === "review" || P.step === "to") { P.step = P.p === "withdraw" && P.step === "review" && P.dest ? "form" : "form"; P.anim = false; return renderPanel(); }
   const prev = S.pstack?.pop();
@@ -2782,7 +2784,8 @@ function amountBlock(max, label) {
     <div class="amt-in">${usePad() ? `<b class="amt-pad${amtShown(P, a) ? "" : " zero"}">${esc(amtShown(P, a) || "0")}</b>` : `<input data-amount inputmode="decimal" placeholder="0" value="${esc(amtShown(P, a))}" autocomplete="off" autofocus style="width:${Math.max(1, [...String(amtShown(P, a))].reduce((t, c) => t + (/[.,]/.test(c) ? .45 : 1), 0)) + .12}ch"/>`}<span>${amtUnit(P, a)}</span></div>
     <div class="amt-usd">${units && (u != null || inFiat(P, a)) ? amtOther(P, a, units) : "&nbsp;"}</div>${fiatSw(P, a)}
     ${usePad() && P.p === "send" ? "" : `<div class="pcts">${pctBtns(P)}</div>`}
-    <div class="avail">${label}: <b>${amt(Math.max(0, max), a)} ${A(a).unit}</b>${usdOf(Math.max(0, max), a) != null && !A(a).stable ? ` <span class="avail-usd">≈ ${money(usdOf(Math.max(0, max), a))}</span>` : ""}${over ? ` <span class="bad">· not enough</span>` : ""}</div>
+    <div class="avail">${label}: <b>${mask(amt(Math.max(0, max), a))} ${A(a).unit}</b>${usdOf(Math.max(0, max), a) != null && !A(a).stable ? ` <span class="avail-usd">≈ ${mask(money(usdOf(Math.max(0, max), a)))}</span>` : ""}</div>
+    ${over ? `<p class="amt-err" role="alert">Enter an amount within your available balance.</p>` : ""}
   </div>`;
 }
 
@@ -2826,11 +2829,21 @@ function personAv(addr, name) {
 function sendView() {
   const P = S.panel, e = ENG, a = P.asset, units = parseAmt(P.amount, a);
   if (P.whoDone === undefined) P.whoDone = !!P.to; // opened with a recipient (contact, payment link): straight to the amount
-  if (P.step === "done" || P.step === "sending") {
+  if (["sending", "done", "declined", "failed", "unknown", "receipt"].includes(P.step)) return sendStatusView(P);
+  if (false) {
     const to = P.to.trim(), nm = bookName(to), usd = usdOf(P.sent, a);
     return motionView(P, { kind: "send", N: NETS[S.net], title: ["Sending", "Sent"], amount: `${amt(P.sent, a)} ${A(a).unit}`, usd: usd != null ? money(usd) : "", line: `to ${nm ? `<b>${esc(nm)}</b>` : `<span class="mono">${esc(short(to))}</span>`}`,
       rows: [["To", `<span class="mono wrap">${esc(to)}</span>`], ["From", `${esc(curAcct().name)} · <span class="mono">${esc(short(e?.address))}</span>`], ["Network fee", esc(e?.feeText?.() || "")]],
       extra: nm ? "" : `<div class="book-save"><input data-bookname placeholder="Name this address (optional)" maxlength="24" autocomplete="off"/><button class="btn sm" data-act="book-save">Save</button></div>` });
+  }
+  if (P.whoPick && !P.whoDone) {
+    const row = (addr, name, sub, ic) => `<button class="arow who-r" data-act="send-to" data-a="${esc(addr)}" data-q="${esc(`${name} ${addr}`.toLowerCase())}">${ic}<span class="ar-t"><b>${esc(name)}</b><small>${sub}</small></span>${I.arrow}</button>`;
+    const mine = ownAccts(), book = bookList();
+    return `${phead("Contacts")}
+      <label class="fld who-q"><span class="sr-only">Search by name</span><div class="in-btn">${I.search}<input data-who-q placeholder="Search by name" autocomplete="off" spellcheck="false"/></div></label>
+      ${mine.length ? `<p class="who-h">My accounts</p><section class="list">${mine.map((o) => row(o.addr, o.a.name, `<span class="mono">${esc(short(o.addr))}</span> · ${esc(NETS[S.net].name)}`, acctIc(o.a))).join("")}</section>` : ""}
+      ${book.length ? `<p class="who-h">Contacts</p><section class="list">${book.map(([ad, n]) => row(ad, n, `<span class="mono">${esc(short(ad))}</span>`, personAv(ad, n))).join("")}</section>` : ""}
+      <p class="who-none" hidden>No matches. Try another name.</p>`;
   }
   if (P.step === "review") {
     const self = P.to.trim() === e.address;
@@ -2863,14 +2876,13 @@ function sendView() {
     const person = (addr, name, sub) => `<button class="arow who-r" data-act="send-to" data-a="${esc(addr)}">${personAv(addr, name)}<span class="ar-t"><b>${name ? esc(name) : `<span class="mono">${esc(short(addr))}</span>`}</b><small>${sub}</small></span>${I.arrow}</button>`;
     return `${phead("Send")}
       ${fromRow()}${P.switched ? `<p class="sw-note">${I.check || ""}<span>That's ${esc(P.switched)} address, so Ecrin switched to ${esc(NETS[S.net].name)}. Tap the coin above to send another one.</span></p>` : ""}
-      <label class="fld to who-in"><span>To</span><div class="in-btn"><input data-to placeholder="${addrHint(NETS[S.net])}" value="${esc(P.to)}" spellcheck="false" autocomplete="off" autofocus/><button type="button" class="ib sm" data-act="paste" aria-label="Paste">${I.paste}</button>${globalThis.ECRIN_WEB ? `<button type="button" class="ib sm" data-act="scan" aria-label="Scan a QR code">${I.qr || I.recv}</button>` : ""}</div></label>
+      <label class="fld to who-in"><span>To</span><div class="in-btn"><input data-to placeholder="${addrHint(NETS[S.net])}" value="${esc(P.to)}" spellcheck="false" autocomplete="off" autofocus/><button type="button" class="in-paste" data-act="paste">Paste</button></div></label>
+      ${P.pasteErr ? `<p class="paste-err"><i></i>Couldn't read the clipboard. Paste straight into the field.</p>` : ""}
       ${nm ? (nm.addr && !nmOk ? `<p class="err">${esc(nm.name)} is ${nm.fam === "sol" ? "a Solana" : "an Ethereum"} address. Switch to that network to send to it.</p>` : namedLine()) : P.to && !ok ? `<p class="err">${otherAddr(P.to.trim()) || `That isn't ${NETS[S.net].fam === "sol" ? "a Solana" : NETS[S.net].fam === "evm" ? "an Ethereum-style" : `a ${NETS[S.net].name}`} address.`}</p>` : ""}
       ${ok ? `<section class="list">${person(to, bookName(to) || (nmOk ? nm.name : ""), `${short(to)} · ${NETS[S.net].name}`)}</section>` : ""}
-      ${!ok && quickRow ? quickRow : ""}
-      ${!ok && bookList().filter(([ad]) => !inQuick.has(ad)).length ? `<p class="who-h">Contacts</p><section class="list">${bookList().filter(([ad]) => !inQuick.has(ad)).map(([ad, n]) => person(ad, n, `${short(ad)}`)).join("")}</section>` : ""}
-      ${!ok && ownAccts().length ? `<p class="who-h">Your accounts</p><section class="list">${ownAccts().map((o) => `<button class="arow who-r" data-act="send-to" data-a="${esc(o.addr)}">${acctIc(o.a)}<span class="ar-t"><b>${esc(o.a.name)}</b><small class="mono">${esc(short(o.addr))}</small></span>${I.arrow}</button>`).join("")}</section>` : ""}
-      ${!ok && !P.to ? `<div class="who-go"><button class="btn xl" data-act="paste">${I.paste}Paste address</button>${globalThis.ECRIN_WEB ? `<button class="btn xl" data-act="scan">${I.qr}Scan QR code</button>` : ""}</div>` : ""}
-      ${!ok && !bookList().length && !recent.length ? `<p class="who-empty">Paste a ${esc(NETS[S.net].name)} address${NETS[S.net].fam === "evm" || NETS[S.net].fam === "sol" ? " or a name (like alice.eth or alice.sol)" : ""}. Check the first and last characters before you send.</p>` : ""}`;
+      ${!ok ? `<div class="who-pills">${bookList().length || ownAccts().length ? `<button class="btn" data-act="who-pick">${I.users}Contacts</button>` : ""}${globalThis.ECRIN_WEB ? `<button class="btn" data-act="scan">${I.qr}Scan</button>` : ""}</div>
+        <p class="who-help">Check the first and last characters of the ${esc(NETS[S.net].name)} address before sending.${NETS[S.net].fam === "evm" || NETS[S.net].fam === "sol" ? ` A name works too (like ${NETS[S.net].fam === "sol" ? "alice.sol" : "alice.eth"}).` : ""}</p>` : ""}
+      ${!ok && quickRow ? quickRow : ""}`;
   }
   // 2. How much: the recipient stays on top (tap to change), the amount is the screen.
   const valid = units > 0 && (a === "native" ? units <= sendMax() : sendRaw(P, a) > 0n && sendRaw(P, a) <= tokWalletRaw()) && e.isAddress(P.to.trim());
@@ -4685,7 +4697,8 @@ const actions = {
   grp: (el) => { S.open = { ...(S.open || {}), [el.dataset.u]: !S.open?.[el.dataset.u] }; render(); },
   wn: (el) => { S.wn = Number(el.dataset.n); render(); },
   "book-pick": (el) => { S.panel.to = el.dataset.a; renderPanel(); },
-  "send-to": (el) => { const P = S.panel; P.to = el.dataset.a; P.named = null; P.whoDone = true; P.anim = true; renderPanel(); },
+  "send-to": (el) => { const P = S.panel; P.to = el.dataset.a; P.named = null; P.whoDone = true; P.whoPick = false; P.pasteErr = false; P.anim = true; renderPanel(); },
+  "who-pick": () => { S.panel.whoPick = true; renderPanel(true); setTimeout(() => $("#panel [data-who-q]")?.focus({ preventScroll: true }), 220); },
   "send-who": () => { const P = S.panel; P.whoDone = false; P.anim = false; renderPanel(); },
   "send-confirm": () => confirmSend(),
   // Early-access Safe on Base: turn it on (once, with the warning), then go to Base with your coins there.
@@ -5005,6 +5018,9 @@ const actions = {
   },
   settings: () => openPanel("settings"),
   close: () => goBack(),
+  "snd-activity": () => { closePanel(); S.tab = "activity"; render(); },
+  "snd-receipt": () => { S.panel.step = "receipt"; renderPanel(); },
+  "snd-edit": () => { const P = S.panel; P.step = "review"; P.err = null; P.broadcast = false; P.sig = null; renderPanel(); }, // everything you entered is kept
   "pr-view": () => { const P = S.panel; S.panel = null; S.pstack = []; openPanel("vault"); void P; },
   "pr-activity": () => { closePanel(); S.tab = "activity"; render(); },
   "bal-retry": () => { S.errSince = Date.now(); S.errLong = false; S.forceDraw = true; render(); refresh(); loadAll(); },
@@ -5036,7 +5052,7 @@ const actions = {
     if (P.fiat) coinToFiat(P, P.p === "earn" ? "native" : a); // shows its value; the coin amount stays exact
     patchPanel();
   },
-  paste: async () => { try { S.panel.to = (await navigator.clipboard.readText()).trim(); if (await sendFollowAddr(S.panel.to)) return; renderPanel(); } catch (_) { toast("Couldn't read the clipboard", "err"); } },
+  paste: async () => { const P = S.panel; try { P.to = (await navigator.clipboard.readText()).trim(); P.pasteErr = false; if (await sendFollowAddr(P.to)) return; renderPanel(); } catch (_) { if (P?.p === "send") { P.pasteErr = true; renderPanel(); } else toast("Couldn't read the clipboard", "err"); } },
   review: async () => {
     if (S.panel.named?.addr && S.panel.named.name === S.panel.to.trim()) { S.panel.toName = S.panel.named.name; S.panel.to = S.panel.named.addr; }
     const P = S.panel, usd = usdOf(parseAmt(P.amount, P.asset), P.asset);
@@ -5316,16 +5332,56 @@ async function confirmSend() {
   P.sent = units;
   const lim = await limitCheck(usdOf(units, P.asset)); if (lim) { P.step = "form"; renderPanel(); return toast(lim, "err"); }
   if (S.upd?.must) return toast("A security update is required before you can send. Update Ecrin Wallet first.", "err");
-  // Like major wallets: the sheet closes as soon as you confirm, and a small Ecrin pill follows the transaction.
+  // The sheet stays and follows the transfer (Astra, round 2): submitted, then confirmed. Close it any time: the transfer
+  // keeps going and the small pill reports the outcome. "Declined, nothing was sent" is said only when nothing reached
+  // the network; once it was broadcast, an unknown outcome reads "Checking status, don't send it again".
   const a = P.asset, net = S.net, nm = bookName(to), what = `${amt(units, a)} ${A(a).unit}`, who = nm || short(to), usd = usdOf(units, a);
-  closePanel(); txPill("run", `Sending ${what}`, `to ${who}`);
+  P.step = "sending"; P.sig = null; P.out = null; P.broadcast = false; motionStart(P, STEPS(NETS[net]));
+  const prev = txEvents.sent; txEvents.sent = (id) => { prev?.(id); P.broadcast = true; P.sig = P.sig || id; if (S.panel === P && P.step === "sending") patchPanel(); };
+  renderPanel();
+  const here = () => S.panel === P;
   try {
     S.lastTx = Date.now(); const e = await eng(); const sig = await e.send(a, to, engAmt(P, a, units), { speed: P.speed, tag: P.tag || null }); S.lastTx = Date.now();
+    P.sig = typeof sig === "string" ? sig : P.sig; P.broadcast = true; motionEnd(P);
     await rememberDest(to); await countSpend(usd); await logActivity({ t: "send", a, n: units, to, sig: typeof sig === "string" ? sig : null });
     if (S.bal && S.net === net && !isTokA(a)) { const k = a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - units), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; render(); }
-    haptic("success"); if (S.sentNotify !== false) notifyHere(`Sent ${what} to ${who}`); txPill("ok", `Sent ${what}`, `to ${who}`, typeof sig === "string" && NETS[net].explorer ? NETS[net].explorer("tx", sig) : null, A(a).unit);
+    haptic("success"); if (S.sentNotify !== false) notifyHere(`Sent ${what} to ${who}`);
+    P.step = "done"; P.doneAt = Date.now();
+    if (here()) renderPanel(); else txPill("ok", `Sent ${what}`, `to ${who}`, typeof sig === "string" && NETS[net].explorer ? NETS[net].explorer("tx", sig) : null, A(a).unit);
     refresh().then(() => { loadActivity(); loadAll(); });
-  } catch (err) { console.warn(err); txPill(null); toast(errText(err), "err"); }
+  } catch (err) {
+    console.warn(err); txEvents.sent = null; P.mo = null;
+    const unknown = String(err?.message) === "UNCONFIRMED";
+    P.step = unknown ? "unknown" : P.broadcast ? "failed" : "declined"; P.err = errText(err);
+    if (here()) renderPanel(); else { txPill(null); toast(P.err, unknown ? "warn" : "err"); }
+    if (P.broadcast) refresh().then(() => { loadActivity(); loadAll(); });
+  }
+}
+/** One diamond for every outcome (Astra's sharp outline): a clock while it travels or is unknown, a check once
+ *  confirmed, a cross when it was declined or failed. */
+function outcomeArt(kind) {
+  const ic = kind === "ok" ? `<path d="M99 120l13 13 30-30"/>` : kind === "x" ? `<path d="M106 106l28 28M134 106l-28 28"/>` : `<circle cx="120" cy="120" r="15"/><path d="M120 111v10l7 5"/>`;
+  return `<svg class="pr-seal" viewBox="0 0 240 240" aria-hidden="true"><g class="pr-echo">${[1.085, 1, 0.9].map((k, i) => `<path opacity="${[0.14, 0.32, 0.23][i]}" d="${SEAL_D}" transform="translate(120 120) scale(${k}) translate(-120 -120)"/>`).join("")}</g><path class="pr-trace" d="${SEAL_D}"/><g class="pr-icon">${ic}</g></svg>`;
+}
+function sendStatusView(P) {
+  const a = P.asset, N = NETS[S.net], to = P.to.trim(), nm = bookName(to), who = nm ? esc(nm) : `<span class="mono">${esc(short(to))}</span>`, what = `${mask(amt(P.sent, a))} ${A(a).unit}`;
+  const foot = (btns) => `<div class="pfoot ${btns.length > 1 ? "two " : ""}snd-foot pr-acts">${btns.join("")}</div>`;
+  if (P.step === "receipt") {
+    const e = ENG, link = P.sig && !/^demo/.test(P.sig) && N.explorer ? N.explorer("tx", P.sig) : null, row = (k, v) => `<div class="rv-r"><span>${k}</span><b>${v}</b></div>`;
+    return `${phead("Receipt")}<div class="pr pr-rc"><div class="rc-amt">${assetCoin(a, "lg")}<b>${what}</b><small class="ok-dot">Confirmed</small></div>
+      <div class="rv-card">${row("From", esc(curAcct().name))}${row("To", nm ? esc(nm) : `<span class="mono">${esc(short(to))}</span>`)}${row("Network", esc(nname(N)))}${row("Network fee", esc(e?.feeText?.() || ""))}</div></div>
+      ${foot([link ? `<a class="btn xl ghost" href="${esc(link)}" target="_blank" rel="noopener">View transaction</a>` : `<button class="btn xl ghost" data-act="close">Done</button>`])}`;
+  }
+  const st = {
+    sending: ["clock", P.broadcast ? "Transfer submitted" : "Sending", P.broadcast ? `Waiting for confirmation on ${esc(nname(N))}.` : "Signing on this device.", [`<button class="btn xl ghost" data-act="snd-activity">View activity</button>`]],
+    done: ["ok", "Transfer confirmed", `${what} · ${who}`, [`<button class="btn xl ghost" data-act="snd-receipt">View receipt</button>`, `<button class="btn primary xl" data-act="close">Done</button>`]],
+    declined: ["x", "Transfer declined", "Nothing was sent. Check the details before trying again.", [`<button class="btn primary xl" data-act="snd-edit">Edit transfer</button>`]],
+    failed: ["x", "Transfer failed", "", [`<button class="btn primary xl" data-act="snd-edit">Edit transfer</button>`]],
+    unknown: ["clock", "Checking status", "This transfer may still go through. Don't send it again.", [`<button class="btn primary xl" data-act="snd-activity">View activity</button>`]],
+  }[P.step];
+  const why = (P.step === "declined" || P.step === "failed") && P.err ? `<p class="pr-note pr-why">${esc(P.err)}</p>` : "";
+  const save = P.step === "done" && !nm ? `<div class="book-save"><input data-bookname placeholder="Name this address (optional)" maxlength="24" autocomplete="off"/><button class="btn sm" data-act="book-save">Save</button></div>` : "";
+  return `${phead("Send")}<div class="pr pr-${st[0]}"><div class="pr-art">${outcomeArt(st[0])}</div><div class="pr-copy"><h2 class="pr-title">${st[1]}</h2>${st[2] ? `<p class="pr-what">${st[2]}</p>` : ""}${why}${save}</div></div>${foot(st[3])}`;
 }
 
 /** The small confirmation after a send: Ecrin's diamond turns while it travels, then fills with a check. */
@@ -5399,6 +5455,10 @@ document.addEventListener("input", (e) => {
   // A button that needs a field filled in stays greyed out until something is typed or pasted there
   for (const b of document.querySelectorAll("#panel button[data-need]")) { const f = document.querySelector(`#panel ${b.dataset.need}`); if (f) b.disabled = !f.value.trim(); }
   const t = e.target;
+  if (t.matches("[data-who-q]")) { const q = t.value.trim().toLowerCase(); let n = 0;
+    document.querySelectorAll("#panel [data-q]").forEach((r) => { const on = !q || r.dataset.q.includes(q); r.hidden = !on; if (on) n++; });
+    document.querySelectorAll("#panel .who-h").forEach((h) => { const l = h.nextElementSibling; h.hidden = !!l && ![...l.querySelectorAll("[data-q]")].some((r) => !r.hidden); });
+    const none = document.querySelector("#panel .who-none"); if (none) none.hidden = n > 0; return; }
   if (t.matches("[data-ae-name]") && S.panel?.p === "acctEdit") { S.panel.draft.name = t.value; patchPanel(); return; }
   if (t.matches("[data-iw]")) { const P = S.panel; P.iw ||= []; const i = Number(t.dataset.iw), parts = t.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (parts.length > 1) return iwFill([...P.iw.slice(0, i), ...parts].join(" "));
@@ -6076,7 +6136,7 @@ async function swapNow() {
 function swapView() {
   // Jupiter has markets on mainnet only.
   if (!isMain()) return `${phead("Swap")}<div class="cv sw-cv"><div class="sw-demo" aria-hidden="true"><span>${coin("solm")}<b>SOL</b></span><i>${I.arrow}</i><span>${coin("usdc")}<b>USDC</b></span></div><h2>Swaps run on Mainnet</h2><p class="sub">Swaps go through Jupiter on Solana mainnet, which has no test version.</p></div>
-    <div class="pfoot"><button class="btn primary xl" data-act="net-mode" data-v="main">Switch to Mainnet</button><p class="sw-fine">Testnet coins have no value, so there is nothing to swap them for. You can switch back in Settings → Networks.</p></div>`;
+    <div class="pfoot two"><button class="btn xl ghost" data-act="close">Stay on Testnet</button><button class="btn primary xl" data-act="net-mode" data-v="main">Switch to Mainnet</button></div><div class="pfoot sw-f"><p class="sw-fine">Testnet coins have no value, so there is nothing to swap them for. You can switch back in Settings → Networks.</p></div>`;
   const P = S.panel, N = NETS[SWAP_NET], coins = swapCoins();
   swapStatus();
   P.from ||= coins[0]; P.to ||= coins[1];
@@ -6740,7 +6800,7 @@ function bridgeQuoteSoon(ms = 450, quiet = false) {
 const brSecs = (s) => (!s ? "" : s < 90 ? `about ${Math.max(5, Math.round(s / 5) * 5)} seconds` : `about ${Math.round(s / 60)} minutes`);
 function bridgeView() {
   if (!isMain()) return `${phead("Swap")}<div class="cv sw-cv"><div class="sw-demo" aria-hidden="true"><span>${coin("solm")}<b>SOL</b></span><i>${I.arrow}</i><span>${coin("usdc")}<b>USDC</b></span></div><h2>Swaps run on Mainnet</h2><p class="sub">Swap any coin you hold, even across networks, in one step. Swaps move real coins, so they only run on Mainnet.</p></div>
-    <div class="pfoot"><button class="btn primary xl" data-act="net-mode" data-v="main">Switch to Mainnet</button><p class="sw-fine">Testnet coins have no value, so there is nothing to swap them for. You can switch back in Settings → Networks.</p></div>`;
+    <div class="pfoot two"><button class="btn xl ghost" data-act="close">Stay on Testnet</button><button class="btn primary xl" data-act="net-mode" data-v="main">Switch to Mainnet</button></div><div class="pfoot sw-f"><p class="sw-fine">Testnet coins have no value, so there is nothing to swap them for. You can switch back in Settings → Networks.</p></div>`;
   const P = S.panel; bridgeStatus();
   const all = brAssets(), usdOf = (id) => brHeld(id) * (brPx(id) || 0);
   if (!all.includes(P.fa)) P.fa = [...all].sort((a, b) => usdOf(b) - usdOf(a) || all.indexOf(a) - all.indexOf(b))[0];

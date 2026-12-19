@@ -35,7 +35,16 @@
   </div><div class="wrap below"><a href="#story">${ic('down')}${T('Discover the Safe','Découvrir le Safe')}</a><span>${T('You hold the keys','Vous gardez vos clés')}</span></div></section>
   <section class="night" id="story"><div class="film"><div class="wrap duo cut">
   <div class="copy">
-@@ -518,32 +508,17 @@
+@@ -468,6 +458,8 @@
+  const strip=host.querySelector('.strip')
+  const panes=[...strip.children]
+  const target=tab
++ // The handset holds its pose independently of the screen fade.
++ host.dataset.pose=['front','left','right'][target]
+  function select(){
+   panes.forEach((pane,i)=>pane.hidden=i!==target)
+   host.dataset.current=target
+@@ -518,32 +510,17 @@
   const host=$('phone')
   if(!host.children.length){
    host.innerHTML=device('<span class="strip"></span>')
@@ -75,7 +84,7 @@
    }
 --- a/app/site/style.css
 +++ b/app/site/style.css
-@@ -297,25 +297,14 @@
+@@ -297,25 +297,26 @@
  .sequence .copy,.sequence .phones,.sequence #clock{animation:none}
  #time .pin{position:relative;isolation:isolate}
  #time .pin:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse closest-side at 73% 50%,#19347e,transparent)}
@@ -102,6 +111,18 @@
 -.walletDock{position:absolute;inset:auto 0 5.3cqw;height:12.6cqw;background-color:#081241;background-size:125.9542% auto;background-position:center -258.2cqw;background-repeat:no-repeat}
 -.pane:first-child .viewport{bottom:17.8cqw}
 +.displayMask .capture{display:block;width:100%;height:100%;object-fit:contain}
++/* Rotate around the centre without moving the phone or its layout box. */
++#wallet #phone{transform-origin:50% 50%;transition:none}
++@media (prefers-reduced-motion:no-preference){
++ #wallet #phone{
++  --yaw:0deg;--edge:0px;
++  transform:perspective(2100px) rotateY(var(--yaw));
++  box-shadow:0 0 0 1px #3a4052,var(--edge) 0 0 #aeb5c5,calc(var(--edge) * 1.5) 0 0 #50576a,0 9px 16px -5px #07103028,0 30px 64px -20px #0d215d61;
++  transition:transform 1.25s cubic-bezier(.42,0,.2,1),box-shadow 1.25s cubic-bezier(.42,0,.2,1)
++ }
++ #wallet #phone[data-pose="left"]{--yaw:-17deg;--edge:3px}
++ #wallet #phone[data-pose="right"]{--yaw:17deg;--edge:-3px}
++}
  #wallet .switch:before{transition:transform .59s cubic-bezier(.3,0,.15,1)}
  #wallet .switch button{transition:color .55s ease}
  #time .switch{display:inline-grid;grid-template-columns:repeat(3,1fr);position:relative;isolation:isolate;gap:0}

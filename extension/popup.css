@@ -6568,3 +6568,5 @@ html:root[data-theme] #panel .pfoot.snd-foot:not(#z) { bottom: 0 !important; }
 /* Fees that arrive later fill a space already kept for them: nothing below moves */
 #panel .fee-row .fr-v { min-width: 7.5em; text-align: right; }
 #panel .fee-row .fr-v b, #panel .fee-row .fr-v small { display: block; min-height: 1.25em; }
+/* Empty wallet in a narrow side panel (320 pt): both buttons keep their label on one line */
+@media (max-width: 340px) { html:root[data-theme] .home .addm .am-b .btn:not(#z) { font-size: 13.5px; gap: 5px; padding: 0 8px; } }

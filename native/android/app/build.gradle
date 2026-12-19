@@ -7,8 +7,8 @@ android {
         applicationId "app.ecrinprotocol.wallet"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 3146
-        versionName "0.30.146"
+        versionCode 3147
+        versionName "0.30.147"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

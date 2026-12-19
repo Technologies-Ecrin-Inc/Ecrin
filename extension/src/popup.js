@@ -1692,7 +1692,7 @@ function homeView() {
       ${short ? "" : chipEl}
       ${(S.accts || DEF_ACCTS).length > 1 ? `<div class="acc-dots" aria-label="Account ${(S.accts || DEF_ACCTS).findIndex((a) => a.id === S.sel) + 1} of ${(S.accts || DEF_ACCTS).length}. Swipe the balance to change">${(S.accts || DEF_ACCTS).slice(0, 8).map((a) => `<i class="${a.id === S.sel ? "on" : ""}"></i>`).join("")}</div>` : ""}
     </section>
-    ${isEmpty(w) ? addMoney() : `<section class="wsplit" style="--s:${pct}%">
+    ${isEmpty(w) ? "" : `<section class="wsplit" style="--s:${pct}%">
       <button class="sp-w" data-act="panel" data-p="assets"><span>Wallet</span><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.chq)))}</b></button>
       <button class="sp-s" data-act="panel" data-p="vault"><span>${I.lock}Safe</span><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></button>
       <i class="sp-bar"><i></i></i>
@@ -1700,6 +1700,7 @@ function homeView() {
     <nav class="acts">
       ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
+    ${isEmpty(w) ? addMoney() : ""}
     ${short ? chipEl : ""}
     ${backupCard()}${homeFlight()}
     ${stakedCard()}

@@ -39,13 +39,20 @@ contract EcrinSafe {
     uint64 public constant MAX_INACTIVITY = 5 * 365 * DAY;
     uint64 public constant MIN_CLAIM_DELAY = 90 * DAY;
     uint64 public constant MAX_CLAIM_DELAY = 365 * DAY;
+    /// Commitments (SetCommit, value = all the switches wanted): each can be added at once, none can ever be removed.
+    uint8 public constant COMMIT_TRUSTED_WAITS = 1; // trusted sends always wait; turning that off is refused
+    uint8 public constant COMMIT_NO_SHORTER_DELAY = 2; // the withdrawal and rule delays can only go up
+    uint8 public constant COMMIT_NO_HIGHER_LIMIT = 4; // daily limits (the Safe's and every token's) can only go down
+    uint8 public constant COMMIT_GUARDIAN_LOOSENS = 8; // anything looser also needs the guardian's approval
+    uint8 public constant COMMIT_BETTING_WARNING = 16; // for the wallet: warn before sending to betting sites
+    mapping(uint256 => mapping(uint32 => bool)) private loosenOk;
     /// How long a watcher must have held the role before they can switch the rescue key off.
     uint64 public constant WATCHER_TENURE = 30 * DAY;
 
     /// The order matches v1 for the first nine, so the numbers the app sends keep their meaning.
     /// SetWatcher: addr = the watcher (0 = none). SetHeir: addr = the heir (0 = none), value = inactivity period in
     /// seconds + (claim delay in seconds << 64). SetRescueKey: value = the fingerprint of the first key (0 = none).
-    enum Kind { SetWithdrawDelay, SetRuleDelay, SetDailyLimit, SetLockedUntil, SetGuardian, AddTrusted, RemoveTrusted, SetTrustedWaits, SetNoExit, SetWatcher, SetHeir, SetRescueKey }
+    enum Kind { SetWithdrawDelay, SetRuleDelay, SetDailyLimit, SetLockedUntil, SetGuardian, AddTrusted, RemoveTrusted, SetTrustedWaits, SetNoExit, SetWatcher, SetHeir, SetRescueKey, SetCommit }
     enum Preset { Gentle, Strong, Locked, LockedNoExit }
     /// What a rescue-key signature asks for.
     enum Rescue { None, Move, Cancel }
@@ -70,6 +77,7 @@ contract EcrinSafe {
         PendingChange[] changes;
         bool trustedWaits;
         bool noExit;
+        uint8 commits; // one-way switches (COMMIT_*): once on, never off for this Safe
     }
 
     struct TokenVault {
@@ -145,6 +153,8 @@ contract EcrinSafe {
     error NotPauser();
     error TrustedWaits();
     error NoExit();
+    error Committed();
+    error NeedsGuardian();
     error NotFeeTo();
     error StakingOff();
     error NotWatcher();
@@ -179,6 +189,7 @@ contract EcrinSafe {
     event StakingFee(address indexed owner, uint256 requestId, uint256 reward, uint256 fee);
     event FeesCollected(address indexed to, uint256 amount);
     event FeeToChanged(address feeTo);
+    event LooseningApproved(address indexed owner, uint32 id);
     event PauserChanged(address pauser);
     // v2
     event SafeOwner(uint256 indexed safe, address indexed owner);
@@ -382,6 +393,10 @@ contract EcrinSafe {
         PendingChange memory c = v.changes[i];
         _live(id, cid);
         if (block.timestamp < c.readyAt) revert TooEarly();
+        // Adding a protection (watcher, heir, rescue key) never needs the guardian; anything looser does, when committed.
+        if (v.commits & COMMIT_GUARDIAN_LOOSENS != 0 && c.change.kind != Kind.SetWatcher && c.change.kind != Kind.SetHeir
+            && c.change.kind != Kind.SetRescueKey && !loosenOk[id][cid]) revert NeedsGuardian();
+        _checkCommits(v, c.change);
         _removeC(v.changes, i);
         _apply(id, v, owner, c.change);
     }
@@ -404,6 +419,15 @@ contract EcrinSafe {
     function guardianApproveChange(address owner, uint32 cid) external {
         (uint256 id, Vault storage v) = _safe(owner);
         _guardianOnly(v);
+        // Committed to "the guardian approves any loosening": the approval adds to the rule delay, never skips it. Only
+        // ids already given out can be approved, so the guardian can't sign for a change nobody has asked for yet.
+        if (v.commits & COMMIT_GUARDIAN_LOOSENS != 0) {
+            if (cid >= v.nextId) revert NotFound();
+            _live(id, cid);
+            loosenOk[id][cid] = true;
+            emit LooseningApproved(owner, cid);
+            return;
+        }
         uint256 i = _findC(v.changes, cid);
         PendingChange memory c = v.changes[i];
         _live(id, cid);
@@ -497,6 +521,7 @@ contract EcrinSafe {
             emit TokenLimitApplied(msg.sender, token, limit);
             return 0;
         }
+        if (v.commits & COMMIT_NO_HIGHER_LIMIT != 0) revert Committed();
         _notRescuing(id);
         _sweep(id, token);
         if (t.changes.length >= MAX_PENDING_CHANGES) revert TooManyPending();
@@ -514,12 +539,14 @@ contract EcrinSafe {
     }
 
     function applyTokenChange(address owner, address token, uint32 cid) external {
-        (uint256 id, ) = _safe(owner);
+        (uint256 id, Vault storage v) = _safe(owner);
         TokenVault storage t = tokenVaults[id][token];
         uint256 i = _findC(t.changes, cid);
         PendingChange memory c = t.changes[i];
         _live(id, cid);
         if (block.timestamp < c.readyAt) revert TooEarly();
+        if (v.commits & COMMIT_GUARDIAN_LOOSENS != 0 && !loosenOk[id][cid]) revert NeedsGuardian();
+        if (v.commits & COMMIT_NO_HIGHER_LIMIT != 0 && !_limitStricter(t.dailyLimit, c.change.value)) revert Committed();
         _removeC(t.changes, i);
         t.dailyLimit = c.change.value;
         emit TokenLimitApplied(owner, token, c.change.value);
@@ -756,6 +783,9 @@ contract EcrinSafe {
             v.trusted, v.withdrawals, v.changes);
     }
 
+    /// The Safe's commitments (COMMIT_* switches that are on).
+    function commitsOf(address owner) external view returns (uint8) { return vaults[safeOf[owner]].commits; }
+
     function getStrict(address owner) external view returns (bool trustedWaits, bool noExit) {
         (, Vault storage v) = _safe(owner);
         return (v.trustedWaits, v.noExit);
@@ -788,6 +818,7 @@ contract EcrinSafe {
         if (c.kind == Kind.RemoveTrusted) return true;
         if (c.kind == Kind.SetTrustedWaits) return c.value == 1 || !v.trustedWaits;
         if (c.kind == Kind.SetNoExit) return c.value == 1 || !v.noExit;
+        if (c.kind == Kind.SetCommit) return true; // _checkChange refuses anything that drops a switch
         // Every watcher change waits, the first one included: a watcher can cancel a rescue, so a thief with the wallet
         // key who could name themselves at once would block the owner's rescue. A rescue request voids a waiting one.
         if (c.kind == Kind.SetWatcher) return c.addr == address(0) && r.watcher == address(0);
@@ -876,6 +907,7 @@ contract EcrinSafe {
         if (clean) {
             delete v.trusted;
             v.guardian = address(0);
+            v.commits = 0;
             r.watcher = address(0);
             r.heir = address(0);
             r.inactivity = 0;
@@ -929,6 +961,10 @@ contract EcrinSafe {
             if (v.trusted.length >= MAX_TRUSTED) revert TooManyTrusted();
         } else if (c.kind == Kind.RemoveTrusted) { if (!_isTrusted(v, c.addr)) revert NotFound(); }
         else if (c.kind == Kind.SetTrustedWaits || c.kind == Kind.SetNoExit) { if (c.value > 1) revert InvalidValue(); }
+        else if (c.kind == Kind.SetCommit) {
+            if (c.value > 31 || uint8(c.value) & v.commits != v.commits) revert Committed();
+            if (c.value & COMMIT_GUARDIAN_LOOSENS != 0 && v.guardian == address(0)) revert NoGuardian();
+        }
         else if (c.kind == Kind.SetWatcher) { if (c.addr == owner || c.addr == address(this) || c.value != 0) revert InvalidValue(); }
         else if (c.kind == Kind.SetHeir) {
             if (c.addr == address(0)) { if (c.value != 0) revert InvalidValue(); }
@@ -940,6 +976,19 @@ contract EcrinSafe {
                 if (claimDelay < MIN_CLAIM_DELAY || claimDelay > MAX_CLAIM_DELAY) revert InvalidValue();
             }
         } else if (c.kind == Kind.SetRescueKey) { if (c.addr != address(0)) revert InvalidValue(); }
+        _checkCommits(v, c);
+    }
+
+    /// Commitments already on: what they promise never comes undone, whatever the delay. Checked when a change is asked
+    /// for and again when it applies, so a change queued before a commitment can't slip through after it.
+    function _checkCommits(Vault storage v, Change memory c) private view {
+        uint8 k = v.commits;
+        if (k & COMMIT_TRUSTED_WAITS != 0 && c.kind == Kind.SetTrustedWaits && c.value == 0) revert Committed();
+        if (k & COMMIT_NO_SHORTER_DELAY != 0 && ((c.kind == Kind.SetWithdrawDelay && c.value < v.withdrawDelay)
+            || (c.kind == Kind.SetRuleDelay && c.value < v.ruleDelay))) revert Committed();
+        if (k & COMMIT_NO_HIGHER_LIMIT != 0 && c.kind == Kind.SetDailyLimit && !_limitStricter(v.dailyLimit, c.value)) revert Committed();
+        // The guardian can be replaced (with their approval) but not removed, or nothing could ever loosen again.
+        if (k & COMMIT_GUARDIAN_LOOSENS != 0 && c.kind == Kind.SetGuardian && c.addr == address(0)) revert Committed();
     }
 
     function _delay(uint256 s) private pure returns (uint64) {
@@ -956,6 +1005,7 @@ contract EcrinSafe {
         else if (c.kind == Kind.SetGuardian) v.guardian = c.addr;
         else if (c.kind == Kind.SetTrustedWaits) v.trustedWaits = c.value == 1;
         else if (c.kind == Kind.SetNoExit) v.noExit = c.value == 1;
+        else if (c.kind == Kind.SetCommit) { v.commits = uint8(c.value); if (c.value & COMMIT_TRUSTED_WAITS != 0) v.trustedWaits = true; }
         else if (c.kind == Kind.SetWatcher) { r.watcher = c.addr; r.watcherSince = uint64(block.timestamp); }
         else if (c.kind == Kind.SetHeir) {
             r.heir = c.addr;

@@ -929,3 +929,18 @@ Object.assign(FR, { "You've never sent to this address from Ecrin. Check the fir
 FR_RE.unshift([/^(.+) \+ network fee$/, "$1 + frais de réseau"]);
 // Protecting a stablecoin: the issuer's freeze note.
 FR_RE.unshift([/^(Circle|Tether) can freeze (USDC|USDT) at any address, your Safe included\.$/, "$1 peut geler des $2 à n'importe quelle adresse, votre Safe compris."]);
+// Commitments (Safe v2): one-way switches.
+Object.assign(FR, { "Commitments": "Engagements", "Trusted sends always wait": "Les envois de confiance attendent toujours",
+  "Your trusted addresses lose their instant send for good. Everything leaving waits for your withdrawal delay.": "Vos adresses de confiance perdent leur envoi immédiat pour de bon. Tout ce qui sort attend votre délai de retrait.",
+  "No shorter delays": "Jamais de délais plus courts", "Your withdrawal delay and rule delay can only go up.": "Votre délai de retrait et votre délai des règles ne peuvent qu'augmenter.",
+  "No higher daily limits": "Jamais de limites quotidiennes plus hautes", "Your daily limits, for every coin, can only go down.": "Vos limites quotidiennes, pour chaque crypto, ne peuvent que baisser.",
+  "My guardian approves any loosening": "Mon gardien approuve tout assouplissement",
+  "Anything looser also needs your guardian's approval, on top of the wait. Your guardian can be replaced with their approval, never removed.": "Tout assouplissement demande aussi l'accord de votre gardien, en plus de l'attente. Votre gardien peut être remplacé avec son accord, jamais retiré.",
+  "Betting-site warning, for good": "Alerte sites de paris, pour de bon", "Ecrin always warns you before a betting site connects. The warning can't be switched off.": "Ecrin vous avertit toujours avant qu'un site de paris se connecte. L'alerte ne peut pas être désactivée.",
+  "Promises to yourself that can't be undone, for when you want protection from your own urges. Turning one on applies now. Nothing turns it off: not you, not Ecrin, not after any delay.": "Des promesses à vous-même qui ne peuvent pas être défaites, pour vous protéger de vos propres impulsions. En activer une s'applique tout de suite. Rien ne la désactive : ni vous, ni Ecrin, ni aucun délai.",
+  "On for good": "Activé pour de bon", "Turn on for good": "Activer pour de bon", "Add a guardian first.": "Ajoutez d'abord un gardien.",
+  "On for good: a commitment": "Activé pour de bon : un engagement", "On for good: a commitment on your Safe": "Activé pour de bon : un engagement sur votre Safe",
+  "This can never be undone: not by you, not by Ecrin, not after any delay. It applies now, on every network where your Safe has commitments.": "Ceci ne peut jamais être défait : ni par vous, ni par Ecrin, ni après aucun délai. Ça s'applique tout de suite, sur chaque réseau où votre Safe a des engagements.",
+  "A commitment on this Safe rules that out, for good.": "Un engagement sur ce Safe l'interdit, pour de bon.", "Your guardian must approve this change first.": "Votre gardien doit d'abord approuver ce changement." });
+FR_RE.unshift([/^(\d+) on$/, "$1 activés"]);
+FR_RE.unshift([/^On (.+)\. If your heir ever takes over your Safe, it starts without them\.$/, "Sur $1. Si votre héritier reprend un jour votre Safe, il repart sans eux."]);

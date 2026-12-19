@@ -16,6 +16,8 @@ export const ABI_V2 = [
   "function rescueDigest(address owner, uint8 action, address to, bytes32 next) view returns (bytes32)",
   "function rescue(address owner, uint8 action, address to, bytes32 next, bytes32 seed, bytes32[67] sig)",
   "function finishRescue(address owner)",
+  // commitments (one-way switches); Safe v2 contracts deployed before them answer with an error, read as none
+  "function commitsOf(address owner) view returns (uint8)", "error Committed()", "error NeedsGuardian()",
   "event ChangeQueued(address indexed owner, uint32 id, uint8 kind, uint256 value, address addr, uint64 readyAt)",
   "event SafeMoved(uint256 indexed safe, address indexed from, address indexed to, bool clean)",
   "event ChangeApplied(address indexed owner, uint8 kind, uint256 value, address addr)",
@@ -60,10 +62,10 @@ const ERC20 = ["function balanceOf(address) view returns (uint256)", "function a
 const LIDO_WST = ["function getStETHByWstETH(uint256) view returns (uint256)"];
 const LIDO_QUEUE = ["function getWithdrawalStatus(uint256[] ids) view returns ((uint256 amountOfStETH, uint256 amountOfShares, address owner, uint256 timestamp, bool isFinalized, bool isClaimed)[])"];
 // The order of EcrinSafe.sol's Kind enum. v1 contracts stop at RemoveTrusted; the rest are Safe v2's.
-const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted", "SetTrustedWaits", "SetNoExit", "SetWatcher", "SetHeir", "SetRescueKey"];
+const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted", "SetTrustedWaits", "SetNoExit", "SetWatcher", "SetHeir", "SetRescueKey", "SetCommit"];
 const PRESETS = { gentle: 0, strong: 1, locked: 2 };
 const GWEI = 1_000_000_000n;
-const EXTRA_ERRORS = { StakingOff: "Staking isn't available on this network.", VaultExists: "This wallet already has a Safe.", TransferFailed: "The destination refused the transfer.", Reentered: "That call was refused." };
+const EXTRA_ERRORS = { Committed: "A commitment on this Safe rules that out, for good.", NeedsGuardian: "Your guardian must approve this change first.", StakingOff: "Staking isn't available on this network.", VaultExists: "This wallet already has a Safe.", TransferFailed: "The destination refused the transfer.", Reentered: "That call was refused." };
 
 /** Turns a failed call into { code, message }. */
 export function explainEvmError(err, iface) {
@@ -241,6 +243,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
         watcher: addrOrNull(r.watcher), watcherSince: z(r.watcherSince), frozenUntil: z(r.frozenUntil), lastFreeze: z(r.lastFreeze),
         heir: addrOrNull(r.heir), inactivity: z(r.inactivity), claimDelay: z(r.claimDelay), lastActive: z(r.lastActive), claimReadyAt: z(r.claimReadyAt), claimVetoed: r.claimVetoed,
         rescueKey: BigInt(r.rescueKey) === 0n ? null : r.rescueKey, rescueNonce: Number(r.rescueNonce), rescueTo: addrOrNull(r.rescueTo), rescueReadyAt: z(r.rescueReadyAt), voidBelow: Number(r.voidBelow),
+        commits: Number(await contract.commitsOf(o).catch(() => 0n)),
       };
     },
     digest: async (owner, action, to, next) => contract.rescueDigest(H(owner), action, H(to), next),

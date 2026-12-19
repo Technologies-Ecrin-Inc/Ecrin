@@ -903,6 +903,15 @@ function choose({ icon = "", title, text = "", safe, go, fine = "" }) {
 const careP = (t) => `<p>${esc(trText(t, S.lang))}</p>`;
 // Late-night pause: between midnight and 6 AM, starting a withdrawal from the Safe first offers to sleep on it.
 const isLate = () => new Date().getHours() < 6;
+// Commitments (Safe v2): one-way switches written in the contract. Once on, nothing turns them off for that Safe.
+const COMMIT = { tw: 1, delay: 2, limit: 4, guardian: 8, bet: 16 };
+const COMMIT_LIST = [[1, "Trusted sends always wait", "Your trusted addresses lose their instant send for good. Everything leaving waits for your withdrawal delay."],
+  [2, "No shorter delays", "Your withdrawal delay and rule delay can only go up."],
+  [4, "No higher daily limits", "Your daily limits, for every coin, can only go down."],
+  [8, "My guardian approves any loosening", "Anything looser also needs your guardian's approval, on top of the wait. Your guardian can be replaced with their approval, never removed."],
+  [16, "Betting-site warning, for good", "Ecrin always warns you before a betting site connects. The warning can't be switched off."]];
+/** Is this commitment on for any of your Safes? */
+const committed = (bit) => openVaults().some((r) => ((r.v?.roles?.commits) || 0) & bit);
 // Betting sites: a short list of the big crypto casinos plus the words they use. Only checked when you turn the warning on.
 const BET_HOSTS = ["stake.com", "stake.us", "rollbit.com", "bc.game", "roobet.com", "shuffle.com", "gamdom.com", "duelbits.com", "bets.io", "sportsbet.io", "cloudbet.com", "bitstarz.com", "fortunejack.com", "bitcasino.io", "metaspins.com", "betfury.io", "betpanda.io", "wild.io", "lucky.io", "bustabit.com", "primedice.com", "winr.games"];
 const isBetting = (host) => { const h = String(host || "").toLowerCase().replace(/^www\./, ""); return BET_HOSTS.some((d) => h === d || h.endsWith("." + d)) || /casino|poker|slots?\b|roulette|blackjack|sportsbook|gambl|jackpot|plinko|(^|[.-])bet(s|ting|way|fair|365|online)?([.-]|$)/.test(h); };
@@ -3023,9 +3032,9 @@ function safetyView() {
     <div class="list-h"><b>Late-night pause</b><span>${G.late ? "On" : "Off"}</span></div>
     <p class="fine">Between midnight and 6 AM, starting a withdrawal from your Safe first asks if you'd rather sleep on it. You can always continue.</p>
     <span class="seg wide">${[[1, "On"], [0, "Off"]].map(([v, l]) => `<button data-act="guard" data-k="late" data-v="${v}" aria-pressed="${G.late === v}">${l}</button>`).join("")}</span>
-    <div class="list-h"><b>Betting-site warning</b><span>${G.bet ? "On" : "Off"}</span></div>
+    <div class="list-h"><b>Betting-site warning</b><span>${G.bet || committed(COMMIT.bet) ? "On" : "Off"}</span></div>
     <p class="fine">When a casino or betting site asks to connect, Ecrin suggests waiting 10 minutes first. You can always connect anyway.</p>
-    <span class="seg wide">${[[1, "On"], [0, "Off"]].map(([v, l]) => `<button data-act="guard" data-k="bet" data-v="${v}" aria-pressed="${G.bet === v}">${l}</button>`).join("")}</span>
+    ${committed(COMMIT.bet) ? `<p class="cm-on">${I.lock}<span>On for good: a commitment on your Safe</span></p>` : `<span class="seg wide">${[[1, "On"], [0, "Off"]].map(([v, l]) => `<button data-act="guard" data-k="bet" data-v="${v}" aria-pressed="${G.bet === v}">${l}</button>`).join("")}</span>`}
     <p class="fine pad">The limit and the pause protect this device. Your Safe's own rules protect your money even from someone who has your recovery phrase.</p>`;
 }
 
@@ -4725,6 +4734,12 @@ const actions = {
           if (!mo) throw new Error("Pick how long first.");
           jobs.push(["v2", { kind: "SetHeir", value: { heir: t, inactivity: mo * 30 * 86400, claimDelay: 90 * 86400 } }]); } }
       if (k === "strict") jobs.push(["strict", { kind: el.dataset.w === "tw" ? "SetTrustedWaits" : "SetNoExit", value: el.dataset.v === "1" }]);
+      if (k === "commit") {
+        const bit = Number(el.dataset.v), c = COMMIT_LIST.find((x) => x[0] === bit);
+        if (!c || !confirm(`${trText(c[1], S.lang)}\n\n${trText("This can never be undone: not by you, not by Ecrin, not after any delay. It applies now, on every network where your Safe has commitments.", S.lang)}`)) return;
+        // each network adds the switch to the ones it already has (the contract refuses anything that drops one)
+        jobs.push(["v2", async (e) => { const r = await e.roles.fetch(ACCT.evm.address); return { kind: "SetCommit", value: ((r?.commits) || 0) | bit }; }]);
+      }
       if (!jobs.length) throw new Error("Nothing to change.");
     } catch (e) { return toast(e.message, "err"); }
     await applyEverywhere(jobs);
@@ -4961,7 +4976,7 @@ const actions = {
   "swap-sol": async () => { await useNet(SWAP_NET); openPanel("swap", { jup: true }); const e = await eng(); S.panel.reserve = await e.reserve("native"); renderPanel(); },
   "ap-ok": async (el) => {
     const R = S.req; if (!R || R.busy) return;
-    if (R.kind === "connect" && S.guard.bet && isBetting(R.site?.host) && !(await betCheck(R.site.host))) return actions["ap-no"]();
+    if (R.kind === "connect" && (S.guard.bet || committed(COMMIT.bet)) && isBetting(R.site?.host) && !(await betCheck(R.site.host))) return actions["ap-no"]();
     if (S.upd?.must) { R.err = "A security update is required before you can sign. Update Ecrin Wallet first."; return render(); }
     R.busy = true; render();
     if (R.wc) { try { await wcOk(R); } catch (e) { R.busy = false; R.err = e?.shortMessage || e?.message || String(e); render(); } return; }
@@ -5985,7 +6000,7 @@ function approveView() {
   if (site.phish) banners.push(["bad", `<b>Known scam site.</b> ${esc(site.host)} is on a phishing list. Sites like this copy real apps to steal money. Ecrin strongly advises you to reject.`]);
   if (site.like) banners.push(["bad", site.like.kind === "chars" ? `<b>Look-alike address.</b> ${esc(site.host)} uses letters that imitate other letters, a common phishing trick.` : `<b>Look-alike site.</b> ${esc(site.host)} looks like <b>${esc(site.like.like)}</b>, but it isn't. Check the address bar carefully.`]);
   if (!site.https) banners.push(["warn", "This site isn't secure (no https). Anyone on your network could change what it shows you."]);
-  if (kind === "connect" && S.guard?.bet && isBetting(site.host)) banners.push(["warn", "This looks like a betting site. You asked Ecrin to warn you about these."]);
+  if (kind === "connect" && (S.guard?.bet || committed(COMMIT.bet)) && isBetting(site.host)) banners.push(["warn", "This looks like a betting site. You asked Ecrin to warn you about these."]);
   if (kind === "connect" && site.first && !site.phish && !site.like) banners.push(["note", "You haven't connected to this site before. Only connect to sites you trust."]);
   for (const d of pv?.danger || []) banners.push(["bad", esc(d)]);
   if (pv?.fail) banners.push(["warn", esc(pv.fail)]);
@@ -7549,7 +7564,7 @@ async function applyEverywhere(jobs) {
   for (const [f, change] of jobs) for (const r of targets.filter((r) => f === "all" || (f === "strict" ? !!r.v?.main?.strict : f === "v2" ? !!r.v?.v2 : famOf(r.k) === f))) {
     // each network through its own connection: never by switching the wallet's network, so leaving this screen (or
     // anything else switching networks meanwhile) can't send a change to the wrong network or stop it halfway
-    try { const e = r.k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }); await e.propose(typeof change === "function" ? change(e) : change); done++; } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
+    try { const e = r.k === S.net && ENG ? ENG : engine({ web3, ethers, acct: ACCT, net: r.k, dev: dev || {} }); await e.propose(typeof change === "function" ? await change(e) : change); done++; } catch (e) { fails.push(`${NETS[r.k].name}: ${errText(e)}`); }
   }
   void back; P.busy = false; P.edit = null;
   if (fails.length) toast(fails[0], "err"); else toast(done ? `Done on ${done} network${done > 1 ? "s" : ""}. Stricter rules apply now; looser ones wait.` : "Open your Safe first.", done ? "win" : "err");
@@ -7795,9 +7810,13 @@ function rulesView() {
       strict: ["Strict options", `${intro(`For when you want no shortcut at all. Turning one on applies now. Turning it off waits ${delay(m.ruleDelay)}, and never before a freeze ends.`)}
         ${[["tw", "trustedWaits", "Trusted sends also wait", "Your trusted addresses lose their instant send. Everything leaving waits for your withdrawal delay."],
            ["nx", "noExit", "No emergency exit", "Your guardian can't release anything early. During a freeze, nothing leaves before its date, whoever asks."]].map(([w, key, t, d]) => {
-          const on = stOn(key);
-          return `<div class="ap-card st-opt"><b>${t}</b><p class="sub">${d}</p><button class="btn ${on ? "" : "primary"}" data-act="rule-set" data-k="strict" data-w="${w}" data-v="${on ? "0" : "1"}">${on ? "Turn off (waits)" : "Turn on"}</button></div>`; }).join("")}
+          const on = stOn(key), forGood = w === "tw" && committed(COMMIT.tw);
+          return `<div class="ap-card st-opt"><b>${t}</b><p class="sub">${d}</p>${forGood ? `<p class="cm-on">${I.lock}<span>On for good: a commitment</span></p>` : `<button class="btn ${on ? "" : "primary"}" data-act="rule-set" data-k="strict" data-w="${w}" data-v="${on ? "0" : "1"}">${on ? "Turn off (waits)" : "Turn on"}</button>`}</div>`; }).join("")}
         <p class="fine">On ${sv.map((r) => NETS[r.k].name).join(", ")}. Safes opened before these options existed keep their current rules.</p>`],
+      commit: ["Commitments", `${intro("Promises to yourself that can't be undone, for when you want protection from your own urges. Turning one on applies now. Nothing turns it off: not you, not Ecrin, not after any delay.")}
+        ${COMMIT_LIST.map(([b, t, d]) => { const on = committed(b), noG = b === COMMIT.guardian && !v2s.some((r) => r.v.main?.guardian);
+          return `<div class="ap-card st-opt"><b>${t}</b><p class="sub">${d}</p>${on ? `<p class="cm-on">${I.lock}<span>On for good</span></p>` : noG ? `<p class="fine">Add a guardian first.</p>` : `<button class="btn primary" data-act="rule-set" data-k="commit" data-v="${b}">Turn on for good</button>`}</div>`; }).join("")}
+        <p class="fine">On ${v2s.map((r) => NETS[r.k].name).join(", ")}. If your heir ever takes over your Safe, it starts without them.</p>`],
       freeze: ["Freeze your Safe", `${intro("For when something feels wrong: until the date you pick, nothing leaves your Safe on any network, including withdrawals already waiting. You can still cancel, and your guardian can still release an emergency. A freeze can't be ended early.")}
         <div class="presets p3">${[[1, "24 hours"], [7, "7 days"], [30, "30 days"]].map(([d, l]) => `<button class="preset" data-act="rule-set" data-k="freeze" data-v="${d}"><b>${l}</b><small>until ${new Date((now() + d * 86400) * 1000).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { day: "numeric", month: "short" })}</small></button>`).join("")}</div>`],
     }[P.edit];
@@ -7820,6 +7839,7 @@ function rulesView() {
       <button class="srow" data-act="rule-open" data-k="rescue"><span>${I.key}<span class="rk-t">Rescue key <i class="qr-badge">Quantum-ready</i></span></span><span class="sv">${RL?.rescueKey ? "Set" : "Set up"} ${I.arrow}</span></button>
       ${row("watcher", I.eye, "Watcher", RL?.watcher ? short(String(RL.watcher)) : "Add")}
       ${row("heir", I.users, "Lost access protection", RL?.heir ? months(RL.inactivity) : "Set up")}
+      ${row("commit", I.lock, "Commitments", (() => { const n = COMMIT_LIST.filter(([b]) => committed(b)).length; return n ? `${n} on` : "None"; })())}
     </div>
     ${RL?.rescueKey && !RL?.watcher ? `<p class="fine rk-nudge">${I.warn} If someone finds your rescue key, nobody can stop them. Add a watcher.</p>` : ""}` : ""}
     ${pending.length ? `<div class="list-h"><b>Waiting changes</b><span>cancel any time</span></div><section class="list">${(() => {

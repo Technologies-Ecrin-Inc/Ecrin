@@ -883,3 +883,13 @@ FR_RE.unshift([/^Ready to release in (.+)$/, "Prêt à libérer dans $1"]);
 
 // Home's withdrawal banner: nothing leaves until you release it (the shared-key Safe keeps "leaves").
 Object.assign(FR, { "ready in": "prêt dans", "ready to release": "prêt à libérer" });
+
+// Account avatars and the Edit account page (Astra's set).
+Object.assign(FR, {
+  "Edit account": "Modifier le compte", "Account name": "Nom du compte", "Logo": "Logo", "Colour": "Couleur", "Current logo": "Logo actuel", "Fixed": "Fixe",
+  "Ecrin": "Ecrin", "Diamond": "Losange", "Circle": "Cercle", "Square": "Carré", "Triangle": "Triangle", "Hexagon": "Hexagone", "Double diamond": "Double losange",
+  "Orbit": "Orbite", "Cross": "Croix", "Initial": "Initiale",
+  "Ecrin blue": "Bleu Ecrin", "Slate": "Ardoise", "Sage": "Sauge", "Sand": "Sable", "Rose": "Rose", "Iris": "Iris",
+  "Move up": "Monter", "Move down": "Descendre", "This account isn't here anymore.": "Ce compte n'est plus là.",
+});
+FR_RE.unshift([/^Edit (.+)$/, "Modifier $1"]);

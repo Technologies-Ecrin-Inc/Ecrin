@@ -6368,3 +6368,43 @@ html:root[data-theme="light"] .bs3-orbit i { background: conic-gradient(from 0de
   :root[data-theme] .aura, :root[data-theme] .aura::before, :root[data-theme] .aura::after, :root[data-theme] .aura i,
   :root[data-theme] .sf-aura, :root[data-theme] .sf-aura::before, :root[data-theme] .sf-aura::after, :root[data-theme] .sf-aura i { animation: none !important; }
 }
+
+/* ===== Account avatars (Astra's set): the Ecrin mark by default, or one outline mark / the initial in a quiet tint ===== */
+.acct-ic.brand { padding: 0; background: none !important; box-shadow: none !important; overflow: hidden; border-radius: 27%; }
+.acct-ic.brand svg { display: block; width: 100%; height: 100%; }
+:root[data-theme] .acct-ic.mk { container-type: size; padding: 0; border-radius: 27%; background: #0B0E14; color: var(--tk); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10); }
+:root[data-theme="light"] .acct-ic.mk { background: #fff; color: var(--tl); box-shadow: inset 0 0 0 1px rgba(13, 25, 53, .13); }
+.acct-ic.mk svg { width: 82%; height: 82%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.acct-ic.mk b { font: 500 13px/1 "IBM Plex Sans", var(--font); font-size: 61cqh; letter-spacing: 0; color: currentColor; }
+/* Home header and the Accounts list: 23 pt tiles */
+.acct > .acct-ic, .acc-main > .acct-ic { width: 23px; height: 23px; border-radius: 27%; flex: none; }
+.acct > .acct-ic.av, .acc-main > .acct-ic.av { font-size: 11px; }
+/* Edit account */
+.ae { padding: 4px 20px 16px; }
+.ae-hero { display: grid; place-items: center; padding: 8px 0 22px; }
+.ae-halo { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: radial-gradient(closest-side, rgba(152, 175, 255, .16), rgba(152, 175, 255, .05) 70%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
+:root[data-theme="light"] .ae-halo { background: radial-gradient(closest-side, rgba(36, 78, 210, .08), rgba(36, 78, 210, .02) 70%, transparent); }
+.ae-halo .acct-ic { width: 40px; height: 40px; }
+.ae-l, .ae-h span { font: 500 10.5px/1.2 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.ae-l { display: block; margin: 0 0 8px; }
+.ae-in { width: 100%; height: 50px; border-radius: 14px; padding: 0 16px; font: 400 16px var(--font); color: var(--ink); background: var(--s1); border: 1px solid var(--line); outline: none; }
+.ae-in:focus-visible { border-color: var(--ecrin); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ecrin) 25%, transparent); }
+.ae-h { display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 10px; }
+.ae-h small { font: 400 13px var(--font); color: var(--muted); }
+.ae-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.ae-m { display: grid; place-items: center; height: 58px; border-radius: 16px; background: var(--s1); border: 1px solid var(--line); padding: 0; }
+.ae-m .acct-ic { width: 32px; height: 32px; }
+.ae-m.on { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+.ae-m:disabled { opacity: .35; }
+.ae-tints { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.ae-t { display: grid; place-items: center; height: 48px; border-radius: 99px; background: none; border: 0; padding: 0; color: var(--tk); }
+:root[data-theme="light"] .ae-t { color: var(--tl); }
+.ae-t i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 2.5px currentColor; }
+.ae-t.on i { outline: 1.5px solid var(--ink); outline-offset: 5px; }
+.ae-t:disabled { opacity: .35; }
+.ae-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+.pfoot.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+/* small phones (360 x 600): tighter, as in Astra's frame; Cancel and Save stay pinned at the bottom */
+@media (max-height: 640px) { .ae-m { height: 49px; } .ae-hero { padding: 0 0 10px; } .ae-halo { width: 72px; height: 72px; } .ae-h { margin: 14px 0 8px; } .ae-in { height: 46px; } .ae-t { height: 44px; } .ae-more { margin-top: 14px; } }
+@media (max-width: 380px) { .ae { padding-left: 16px; padding-right: 16px; } .ae-grid { gap: 8px; } }
+#panel .ae + .pfoot.snd-foot { margin-left: 0; margin-right: 0; width: 100%; padding-left: 0 !important; padding-right: 0 !important; }

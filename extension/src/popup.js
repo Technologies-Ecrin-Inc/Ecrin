@@ -2647,7 +2647,7 @@ function bxScroll(el) { el.querySelectorAll(".bx-nets").forEach((r) => { const c
 function patchPanel() {
   const el = $("#panel"), pane = el.querySelector(".pane"), P = S.panel;
   if (!P || !pane || S.holdPanel) return renderPanel();
-  const views = { send: sendView, protect: moveView, withdraw: moveView, swap: swapView, bridge: bridgeView, payreq: payreqView, earn: earnView };
+  const views = { send: sendView, protect: moveView, withdraw: moveView, swap: swapView, bridge: bridgeView, payreq: payreqView, earn: earnView, acctEdit: acctEditView };
   const view = views[P.p]; if (!view) return renderPanel();
   const tmp = document.createElement("div"); tmp.innerHTML = view(); translate(tmp, S.lang);
   const next = pane.cloneNode(false); next.append(...tmp.childNodes); morph(pane, next);
@@ -2691,7 +2691,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
   const since = P.openedAt ? performance.now() - P.openedAt : 9999;
@@ -3063,7 +3063,6 @@ function addrsView() {
 /** A round account mark in the account's colour, with its first letter. */
 // Account logos: drawn from the account's own address, so every account has one nobody else has (like MetaMask's),
 // in Ecrin's shapes: Facets (the Ecrin cut, in one of twelve stones), Pixels (a mirrored 5×5 mark), Rings (the Safe's rounded rings). Or a letter.
-const LOGO_STYLES = [["facets", "Facets"], ["pixels", "Pixels"], ["rings", "Rings"], ["letter", "Letter"]];
 const addrMemo = {};
 const acctSeedAddr = (a) => { if (addrMemo[a.id]) return addrMemo[a.id]; let x = null; try { x = acctAddr(a); } catch (_) {}
   if (!x) return S.lockInfo?.addrCache?.[a.id] || a.id; // locked: the public address remembered from last time
@@ -3097,8 +3096,27 @@ function logoSVG(style, seed) {
   let f = ""; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; f += `<polygon points="${p([O[i], O[j], I[j], I[i]])}" fill="${c(L[(i + rot) % 4], Math.min(100, s + 6))}"/>`; }
   return `<svg viewBox="0 0 41 41" aria-hidden="true">${ground}${f}<polygon points="${p(I)}" fill="${c(95, 60)}"/><polygon points="${p(O)}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".7" stroke-linejoin="round"/></svg>`;
 }
+// Account avatars (Astra's set, Dec 2026). New accounts show the Ecrin mark. Or pick one quiet outline mark, or the
+// account's initial, in one of six tints (the tint colours only the line, on a neutral tile). Avatars picked before
+// (Facets, Pixels, Rings, Letter) keep their own look, seed and colour.
+const MARKS = [["ecrin", "Ecrin"], ["diamond", "Diamond"], ["circle", "Circle"], ["square", "Square"], ["triangle", "Triangle"], ["hexagon", "Hexagon"], ["double", "Double diamond"], ["orbit", "Orbit"], ["cross", "Cross"], ["initial", "Initial"]];
+const MARK_D = { diamond: "M12 2.5 20.25 12 12 21.5 3.75 12Z", circle: "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0Z", square: "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z",
+  triangle: "M12 3.5 21 19.5H3Z", hexagon: "M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4Z", double: "M12 2 20.5 12 12 22 3.5 12Z M12 7.9 15.5 12 12 16.1 8.5 12Z",
+  orbit: "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0Z M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z", cross: "M12 3.6v16.8M3.6 12h16.8" };
+// [key, name, on dark and Ecrin, on light]: each passes 4.5:1 or better against its tile
+const TINTS = [["blue", "Ecrin blue", "#557FFF", "#2F5BFF"], ["slate", "Slate", "#B3C2D4", "#485B73"], ["sage", "Sage", "#93C4B4", "#346958"], ["sand", "Sand", "#D6BD91", "#785C30"], ["rose", "Rose", "#DCA9B1", "#894B5A"], ["iris", "Iris", "#BAAFE9", "#65529A"]];
+const LEGACY_LOGOS = new Set(["facets", "pixels", "rings", "letter"]);
+const tintRow = (k) => TINTS.find((t) => t[0] === k) || TINTS[1];
+/** The account's initial: first letter or digit of its trimmed name (accents kept), or "" when there's none to show. */
+const initialOf = (name) => { const ch = [...String(name || "").normalize("NFC").trim()][0] || ""; return /^[\p{L}\p{N}]$/u.test(ch) ? ch.toLocaleUpperCase() : ""; };
 function acctIc(a, cls = "", over) {
-  const lg = { s: "facets", v: 0, ...(a?.logo || {}), ...(over || {}) };
+  const pick = over || a?.logo;
+  if (!pick || pick.s === "ecrin" || (pick.s === "initial" && !initialOf(a?.name))) return `<span class="acct-ic brand ${cls}">${LOGO}</span>`;
+  if (MARK_D[pick.s] || pick.s === "initial") {
+    const t = tintRow(pick.t), inner = pick.s === "initial" ? `<b>${esc(initialOf(a?.name))}</b>` : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK_D[pick.s]}"/></svg>`;
+    return `<span class="acct-ic mk ${cls}" style="--tk:${t[2]};--tl:${t[3]}">${inner}</span>`;
+  }
+  const lg = { s: "facets", v: 0, ...pick };
   if (lg.s === "letter") {
     const col = COLORS[(lg.c ?? a?.c ?? 0) % COLORS.length], letter = esc((a?.name || "A").trim().charAt(0).toUpperCase());
     return `<span class="acct-ic av ${cls}" style="--ac:${col}">${letter}</span>`;
@@ -3140,10 +3158,7 @@ function acctsView() {
     ${known.length > 1 ? `<div class="acc-sum"><span>All wallets</span><b>${mask(money(sum))}</b><small>${known.length < list.length ? `${known.length} of ${list.length} accounts · ` : ""}as last seen on each account</small></div>` : ""}
     <section class="list accts-l">${list.map((a) => `<div class="arow acc-row${a.id === S.sel ? " on" : ""}">
       <button class="acc-main" data-act="acct-switch" data-id="${a.id}">${acctIc(a)}<span class="ar-t"><b>${esc(a.name)}</b><small class="mono">${short(acctAddr(a))}${a.kind === "key" ? ` · <span class="tagk">${a.fam === "sol" ? "Solana key" : "Ethereum key"}</span>` : a.kind === "phrase" ? ` · <span class="tagk">Other phrase</span>` : ""}</small></span>${tots[a.id] ? `<span class="acc-v">${mask(money(tots[a.id].usd))}</span>` : ""}${a.id === S.sel ? `<span class="acc-ok">${I.check}</span>` : `<span class="acc-ok off" aria-hidden="true"></span>`}</button>
-      <button class="ib sm" data-act="acct-edit" data-id="${a.id}" aria-label="Rename ${esc(a.name)}">${I.pen}</button></div>
-      ${P.edit === a.id ? `<div class="acc-edit"><input data-acct-name value="${esc(a.name)}" maxlength="24" aria-label="Account name"/><button class="btn sm primary" data-act="acct-save" data-id="${a.id}">Save</button>
-        <span class="acc-move"><button class="ib sm" data-act="acct-move" data-id="${a.id}" data-d="-1" aria-label="Move up" ${list.indexOf(a) === 0 ? "disabled" : ""}>${I.arrow}</button><button class="ib sm dn" data-act="acct-move" data-id="${a.id}" data-d="1" aria-label="Move down" ${list.indexOf(a) === list.length - 1 ? "disabled" : ""}>${I.arrow}</button></span>${logoPick(a)}
-        ${a.id !== "hd0" ? `<button class="btn sm ghost danger" data-act="acct-remove" data-id="${a.id}">${a.kind === "key" || a.kind === "phrase" ? "Remove" : "Hide"}</button>` : ""}</div>` : ""}`).join("")}</section>
+      <button class="ib sm" data-act="acct-edit" data-id="${a.id}" aria-label="Edit ${esc(a.name)}">${I.pen}</button></div>`).join("")}</section>
     <div class="acc-acts one"><button class="btn primary" data-act="panel" data-p="acctAdd">${I.plus}Add a wallet</button></div>
     ${PHRASE ? `<button class="srow acc-find" data-act="acct-discover" ${S.discovering ? "disabled" : ""}><span>${I.search}<span class="ar-t"><b>${S.discovering ? `Checking account ${(S.discoverAt || 1) + 1}…` : "Find accounts with activity"}</b><small>${S.discIncomplete && !S.discovering ? "Some networks didn't answer last time: search again" : "Accounts used before on your recovery phrase"}</small></span></span>${S.discovering ? `<i class="spin"></i>` : `<span class="sv">${I.arrow}</span>`}</button>` : ""}
     <button class="srow" data-act="panel" data-p="addrs"><span>${I.qr}Addresses of ${esc(curAcct().name)}</span><span class="sv">${I.arrow}</span></button>
@@ -3162,11 +3177,32 @@ function acctAddView() {
     <p class="fine pad">Accounts used before on your phrase are found and added for you when you import.</p>`;
 }
 
-function logoPick(a) {
-  const cur = { s: "facets", v: 0, ...(a.logo || {}) };
-  return `<div class="lp"><span class="lp-h">Logo</span><div class="lp-row">${LOGO_STYLES.map(([st, n]) => `<button class="lp-o${cur.s === st ? " on" : ""}" data-act="acct-logo" data-id="${a.id}" data-s="${st}" aria-label="${n}" aria-pressed="${cur.s === st}">${acctIc(a, "", { s: st, v: cur.v })}<small>${n}</small></button>`).join("")}</div>
-    ${cur.s === "letter" ? `<div class="lp-cols">${COLORS.map((col, i) => `<button class="lp-c${(cur.c ?? a.c ?? 0) % COLORS.length === i ? " on" : ""}" style="--ac:${col}" data-act="acct-logo" data-id="${a.id}" data-s="letter" data-c="${i}" aria-label="Colour ${i + 1}"></button>`).join("")}</div>`
-      : `<button class="btn sm ghost lp-new" data-act="acct-logo" data-id="${a.id}" data-s="${cur.s}" data-v="${(cur.v || 0) + 1}">${I.swap || ""}Another one</button>`}</div>`;
+function settleAe() { const h = document.querySelector("#panel .ae-halo"); if (!h || pressReduced.matches) return; h.animate([{ scale: 0.97 }, { scale: 1 }], { duration: 160, easing: "cubic-bezier(.2, .75, .25, 1)" }); }
+/** Edit account (Astra's editor): name, logo and colour as a draft. Nothing is saved until Save; Back and Cancel
+ *  discard it. Editing an account never switches to it. Moving and removing stay here as before. */
+function acctEditView() {
+  const P = S.panel, list = S.accts || DEF_ACCTS, a = list.find((x) => x.id === P.id); if (!a) return `${phead("Edit account")}<p class="fine pad">This account isn't here anymore.</p>`;
+  const d = P.draft, lg = d.logo, legacy = !!lg && LEGACY_LOGOS.has(lg.s), cur = !lg ? "ecrin" : legacy ? null : lg.s, ini = initialOf(d.name);
+  const fixed = !cur || cur === "ecrin" || (cur === "initial" && !ini), t = tintRow(lg?.t);
+  const prev = acctIc({ ...a, name: d.name, logo: lg }, "ae-pv");
+  const markName = legacy ? "Current logo" : (MARKS.find((m) => m[0] === cur) || MARKS[0])[1];
+  const cell = ([k, n]) => { const off = k === "initial" && !ini, on = cur === k;
+    return `<button class="ae-m${on ? " on" : ""}" data-act="ae-mark" data-v="${k}" aria-pressed="${on}" aria-label="${n}"${off ? " disabled" : ""}>${acctIc({ name: d.name }, "", k === "ecrin" ? { s: "ecrin" } : { s: k, t: lg?.t || "slate" })}</button>`; };
+  const sw = ([k, n, dk, lt]) => { const on = !fixed && (lg?.t || "slate") === k;
+    return `<button class="ae-t${on ? " on" : ""}" data-act="ae-tint" data-v="${k}" aria-pressed="${on}" aria-label="${n}" style="--tk:${dk};--tl:${lt}"${fixed ? " disabled" : ""}><i></i></button>`; };
+  const i = list.indexOf(a);
+  return `${phead("Edit account")}
+    <div class="ae">
+      <div class="ae-hero"><span class="ae-halo">${prev}</span></div>
+      <label class="ae-l" for="ae-name">Account name</label>
+      <input id="ae-name" class="ae-in" data-ae-name value="${esc(d.name)}" maxlength="24" autocomplete="off" spellcheck="false"/>
+      <div class="ae-h"><span>Logo</span><small>${esc(markName)}</small></div>
+      <div class="ae-grid">${MARKS.map(cell).join("")}</div>
+      <div class="ae-h"><span>Colour</span><small>${fixed ? "Fixed" : esc(t[1])}</small></div>
+      <div class="ae-tints">${TINTS.map(sw).join("")}</div>
+      <div class="ae-more"><button class="btn sm ghost" data-act="acct-move" data-id="${a.id}" data-d="-1" ${i === 0 ? "disabled" : ""}>Move up</button><button class="btn sm ghost" data-act="acct-move" data-id="${a.id}" data-d="1" ${i === list.length - 1 ? "disabled" : ""}>Move down</button>${a.id !== "hd0" ? `<button class="btn sm ghost danger" data-act="acct-remove" data-id="${a.id}">${a.kind === "key" || a.kind === "phrase" ? "Remove" : "Hide"}</button>` : ""}</div>
+    </div>
+    <div class="pfoot two snd-foot"><button class="btn xl ghost" data-act="close">Cancel</button><button class="btn primary xl" data-act="ae-save" ${d.name.trim() ? "" : "disabled"}>Save</button></div>`;
 }
 
 function acctNewView() {
@@ -4216,15 +4252,18 @@ const actions = {
   },
   "x-back": () => { S.panel.step = "form"; renderPanel(); },
   "acct-switch": (el) => el.dataset.id === S.sel ? closePanel() : switchAccount(el.dataset.id),
-  "acct-edit": (el) => { S.panel.edit = S.panel.edit === el.dataset.id ? null : el.dataset.id; renderPanel(); setTimeout(() => $("[data-acct-name]")?.select(), 30); },
-  "acct-logo": async (el) => {
-    const d = el.dataset; haptic();
-    S.accts = (S.accts || DEF_ACCTS).map((a) => (a.id === d.id ? { ...a, logo: { ...(a.logo || {}), s: d.s, ...(d.v ? { v: +d.v } : {}), ...(d.c ? { c: +d.c } : {}) } } : a));
-    await saveAccts(); renderPanel(); render();
-  },
-  "acct-save": async (el) => {
-    const v = ($("[data-acct-name]")?.value || "").trim().slice(0, 24); if (!v) return toast("Give the account a name.", "err");
-    S.accts = (S.accts || DEF_ACCTS).map((a) => (a.id === el.dataset.id ? { ...a, name: v } : a)); await saveAccts(); S.panel.edit = null; renderPanel(); render();
+  "acct-edit": (el) => { const a = (S.accts || DEF_ACCTS).find((x) => x.id === el.dataset.id); if (!a) return;
+    openPanel("acctEdit", { id: a.id, draft: { name: a.name, logo: a.logo ? { ...a.logo } : null } }); },
+  "ae-mark": (el) => { const P = S.panel, k = el.dataset.v, was = P.draft.logo;
+    P.draft.logo = k === "ecrin" ? { s: "ecrin" } : { s: k, t: was && !LEGACY_LOGOS.has(was.s) && was.t ? was.t : "slate" };
+    patchPanel(); settleAe(); },
+  "ae-tint": (el) => { const P = S.panel, lg = P.draft.logo; if (!lg || !(MARK_D[lg.s] || lg.s === "initial")) return;
+    P.draft.logo = { ...lg, t: el.dataset.v }; patchPanel(); settleAe(); },
+  "ae-save": async () => {
+    const P = S.panel, name = ($("[data-ae-name]")?.value ?? P.draft.name).normalize("NFC").trim().slice(0, 24); if (!name) return toast("Give the account a name.", "err");
+    const lg = P.draft.logo;
+    S.accts = (S.accts || DEF_ACCTS).map((a) => (a.id === P.id ? { ...a, name, ...(lg ? { logo: lg } : {}) } : a));
+    await saveAccts(); haptic("light"); goBack(); render();
   },
   "acct-remove": async (el) => {
     const a = S.accts.find((x) => x.id === el.dataset.id); if (!a) return;
@@ -4233,6 +4272,7 @@ const actions = {
     S.accts = S.accts.filter((x) => x.id !== a.id); await saveAccts();
     if (a.kind === "key" || a.kind === "phrase") { const st = await local.get("keysBox"); const m = await openKeys(st.keysBox, PHRASE).catch(() => ({})); delete m[a.id]; await local.set({ keysBox: await sealKeys(m, PHRASE) }); }
     if (a.id === S.sel) return switchAccount(S.accts[0].id);
+    if (S.panel?.p === "acctEdit") return goBack(); // removed from its own editor: back to Accounts
     S.panel.edit = null; renderPanel();
   },
   "acct-discover": () => discoverMain(true),
@@ -5280,6 +5320,7 @@ document.addEventListener("input", (e) => {
   // A button that needs a field filled in stays greyed out until something is typed or pasted there
   for (const b of document.querySelectorAll("#panel button[data-need]")) { const f = document.querySelector(`#panel ${b.dataset.need}`); if (f) b.disabled = !f.value.trim(); }
   const t = e.target;
+  if (t.matches("[data-ae-name]") && S.panel?.p === "acctEdit") { S.panel.draft.name = t.value; patchPanel(); return; }
   if (t.matches("[data-iw]")) { const P = S.panel; P.iw ||= []; const i = Number(t.dataset.iw), parts = t.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (parts.length > 1) return iwFill([...P.iw.slice(0, i), ...parts].join(" "));
     P.iw[i] = parts[0] || ""; if (/\s$/.test(t.value)) { t.value = P.iw[i]; $(`#panel [data-iw="${i + 1}"]`)?.focus(); }

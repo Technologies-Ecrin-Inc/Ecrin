@@ -818,7 +818,7 @@ function startCard(w) {
 // Opening the wallet, home arrives in order: each section rises a few pixels and fades in, 55ms after the one before,
 // on a soft ease-out. It is timed from the moment you arrived, so a redraw in the middle (balances refresh every 15s)
 // carries on where it was instead of restarting. Only opacity and position move, so it stays smooth on phones.
-const INTRO_MS = 1500, TAB_MS = 420;
+const INTRO_MS = 420, TAB_MS = 420; // Astra: the opening is one 280 ms settle
 const introLeft = () => (S.homeT0 ? performance.now() - S.homeT0 : 1e9);
 const introCls = () => (introLeft() < INTRO_MS ? " intro" : "") + (S.tabT0 && performance.now() - S.tabT0 < TAB_MS ? " tab-in" : "");
 const introVar = () => ` style="--ht:${-Math.round(Math.min(introLeft(), 1e6))}ms;--tt:${-Math.round(S.tabT0 ? Math.min(performance.now() - S.tabT0, 1e6) : 1e6)}ms"`;
@@ -1178,7 +1178,8 @@ function render() {
   const html = ({ ready: readyView, loading: () => `<div class="splash boot"><div class="boot-mark">${BOOT_MARK}</div><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div></div>`, welcome, createPw, createPhrase, createVerify, importPhrase, unlock, home: homeView, approve: approveView })[S.screen]();
   S.homeSig = S.screen === "home" ? viewSig(html) : null;
   const bootM = !IS_EXT && S.screen !== "loading" ? root.querySelector(".boot-mark .wm-mark") : null, bootR = bootM?.getBoundingClientRect();
-  const kf = root.dataset.shown === S.screen ? keepFocus(root) : () => {}; root.dataset.shown = S.screen; root.innerHTML = html; kf(); // same screen redrawn: focus stays put
+  const kf = root.dataset.shown === S.screen ? keepFocus(root) : () => {};
+  root.dataset.shown = S.screen; root.innerHTML = html; kf();
   if (bootR?.width) bootMorph(bootM, bootR, root);
   translate(root, S.lang);
   if (FULL) for (const el of document.querySelectorAll(".fp-side, .fp-h")) if (el.dataset.lang !== S.lang) { translate(el, S.lang); el.dataset.lang = S.lang; }
@@ -1669,7 +1670,7 @@ function homeView() {
         <div class="big${(() => { const n = String(money(w.total ?? 0)).length; return n > 13 ? " xs" : n > 10 ? " sm" : ""; })()}">${mask(fig(money(w.total)))}</div>
         ${savedAt ? `<small class="lz-when">Saved at ${esc(savedAt)} · ${esc(nname(N))}</small>` : ""}<button class="btn sm ghost" data-act="bal-retry">Retry</button></div>` : "";
   const chipEl = conn === "updating" ? `<div class="lz-chg plain lz-upd" aria-live="polite">Updating…</div>` : conn ? "" : `<button class="lz-chg plain" data-act="range-next" aria-label="Change period">${chip()}</button>`;
-  return `<div class="home${introCls()}${acIn}${conn ? ` conn-${conn}` : ""}${short ? " short" : ""}"${introVar()}><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
+  return `<div class="home${introCls()}${acIn}${conn ? ` conn-${conn}` : ""}${short ? " short" : ""}${S.hide ? " masked" : ""}"${introVar()}><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
     <header class="top">
       <button class="acct" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<span class="acct-n">${esc(curAcct().name)}</span><span class="top-total">${loading ? "" : mask(money(w.total))}</span>${I.chev}</button>
       <div class="top-r">
@@ -5610,12 +5611,13 @@ function pressOf(el) {
 document.addEventListener("pointerdown", (e) => {
   if (pressReduced.matches || e.button > 0) return;
   const el = e.target.closest(PRESS_SEL); if (!el || el.disabled || el.closest(".slide, .hold, [data-nopress], input, textarea, .tk-chart, svg.lk-lz") || el.matches("input, textarea, select")) return;
-  const to = pressOf(el); el._press?.cancel?.();
-  el._press = el.animate([{ scale: 1 }, { scale: to }], { duration: 90, easing: "cubic-bezier(.3, 0, .2, 1)", fill: "forwards" });
+  const to = 0.975; el._press?.cancel?.();
+  el._press = el.animate([{ scale: 1, opacity: 1 }, { scale: to, opacity: 0.86 }], { duration: 90, easing: "cubic-bezier(.2, .75, .25, 1)", fill: "forwards" });
   const release = () => {
     ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => el.removeEventListener(ev, release));
-    const from = el._press ? getComputedStyle(el).scale : to; el._press?.cancel?.();
-    el._press = el.animate([{ scale: from === "none" ? to : from }, { scale: 1 + (1 - to) * 0.25, offset: 0.55 }, { scale: 1 }], { duration: 340, easing: "cubic-bezier(.2, .8, .2, 1)" });
+    const cs = getComputedStyle(el), from = el._press ? cs.scale : to, op = el._press ? cs.opacity : 0.86; el._press?.cancel?.();
+    // back to rest from wherever it is (also when the press is cancelled), no overshoot
+    el._press = el.animate([{ scale: from === "none" ? to : from, opacity: op }, { scale: 1, opacity: 1 }], { duration: 160, easing: "cubic-bezier(.4, 0, .6, 1)" });
     el._press.onfinish = () => { el._press = null; };
   };
   ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => el.addEventListener(ev, release, { once: true }));
@@ -6642,14 +6644,8 @@ function playRecv() {
 function glowSeg(u) {
   for (const e of document.querySelectorAll(`.lz-seg[data-u="${CSS.escape(u)}"]`)) e.animate([{ strokeWidth: 2.2, filter: "none" }, { strokeWidth: 5.5, filter: "drop-shadow(0 0 9px var(--cc))", offset: 0.3 }, { strokeWidth: 2.2, filter: "none" }], { duration: 1800, easing: "cubic-bezier(.2, .8, .2, 1)" });
 }
-/** Net worth counts up from what it was to what it is now (eased), then hands back to the live number. */
-function worthCountUp(from, to) {
-  const big = document.querySelector(".lz-in .big"); if (!big) return;
-  const t0 = performance.now(), dur = 1100, ease = (x) => 1 - Math.pow(1 - x, 3);
-  const step = () => { const el = document.querySelector(".lz-in .big"); if (!el) return; const k = Math.min(1, (performance.now() - t0) / dur), v = from + (to - from) * ease(k);
-    el.innerHTML = fig(money(v)); if (k < 1) requestAnimationFrame(step); };
-  requestAnimationFrame(step);
-}
+/** Kept as a no-op for its callers: Astra's motion has no count-up. */
+function worthCountUp() { /* Astra: no count-up; changed digits fade in through rollDigits */ }
 document.addEventListener("visibilitychange", playRecv);
 
 // Phone app: pull down to refresh (the Ecrin mark follows your finger, then spins until everything is fresh),

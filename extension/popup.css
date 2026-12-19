@@ -6542,3 +6542,21 @@ html:root[data-theme] #panel .w-empty + .pfoot .btn.ghost:not(.primary):not(.dan
 .cv.w-empty { align-content: center; gap: 4px; }
 .cv.w-empty h2 { font: 500 26px/1.2 var(--font) !important; letter-spacing: -.02em !important; margin: 18px 0 2px; }
 .cv.w-empty .sub { margin: 0; color: var(--muted); font-size: 14px; }
+
+/* ===== Motion (Astra round 2) ===== */
+/* Pages: in from 16 pt with a fade (280 ms), back toward 16 pt (220 ms); Home stays where it is. Sheets keep their slide. */
+html:root[data-theme] #panel .pane:not(.as-sheet):not(.grow) { transform: translate3d(16px, 0, 0); opacity: 0; transition: transform 220ms cubic-bezier(.4, 0, .6, 1), opacity 220ms cubic-bezier(.4, 0, .6, 1) !important; }
+html:root[data-theme] #panel.in .pane:not(.as-sheet):not(.grow) { transform: none; opacity: 1; transition: transform 280ms cubic-bezier(.2, .75, .25, 1), opacity 280ms cubic-bezier(.2, .75, .25, 1) !important; }
+html:root[data-theme] body.stacked:not(:has(#panel .pane.as-sheet)) #root { transform: none !important; filter: none !important; }
+/* Opening: the diamond settles once (98 % → 100 %, 280 ms) and the balance fades in; no cascade, nothing when hidden */
+.home.intro > :not(.aura), .home.intro .tab-body > .list > .arow { animation: none !important; }
+.home.intro .lz { animation: lz-settle 280ms cubic-bezier(.2, .75, .25, 1) both; transform-origin: 50% 50%; }
+.home.intro .lz-in .big { animation: big-in 280ms linear both; }
+.home.intro .lz.draw .lz-seg, .home.intro .lz.draw .lz-safe { animation: none !important; }
+.home.intro.masked .lz, .home.intro.masked .lz-in .big { animation: none !important; }
+@keyframes lz-settle { from { opacity: .35; transform: scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes big-in { 0%, 50% { opacity: 0; } 100% { opacity: 1; } }
+/* Numbers: only the changed digits fade (160 ms), replacing the roll (rollDigits) */
+.dg { animation: dg-in 160ms cubic-bezier(.2, .75, .25, 1) both; }
+@keyframes dg-in { from { opacity: .3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html:root[data-theme] #panel .pane:not(.as-sheet):not(.grow) { transform: none; transition: opacity 1ms !important; } .home.intro .lz, .home.intro .lz-in .big, .dg { animation: none !important; } }

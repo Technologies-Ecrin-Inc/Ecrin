@@ -944,3 +944,5 @@ Object.assign(FR, { "Commitments": "Engagements", "Trusted sends always wait": "
   "A commitment on this Safe rules that out, for good.": "Un engagement sur ce Safe l'interdit, pour de bon.", "Your guardian must approve this change first.": "Votre gardien doit d'abord approuver ce changement." });
 FR_RE.unshift([/^(\d+) on$/, "$1 activés"]);
 FR_RE.unshift([/^On (.+)\. If your heir ever takes over your Safe, it starts without them\.$/, "Sur $1. Si votre héritier reprend un jour votre Safe, il repart sans eux."]);
+// Rules > People and keys (Safe v2).
+Object.assign(FR, { "People and keys": "Personnes et clés", "Watcher": "Veilleur", "Lost access protection": "Protection en cas de perte d'accès", "Quantum-ready": "Prêt pour le quantique", "Set up": "Configurer", "Add": "Ajouter" });

@@ -6570,3 +6570,6 @@ html:root[data-theme] #panel .pfoot.snd-foot:not(#z) { bottom: 0 !important; }
 #panel .fee-row .fr-v b, #panel .fee-row .fr-v small { display: block; min-height: 1.25em; }
 /* Empty wallet in a narrow side panel (320 pt): both buttons keep their label on one line */
 @media (max-width: 340px) { html:root[data-theme] .home .addm .am-b .btn:not(#z) { font-size: 14.5px; gap: 5px; padding: 0 8px; } }
+/* Commitments: "On for good" in place of a switch */
+#panel .cm-on, .cm-on { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--ink); font-weight: 600; font-size: 15px; }
+.cm-on svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }

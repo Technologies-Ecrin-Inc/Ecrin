@@ -52,7 +52,7 @@
         <div class="scell"><span class="sdot ok"></span><b>Règles sur la blockchain</b><p>Les délais, le verrou, le gardien et les limites sont appliqués par le programme Solana et le contrat Ethereum, pas par ce site.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Code ouvert</b><p>Chaque ligne est publique sur <a href="https://github.com/lecrabe5000-droid/Ecrin" target="_blank" rel="noopener">GitHub</a>.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Testé à chaque changement</b><p>Tests des règles, tests sur un vrai validateur Solana, tests du contrat et tests dans le navigateur à chaque modification.</p></div>
-        <div class="scell"><span class="sdot warn"></span><b>Pas encore audité</b><p>Aucune firme indépendante n'a encore révisé le code. Sur le mainnet, le Safe est en accès anticipé seulement, caché tant que vous ne l'activez pas.</p></div>
+        <div class="scell"><span class="sdot warn"></span><b>Pas encore audité</b><p>Aucune firme indépendante n'a encore révisé le code. Sur le mainnet, le Safe est en accès anticipé seulement, caché tant que vous ne l'activez pas, et seulement sur les réseaux de type Ethereum pour l'instant. Solana aura son Safe sur le mainnet après l'audit, une fois sa clé de mise à jour passée à un multisig 2 sur 3.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>Une seule clé, pour l'instant</b><p>Le frein des dépôts (il peut seulement arrêter les nouveaux dépôts, jamais toucher l'argent) est tenu par une seule clé aujourd'hui. Il passe bientôt à une multisignature 2 sur 3. Le contrat de type Ethereum n'a aucune possibilité de mise à jour.</p></div>
       </div>
     </section>
@@ -61,7 +61,7 @@
       <h2>Les règles, et pourquoi elles tiennent</h2>
       <ul class="doc-list">
         <li><b>Chaque retrait vers une nouvelle adresse attend</b> votre délai, d'une heure à un an, et vous pouvez l'annuler jusqu'à son exécution.</li>
-        <li><b>Seules vos adresses de confiance sont instantanées</b>, et en ajouter une prend des jours (ou votre gardien).</li>
+        <li><b>Seules vos adresses de confiance sont instantanées</b>, et en ajouter une prend des jours. Un gardien est facultatif : si vous en nommez un, il peut accélérer, jamais ralentir. Sans gardien, tout fonctionne ; il faut seulement attendre le délai.</li>
         <li><b>Assouplir une règle attend</b>; la resserrer est immédiat. Une clé volée peut geler votre coffre, jamais le vider.</li>
         <li><b>Un gardien ne peut approuver que ce que vous avez demandé</b> : libérer un retrait demandé, ou une adresse de confiance proposée. Il ne peut pas lancer un retrait ni choisir la destination.</li>
         <li><b>Il n'y a aucun jeton reçu</b>, donc rien à vendre pour contourner le délai.</li>
@@ -99,7 +99,7 @@
     <section id="limits" class="doc-sec">
       <h2>Ce dont Ecrin ne peut pas vous protéger</h2>
       <ul class="doc-list">
-        <li><b>L'émetteur du jeton.</b> Circle peut geler des USDC à n'importe quelle adresse, coffre compris.</li>
+        <li><b>L'émetteur du jeton.</b> Circle (USDC) et Tether (USDT) peuvent geler leurs jetons à n'importe quelle adresse, Safe compris. Aucune règle du Safe ne peut l'empêcher.</li>
         <li><b>L'argent déjà envoyé</b> à une adresse de confiance, instantané par conception. Ne faites confiance qu'à des adresses que vous contrôlez.</li>
         <li><b>Ne pas remarquer.</b> Un délai n'aide que si vous voyez la demande : activez les alertes.</li>
         <li><b>Les faux sites.</b> Vérifiez la barre d'adresse et ajoutez ecrinprotocol.app à vos favoris.</li>

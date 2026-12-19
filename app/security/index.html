@@ -55,7 +55,7 @@
         <div class="scell"><span class="sdot ok"></span><b>Rules on the chain</b><p>Delays, the lock, the guardian and limits are enforced by the Solana program and the Ethereum contract, not by this website.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Open source</b><p>Every line is public on <a href="https://github.com/lecrabe5000-droid/Ecrin" target="_blank" rel="noopener">GitHub</a>.</p></div>
         <div class="scell"><span class="sdot ok"></span><b>Tested on every change</b><p>Rule tests, on-chain tests on a real Solana validator, contract tests and browser tests run on every push.</p></div>
-        <div class="scell"><span class="sdot warn"></span><b>Not audited yet</b><p>No independent firm has reviewed the code. On mainnet the Safe is early access only, hidden unless you turn it on.</p></div>
+        <div class="scell"><span class="sdot warn"></span><b>Not audited yet</b><p>No independent firm has reviewed the code. On mainnet the Safe is early access only, hidden unless you turn it on, and only on Ethereum-style networks for now. Solana gets its mainnet Safe after the audit, once its upgrade key has moved to a 2-of-3 multisig.</p></div>
         <div class="scell"><span class="sdot warn"></span><b>One key, for now</b><p>The deposit brake (it can only stop new deposits, never touch money) is held by one key today. It moves to a 2-of-3 multisig next. The Ethereum-style contract has no upgrade path at all.</p></div>
       </div>
     </section>
@@ -64,7 +64,7 @@
       <h2>The rules, and why they hold</h2>
       <ul class="doc-list">
         <li><b>Every withdrawal to a new address waits</b> your delay, from an hour to a year, and you can cancel it until it runs.</li>
-        <li><b>Only your trusted addresses are instant</b>, and adding one waits days (or needs your guardian).</li>
+        <li><b>Only your trusted addresses are instant</b>, and adding one waits days. A guardian is optional: if you name one, they can make it faster, never slower. Without a guardian, everything still works; it just waits its delay.</li>
         <li><b>Loosening any rule waits</b>; tightening applies at once. A stolen key can freeze your Safe, never empty it.</li>
         <li><b>A guardian can only approve what you asked for</b>: release a withdrawal you requested, or a trusted address you proposed. They can't start a withdrawal or choose where money goes.</li>
         <li><b>There is no receipt token</b>, so nothing can be sold to get around the delay.</li>
@@ -102,7 +102,7 @@
     <section id="limits" class="doc-sec">
       <h2>What Ecrin can't protect you from</h2>
       <ul class="doc-list">
-        <li><b>The coin's issuer.</b> Circle can freeze USDC at any address, a Safe included.</li>
+        <li><b>The coin's issuer.</b> Circle (USDC) and Tether (USDT) can freeze their coins at any address, a Safe included. No Safe rule can stop that.</li>
         <li><b>Money already sent</b> to a trusted address, which is instant by design. Trust only addresses you control.</li>
         <li><b>Not noticing.</b> A delay only helps if you see the request: turn on alerts.</li>
         <li><b>Fake websites.</b> Check the address bar, and bookmark ecrinprotocol.app.</li>

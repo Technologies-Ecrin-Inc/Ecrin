@@ -3489,6 +3489,11 @@ function notHereView(title) {
     <p class="sub">${where ? `Your Safe works on ${where}. Choose a coin there to protect it.` : "The Safe isn't available on this network yet."} Nothing was moved.</p></div>
     <div class="pfoot">${where ? `<button class="btn primary xl" data-act="safe-pick" data-p="protect">Choose a coin</button>` : ""}</div>`;
 }
+/** Protecting a stablecoin: its issuer can freeze it at any address, a Safe included. A quiet note, never a block. */
+function issuerNote(a) {
+  const u = String(A(a)?.unit || "").toUpperCase(), who = u === "USDC" ? "Circle" : u === "USDT" ? "Tether" : "";
+  return who ? `<p class="mv-note iss-n"><span>${who} can freeze ${u} at any address, your Safe included.</span></p>` : "";
+}
 function moveView() {
   if (noSafeHere()) return safeSoonView(S.panel.p === "protect" ? "Protect" : "Withdraw");
   if (S.panel.p === "protect" && !canSafe(S.net)) return notHereView("Protect");
@@ -3531,7 +3536,7 @@ function moveView() {
     ${isIn ? "" : `<button class="mv-to" data-act="wd-to"><span>To</span><b>${P.dest ? esc(short(P.dest)) : "Your Wallet"}</b><i>${P.dest ? "Change" : "Another address"}</i></button>`}
     <div class="mv-amt${overMax || overLim ? " over" : ""}">${pad ? `<b>${esc(amtShown(P, a) || "0")}</b>` : `<input data-amount inputmode="decimal" placeholder="0" value="${esc(amtShown(P, a))}" autocomplete="off" autofocus style="width:${Math.max(1, (amtShown(P, a) || "0").length) + 0.6}ch"/>`}<span>${amtUnit(P, a)}</span></div>
     <div class="mv-sub">${overMax ? `<span class="bad">More than ${isIn ? "your Wallet has" : "can leave right now"}</span>` : overLim ? `<span class="bad">Over your daily limit of ${amt(lim, a)} ${u}</span>` : units && (usd != null || inFiat(P, a)) ? amtOther(P, a, units) : `${mask(amt(max, a))} ${u} available${usdOf(max, a) != null && !A(a).stable && max ? ` · ≈ ${mask(money(usdOf(max, a)))}` : ""}`}</div>
-    ${fiatSw(P, a)}${feeNote(a)}${isIn && !v ? `<p class="mv-note first">${I.shield}<span>First time on ${NETS[S.net].name}: your Safe opens here as part of this deposit, with the same rules.</span></p>` : ""}
+    ${fiatSw(P, a)}${feeNote(a)}${isIn ? issuerNote(a) : ""}${isIn && !v ? `<p class="mv-note first">${I.shield}<span>First time on ${NETS[S.net].name}: your Safe opens here as part of this deposit, with the same rules.</span></p>` : ""}
     ${pad ? "" : `<div class="mv-pcts">${pctBtns(P)}</div>`}
     <p class="mv-note">${isIn ? `${I.lock}<span>Anything leaving waits <b>${delay(main.withdrawDelay)}</b>, and you can cancel it.</span>` : (main.lockedUntil && main.lockedUntil * 1000 > Date.now() ? `${I.lock}<span>Your Safe is frozen until <b>${new Date(main.lockedUntil * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</b>, so this ${isCo(S.net) ? "arrives" : "is ready to release"} <b>${when}</b><small class="mv-sub">You can cancel any time before</small></span>` : isCo(S.net) ? `${I.clock}<span>Arrives <b>${when}</b>. You can cancel any time before.</span>` : `${I.clock}<span>Ready to release <b>${when}</b>. Until you release it, it stays in your Safe and you can cancel.</span>`)}</p>
     <div class="pfoot mv-foot${pad && P.step !== "sending" ? " kp-foot" : ""}">${pad && P.step !== "sending" ? `<div class="pcts kp-pcts">${pctBtns(P)}</div>${kpHTML()}` : ""}${P.step === "sending" ? hold(isIn ? "Protecting…" : "Starting…", true) : (isIn ? `<div class="slide${valid ? "" : " off"}" data-slide="do-protect"><span class="sl-t">Slide to lock in your Safe</span><i class="sl-k">${I.lock}</i></div>

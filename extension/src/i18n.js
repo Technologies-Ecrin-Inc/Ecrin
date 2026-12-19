@@ -927,3 +927,5 @@ Object.assign(FR, { "Backup": "Sauvegarde", "Save my phrase": "Sauvegarder ma ph
 // Send review: the new-address warning, and a total whose coin amount has a space ("6,1249 SOL + network fee").
 Object.assign(FR, { "You've never sent to this address from Ecrin. Check the first and last characters against where you copied it.": "Vous n'avez jamais envoyé à cette adresse depuis Ecrin. Vérifiez les premiers et derniers caractères avec l'endroit où vous l'avez copiée." });
 FR_RE.unshift([/^(.+) \+ network fee$/, "$1 + frais de réseau"]);
+// Protecting a stablecoin: the issuer's freeze note.
+FR_RE.unshift([/^(Circle|Tether) can freeze (USDC|USDT) at any address, your Safe included\.$/, "$1 peut geler des $2 à n'importe quelle adresse, votre Safe compris."]);

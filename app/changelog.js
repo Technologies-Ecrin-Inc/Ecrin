@@ -90,6 +90,56 @@ export const CHANGES = [
   "date": null
  },
  {
+  "chain": "arbitrumSepolia:v2",
+  "network": "Arbitrum Sepolia",
+  "mainnet": false,
+  "what": "Safe v2 (rescue key, watcher, heir)",
+  "v": 6,
+  "address": "0xe27059C6954544907408070BEBb71123168264Fb",
+  "url": "https://sepolia.arbiscan.io/address/0xe27059C6954544907408070BEBb71123168264Fb",
+  "date": "2026-12-11"
+ },
+ {
+  "chain": "baseSepolia:v2",
+  "network": "Base Sepolia",
+  "mainnet": false,
+  "what": "Safe v2 (rescue key, watcher, heir)",
+  "v": 6,
+  "address": "0x2710Ee4237ff141137bAbDC24e296d6716832FE1",
+  "url": "https://sepolia.basescan.org/address/0x2710Ee4237ff141137bAbDC24e296d6716832FE1",
+  "date": "2026-12-11"
+ },
+ {
+  "chain": "hoodi:v2",
+  "network": "Ethereum Hoodi",
+  "mainnet": false,
+  "what": "Safe v2 (rescue key, watcher, heir)",
+  "v": 6,
+  "address": "0xe27059C6954544907408070BEBb71123168264Fb",
+  "url": "https://hoodi.etherscan.io/address/0xe27059C6954544907408070BEBb71123168264Fb",
+  "date": "2026-12-11"
+ },
+ {
+  "chain": "sepolia:v2",
+  "network": "Ethereum Sepolia",
+  "mainnet": false,
+  "what": "Safe v2 (rescue key, watcher, heir)",
+  "v": 6,
+  "address": "0x96C1b49D807cD514089ea7E520A538F81aDcf864",
+  "url": "https://sepolia.etherscan.io/address/0x96C1b49D807cD514089ea7E520A538F81aDcf864",
+  "date": "2026-12-11"
+ },
+ {
+  "chain": "optimismSepolia:v2",
+  "network": "Optimism Sepolia",
+  "mainnet": false,
+  "what": "Safe v2 (rescue key, watcher, heir)",
+  "v": 6,
+  "address": "0x81eA8DA40600a095a5C6262b08F44686229736e4",
+  "url": "https://sepolia-optimism.etherscan.io/address/0x81eA8DA40600a095a5C6262b08F44686229736e4",
+  "date": "2026-12-11"
+ },
+ {
   "chain": "tron:nile",
   "network": "Tron Nile",
   "mainnet": false,
@@ -100,46 +150,6 @@ export const CHANGES = [
   "date": "2026-12-06"
  },
  {
-  "chain": "arbitrumSepolia",
-  "network": "Arbitrum Sepolia",
-  "mainnet": false,
-  "what": "Safe with the deposit brake",
-  "v": 3,
-  "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "url": "https://sepolia.arbiscan.io/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "date": null
- },
- {
-  "chain": "arbitrumSepolia:v2",
-  "network": "Arbitrum Sepolia",
-  "mainnet": false,
-  "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0xe27059C6954544907408070BEBb71123168264Fb",
-  "url": "https://sepolia.arbiscan.io/address/0xe27059C6954544907408070BEBb71123168264Fb",
-  "date": null
- },
- {
-  "chain": "baseSepolia",
-  "network": "Base Sepolia",
-  "mainnet": false,
-  "what": "Safe with the deposit brake",
-  "v": 3,
-  "address": "0x3e651897985A443c0d584c2a194FA6912a2AaAF6",
-  "url": "https://sepolia.basescan.org/address/0x3e651897985A443c0d584c2a194FA6912a2AaAF6",
-  "date": null
- },
- {
-  "chain": "baseSepolia:v2",
-  "network": "Base Sepolia",
-  "mainnet": false,
-  "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0x2710Ee4237ff141137bAbDC24e296d6716832FE1",
-  "url": "https://sepolia.basescan.org/address/0x2710Ee4237ff141137bAbDC24e296d6716832FE1",
-  "date": null
- },
- {
   "chain": "hoodi",
   "network": "Ethereum Hoodi",
   "mainnet": false,
@@ -147,17 +157,17 @@ export const CHANGES = [
   "v": 5,
   "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
   "url": "https://hoodi.etherscan.io/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "date": null
+  "date": "2026-12-01"
  },
  {
-  "chain": "hoodi:v2",
-  "network": "Ethereum Hoodi",
+  "chain": "arbitrumSepolia",
+  "network": "Arbitrum Sepolia",
   "mainnet": false,
-  "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0xe27059C6954544907408070BEBb71123168264Fb",
-  "url": "https://hoodi.etherscan.io/address/0xe27059C6954544907408070BEBb71123168264Fb",
-  "date": null
+  "what": "Safe with the deposit brake",
+  "v": 3,
+  "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
+  "url": "https://sepolia.arbiscan.io/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
+  "date": "2026-11-17"
  },
  {
   "chain": "sepolia",
@@ -167,17 +177,7 @@ export const CHANGES = [
   "v": 3,
   "address": "0xADfA45D7Fbf0896345c77C79585A334f37bbC254",
   "url": "https://sepolia.etherscan.io/address/0xADfA45D7Fbf0896345c77C79585A334f37bbC254",
-  "date": null
- },
- {
-  "chain": "sepolia:v2",
-  "network": "Ethereum Sepolia",
-  "mainnet": false,
-  "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0x96C1b49D807cD514089ea7E520A538F81aDcf864",
-  "url": "https://sepolia.etherscan.io/address/0x96C1b49D807cD514089ea7E520A538F81aDcf864",
-  "date": null
+  "date": "2026-11-17"
  },
  {
   "chain": "optimismSepolia",
@@ -187,17 +187,7 @@ export const CHANGES = [
   "v": 3,
   "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
   "url": "https://sepolia-optimism.etherscan.io/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
-  "date": null
- },
- {
-  "chain": "optimismSepolia:v2",
-  "network": "Optimism Sepolia",
-  "mainnet": false,
-  "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0x81eA8DA40600a095a5C6262b08F44686229736e4",
-  "url": "https://sepolia-optimism.etherscan.io/address/0x81eA8DA40600a095a5C6262b08F44686229736e4",
-  "date": null
+  "date": "2026-11-17"
  },
  {
   "chain": "polygonAmoy",
@@ -207,6 +197,16 @@ export const CHANGES = [
   "v": 3,
   "address": "0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
   "url": "https://amoy.polygonscan.com/address/0x82d2828DA942eE0ECEE70aC6BB1DcC8389760be2",
+  "date": "2026-11-17"
+ },
+ {
+  "chain": "baseSepolia",
+  "network": "Base Sepolia",
+  "mainnet": false,
+  "what": "Safe with the deposit brake",
+  "v": 3,
+  "address": "0x3e651897985A443c0d584c2a194FA6912a2AaAF6",
+  "url": "https://sepolia.basescan.org/address/0x3e651897985A443c0d584c2a194FA6912a2AaAF6",
   "date": null
  },
  {

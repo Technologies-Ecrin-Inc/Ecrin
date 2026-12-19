@@ -949,3 +949,6 @@ Object.assign(FR, { "People and keys": "Personnes et clés", "Watcher": "Veilleu
 // Safe receipts (Astra's confirmation for withdraw and cancel).
 Object.assign(FR, { "It stays in your Safe. To move it out again, a new withdrawal waits the full delay.": "Il reste dans votre Safe. Pour le sortir, un nouveau retrait attend tout le délai.",
   "Until you release it, it stays in your Safe. You can cancel it until then.": "Tant que vous ne l'avez pas libéré, il reste dans votre Safe. Vous pouvez l'annuler d'ici là." });
+// Send confirmed (Astra's confirmation for Send).
+Object.assign(FR, { "It's in the recipient's wallet now.": "C'est maintenant dans le portefeuille du destinataire." });
+FR_RE.unshift([/^It's in (.+)'s wallet now\.$/, "C'est maintenant dans le portefeuille de $1."]);

@@ -3291,18 +3291,18 @@ function sealView(P, o) {
   const done = P.step === "done"; P.seal = true; P.sealKeep = !!o.keep;
   const sealArt = `<svg class="pr-seal" viewBox="0 0 240 240" aria-hidden="true"><g class="pr-echo">${[1.085, 1, 0.9].map((k, i) => `<path opacity="${[0.14, 0.32, 0.23][i]}" d="${SEAL_D}" transform="translate(120 120) scale(${k}) translate(-120 -120)"/>`).join("")}</g>
     <path class="pr-trace" d="${SEAL_D}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${done && P.sealDone ? 0 : 1}"/>
-    <g class="pr-icon"><path class="pr-bow" d="M108 115v-8a12 12 0 0 1 24 0v8"/><path class="pr-body" d="M102 124v-5q0-4 4-4h28q4 0 4 4v5"/><path class="pr-key" d="M120 125v5"/><path class="pr-tick" d="${sealTick(done && P.sealDone && !o.keep ? 1 : 0)}"/></g></svg>`;
+    <g class="pr-icon">${o.icon === "send" ? `<path class="pr-bow" d="M123 109l11 11-11 11"/><path class="pr-body" d="M104 120h29"/><path class="pr-key" d="M120 120"/>` : `<path class="pr-bow" d="M108 115v-8a12 12 0 0 1 24 0v8"/><path class="pr-body" d="M102 124v-5q0-4 4-4h28q4 0 4 4v5"/><path class="pr-key" d="M120 125v5"/>`}<path class="pr-tick" d="${sealTick(done && P.sealDone && !o.keep ? 1 : 0)}"${o.icon === "send" && !(done && P.sealDone) ? ` opacity="0"` : ""}/></g></svg>`;
   const N = NETS[P.k] || NETS[S.net], link = done && P.sig && !/^demo/.test(P.sig) ? N.explorer("tx", P.sig) : null;
   const rows = done ? [...(o.rows || []), ["Network", esc(nname(N))], ...(P.sig && !/^demo/.test(P.sig) ? [["Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`]] : [])] : [];
-  return `${phead("Safe")}
-  <div class="pr${done ? " pr-ok" : ""}${o.keep ? " pr-keep" : ""}">
+  return `${phead(o.head || "Safe")}
+  <div class="pr${done ? " pr-ok" : ""}${o.keep ? " pr-keep" : ""}${o.icon === "send" ? " pr-send" : ""}">
     <div class="pr-art">${sealArt}</div>
     ${done ? `<div class="pr-copy"><h2 class="pr-title">${o.title[1]}</h2><p class="pr-what">${o.what}</p>
       <div class="pr-receipt">${o.cap ? `<span class="pr-cap">${o.cap}</span><b class="pr-sum">${o.sum}</b>` : ""}<p class="pr-note">${o.note}</p>
-        ${rows.length ? `<div class="pr-rows">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>` : ""}${link ? `<a class="pr-ln" href="${link}" target="_blank" rel="noopener">View on the explorer ${I.ext}</a>` : ""}</div></div>`
-      : `<div class="pr-copy"><h2 class="pr-title">${o.title[0]}</h2><p class="pr-what">${o.what}</p><p class="pr-note">Waiting for network confirmation.</p></div>`}
+        ${rows.length ? `<div class="pr-rows">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>` : ""}${link ? `<a class="pr-ln" href="${link}" target="_blank" rel="noopener">View on the explorer ${I.ext}</a>` : ""}</div>${o.extra || ""}</div>`
+      : `<div class="pr-copy"><h2 class="pr-title">${o.title[0]}</h2><p class="pr-what">${o.what}</p><p class="pr-note">${o.runNote || "Waiting for network confirmation."}</p></div>`}
   </div>
-  <div class="pfoot ${done ? "two snd-foot pr-acts" : "snd-foot"}">${done ? `<button class="btn xl ghost" data-act="pr-view">View Safe</button><button class="btn primary xl" data-act="close">Done</button>` : `<button class="btn xl ghost" data-act="pr-activity">View activity</button>`}</div>`;
+  <div class="pfoot ${done ? "two snd-foot pr-acts" : "snd-foot"}">${done ? (o.doneBtns || `<button class="btn xl ghost" data-act="pr-view">View Safe</button><button class="btn primary xl" data-act="close">Done</button>`) : (o.runBtns || `<button class="btn xl ghost" data-act="pr-activity">View activity</button>`)}</div>`;
 }
 /** The lock's lower edge (t = 0) unfolding into the check (t = 1): both share their endpoints at the join. */
 function sealTick(t) { let k = 0; return "M_ _ L_ _ Q_ _ _ _ L_ _ L_ _ Q_ _ _ _ L_ _".replaceAll("_", () => { const i = k++; return (SEAL_P0[i] + (SEAL_P1[i] - SEAL_P0[i]) * t).toFixed(3); }); }
@@ -3315,6 +3315,7 @@ function sealPose(ms) {
   for (const c of [".pr-bow", ".pr-key", ".pr-body"]) q(c).setAttribute("opacity", fade);
   q(".pr-bow").setAttribute("transform", `translate(0 ${-3 * (1 - settle) + 3 * (1 - fade)})`);
   q(".pr-tick").setAttribute("d", sealTick(m));
+  if (q(".pr-seal")?.closest(".pr-send")) q(".pr-tick").setAttribute("opacity", at(150, 300)); // no lock edge to grow from: the check fades in as it forms
   const r = at(82, 275), h = at(62, 170), b = at(86, 210);
   const set = (el, o, y) => { if (el) { el.style.opacity = o; el.style.transform = y ? `translateY(${y}px)` : ""; } };
   set(q(".pr-title"), h, 4 * (1 - h)); set(q(".pr-what"), h, 0); set(q(".pr-receipt"), r, 6 * (1 - r));
@@ -5468,6 +5469,14 @@ function sendStatusView(P) {
     return `${phead("Receipt")}<div class="pr pr-rc"><div class="rc-amt">${assetCoin(a, "lg")}<b>${what}</b><small class="ok-dot">Confirmed</small></div>
       <div class="rv-card">${row("From", esc(curAcct().name))}${row("To", nm ? esc(nm) : `<span class="mono">${esc(short(to))}</span>`)}${row("Network", esc(nname(N)))}${row("Network fee", esc(e?.feeText?.() || ""))}</div></div>
       ${foot([link ? `<a class="btn xl ghost" href="${esc(link)}" target="_blank" rel="noopener">View transaction</a>` : `<button class="btn xl ghost" data-act="close">Done</button>`])}`;
+  }
+  if (P.step === "sending" || P.step === "done") {
+    const save = P.step === "done" && !nm ? `<div class="book-save"><input data-bookname placeholder="Name this address (optional)" maxlength="24" autocomplete="off"/><button class="btn sm" data-act="book-save">Save</button></div>` : "";
+    return sealView(P, { icon: "send", head: "Send", title: [P.broadcast ? "Transfer submitted" : "Sending", "Transfer confirmed"], what: `${what} · ${who}`,
+      runNote: P.broadcast ? `Waiting for confirmation on ${esc(nname(N))}.` : "Signing on this device.", note: `It's in ${nm ? esc(nm) : "the recipient"}'s wallet now.`,
+      rows: [["To", nm ? esc(nm) : `<span class="mono">${esc(short(to))}</span>`]], extra: save,
+      runBtns: `<button class="btn xl ghost" data-act="snd-activity">View activity</button>`,
+      doneBtns: `<button class="btn xl ghost" data-act="snd-receipt">View receipt</button><button class="btn primary xl" data-act="close">Done</button>` });
   }
   const st = {
     sending: ["clock", P.broadcast ? "Transfer submitted" : "Sending", `${what} · ${who}<br><span class="pr-sub">${P.broadcast ? `Waiting for confirmation on ${esc(nname(N))}.` : "Signing on this device."}</span>`, [`<button class="btn xl ghost" data-act="snd-activity">View activity</button>`]],

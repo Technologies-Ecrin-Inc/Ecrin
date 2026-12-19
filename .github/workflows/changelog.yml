@@ -1,0 +1,27 @@
+name: changelog
+# The dated list of Safe contract deployments on the Security page (app/changelog.js), from the deploy records and the
+# date each chain recorded. Runs after every deploy workflow, and by hand (Actions → changelog → Run workflow).
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [deploy-evm, deploy-evm-mainnet, deploy-evm-v2, deploy-tron, sui-safe, deploy-solana-mainnet]
+    types: [completed]
+permissions:
+  contents: write
+concurrency: changelog
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Dates from the chains
+        run: node tools/changelog/build.mjs
+      - name: Publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/changelog.js
+          git diff --cached --quiet || { git commit -m "Security page: contract changelog updated"; git pull --rebase origin main && git push; }

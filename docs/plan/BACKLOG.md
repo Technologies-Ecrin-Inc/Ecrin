@@ -39,6 +39,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Dec 21, 05:30 UTC: Safe v2 live test, day-10 check (scheduled).
 
 ## Done Dec 17–18
+- Terms page: "testnet beta" wording replaced for real money in early access (44332a3b). 0.30.145 on TestFlight and Android (Dec 19, 4 AM UTC).
 - Dec 18 night: Astra round 2 redesign shipped in blocks: 0.30.139 avatars, 0.30.140 Home, 0.30.141 Safe and
   protection receipt, 0.30.142 Send, 0.30.143 Activity and Search, 0.30.144 Settings and empty states,
   0.30.145 motion. Tested in the demo only; phone test is the Dec 19 dated item.
@@ -58,10 +59,9 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 0b. **[P2] Any token in the Safe**: shipped in 0.30.129 (Dec 18). Phone test on Testnet: add a test token, Protect
    with Max, withdraw, cancel, check Safe and History. On a new device, Safe tokens appear once the token is in the
    Wallet or added by address (the background scan of past deposits is slow on long chains).
-1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still waiting Dec 18). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
+1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still waiting Dec 19, checked 7:50 AM). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
 2. **[P2] Website redesign (Astra)**: Astra opens a PR on the fork (`design/website`). Claude reviews: claims, phone layout, speed, French. Merge, then ship.
    - No top bar; scroll-driven delay section; 3rd section scroll treatment; real 3D Safe in the 4th section.
-3. **[P1] Terms page**: still says "testnet beta, don't send real funds". Claude drafts new wording, owner approves.
 4. **[P1] Android to production**: submit to Google Play review (internal track is green on 0.30.118).
 5. **[P1] Chrome Web Store**: 0.30.124 in review (submitted Dec 17); resubmit the latest once approved.
 

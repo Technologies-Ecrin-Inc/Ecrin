@@ -78,6 +78,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     - Token discovery: tokens held in the wallet + tokens remembered from deposits + TokenDeposited events for this owner.
     - About a day, then a phone test.
 10. **[P2] MoonPay** on/off ramp.
+10c. **[P2] Homepage "Ecrin Safe / How it works" redesign (Astra)**: her design (one glowing diamond showing "24 h",
+    "300 USDC", "0x71…9A3C", then a check; headings "The wait begins", "Check the address"; shorter copy) was never
+    pushed (not in PR #2–6 or any of her branches as of Dec 19). Keep the current section for now. When her usage is
+    back: Astra pushes it (or the 308-screen handoff); Claude merges it with her exact text, adds French, checks, ships.
 
 ## Later
 11. **[P1] Independent audit**: get 2–3 quotes; it gates the Solana mainnet Safe and the "not audited" wording.

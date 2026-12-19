@@ -21,9 +21,25 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- Dec 19, 8–9 AM block (owner, ~25 min, P1): phone test of the redesign, 0.30.140–0.30.145, iPhone + Android,
+  Testnet, English then French once. Done = each line OK or a screenshot of what's off.
+  1. Home: everything above the bottom bar on your phone; airplane mode → "Balance unavailable" or last balance
+     with its time, never $0; Retry works.
+  2. Protect a small amount: closed lock until confirmed, then lock → check once; new Safe total; View Safe, Done.
+  3. Safe: pending request shows Cancel; cancel one and check the balance comes back.
+  4. Send: Paste button inside the field, Contacts picker, an amount over balance shows the error; send a small
+     amount: Sending → Submitted → Confirmed → View receipt.
+  5. Activity: pending withdrawal is one record that expands. Search: pending first, then pills; typing is instant.
+  6. Settings: Security section on top with Backup status. Empty account: "Your Wallet is empty" with Get test coins.
+  7. Hide balances: no amounts anywhere (Home, Send available, notifications).
+  8. Accounts: pencil → edit page, pick a mark and colour, Save; Cancel discards.
+  9. Motion: pages slide in smoothly, buttons press without bounce, Home opens fast, only changed digits fade.
 - Dec 21, 05:30 UTC: Safe v2 live test, day-10 check (scheduled).
 
 ## Done Dec 17–18
+- Dec 18 night: Astra round 2 redesign shipped in blocks: 0.30.139 avatars, 0.30.140 Home, 0.30.141 Safe and
+  protection receipt, 0.30.142 Send, 0.30.143 Activity and Search, 0.30.144 Settings and empty states,
+  0.30.145 motion. Tested in the demo only; phone test is the Dec 19 dated item.
 - 0.30.125 Solana mainnet Safe fix, 0.30.126 exact token amounts (precision fix), 0.30.127 a page for every token
   (chart, logo, market data), visible checkmark, review warning above the buttons, extension Safe spacing,
   0.30.128 recovery phrase "Later" (checked when real coins arrive). All on TestFlight and Android.

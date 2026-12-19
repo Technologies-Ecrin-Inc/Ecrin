@@ -1,0 +1,145 @@
+--- a/app/site/site.js
++++ b/app/site/site.js
+@@ -11,21 +11,11 @@
+ const logo=()=>`<a href="#top" class="logo"><i>${mark}</i>Ecrin</a>`
+ const notice=()=>T('Public beta · Code not audited','Bêta publique · Code non audité')
+ const get=()=>T('Get Ecrin','Obtenir Ecrin')
+-const media=window.previewMedia
+-const safeShot=()=>media?.[fr?'safeFR':'safeEN']||'/site/safe-'+(fr?'fr':'en')+'.jpg'
+-const shot=n=> media?.shots[(fr?'fr':'en')+n] || '/site/shots/'+(fr?'fr':'en')+'/'+n+'.jpg'
+-
+-// Shared device hardware stays still while the display changes underneath.
++const shot=name=>window.previewMedia?.screens?.[(fr?'fr':'en')+name] || `/site/screens/${fr?'fr':'en'}/${name}.webp`
++
++// Each capture includes the system bars. Only the hardware stays above the fade.
+ const device=content=>`<span class="glass"><span class="displayMask">
+- <span class="statusBar" aria-hidden="true">
+-  <span>9:41</span><span class="island"></span>
+-  <svg viewBox="0 0 78 14" fill="currentColor">
+-   <path d="M0 13V9h3v4zm5 0V7h3v6zm5 0V4h3v9zm5 0V1h3v12z"/>
+-   <path d="M24 4q9-8 18 0l-2 2q-7-6-14 0zm3.5 3.5q5.5-5 11 0l-2 2q-3.5-3-7 0zm3.5 3.4q2-2 4 0L33 13z"/>
+-   <rect x="49" y="1" width="25" height="12" rx="4" fill="none" stroke="currentColor" opacity=".6"/>
+-   <rect x="51" y="3" width="21" height="8" rx="2"/><path d="M76 5q4 2 0 4z"/>
+-  </svg>
+- </span>${content}</span></span>`
++ <span class="island" aria-hidden="true"></span>${content}</span></span>`
+ const still=matchMedia('(prefers-reduced-motion: reduce)')
+
+
+@@ -60,7 +50,7 @@
+  <p>${T('A Wallet for everyday use. A Safe that gives you time to cancel a withdrawal.','Un portefeuille pour le quotidien. Un Safe qui vous laisse le temps d’annuler un retrait.')}</p>
+  <div class="buttons"><button class="pill blue" data-get>${get()}${mark}</button><a href="#try" class="pill ghost">${T('Try the Safe','Essayer le Safe')}</a></div>
+  <small>${notice()}</small></div>
+- <div class="sculpture" aria-hidden="true"><div class="storeShot">${device(`<img class="openSafe" alt="" fetchpriority="high" src="${safeShot()}">`)}</div></div>
++ <div class="sculpture" aria-hidden="true"><div class="storeShot">${device(`<img class="capture" alt="" fetchpriority="high" src="${shot('safe')}">`)}</div></div>
+  </div><div class="wrap below"><a href="#story">${ic('down')}${T('Discover the Safe','Découvrir le Safe')}</a><span>${T('You hold the keys','Vous gardez vos clés')}</span></div></section>
+  <section class="night" id="story"><div class="film"><div class="wrap duo cut">
+  <div class="copy">
+@@ -518,32 +508,17 @@
+  const host=$('phone')
+  if(!host.children.length){
+   host.innerHTML=device('<span class="strip"></span>')
+-  for(const [i,file] of ['1-home2','safe','2-activity'].entries()){
++  for(const [i,file] of ['home','waiting','expanded'].entries()){
+    const img=new Image()
+    img.alt='Ecrin · '+tabs()[i]
+    img.className='capture'
+-   img.src=i===1?safeShot():shot(file)
++   img.lang=fr?'fr-CA':'en'
++   img.fetchPriority='low'
++   img.src=shot(file)
+    const pane=document.createElement('span')
+    pane.className='pane'
++   pane.append(img)
+    host.querySelector('.strip').append(pane)
+-   if(i===1){
+-    img.classList.add('openSafe')
+-    img.lang=fr?'fr-CA':'en'
+-    pane.append(img)
+-   }else{
+-    const viewport=document.createElement('span')
+-    viewport.className='viewport'
+-    viewport.append(img)
+-    pane.append(viewport)
+-    // Keep the original Wallet dock fixed above the home indicator.
+-    if(i===0){
+-     const dock=document.createElement('span')
+-     dock.className='walletDock'
+-     dock.setAttribute('aria-hidden','true')
+-     dock.style.backgroundImage='url("'+img.src+'")'
+-     pane.append(dock)
+-    }
+-   }
+    img.dataset.view=i
+    img.decode().catch(()=>{})
+   }
+--- a/app/site/style.css
++++ b/app/site/style.css
+@@ -297,25 +297,14 @@
+ .sequence .copy,.sequence .phones,.sequence #clock{animation:none}
+ #time .pin{position:relative;isolation:isolate}
+ #time .pin:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse closest-side at 73% 50%,#19347e,transparent)}
+-/* A 393 × 852 pt screen inside a constant, proportional bezel. */
++/* A 390 × 844 pt screen inside a constant, proportional bezel. */
+ .glass{position:relative;display:block;margin:1.2cqw;padding:2.15cqw;border-radius:15cqw;background:#04050a;box-shadow:0 0 0 1px #161924}
+-.displayMask{display:block;position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;aspect-ratio:393/852;border-radius:13cqw;background:#091344}
+-.statusBar{position:absolute;z-index:2;inset:0 0 auto;height:15cqw;padding:0 7.5cqw 0 12cqw;display:flex;align-items:center;justify-content:space-between;font:600 4.2cqw/1 Tight,sans-serif;color:white;letter-spacing:0}
+-.statusBar svg{width:19.5cqw}
+-.island{position:absolute;top:2.8cqw;left:34%;width:32%;height:9.4cqw;border-radius:99px;background:#030407}
++.displayMask{display:block;position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;aspect-ratio:390/844;border-radius:13cqw;background:#091344}
++.island{position:absolute;z-index:2;top:2.7cqw;left:35.5%;width:29%;height:8.5cqw;border-radius:99px;background:#030407}
+ .island:after{content:"";position:absolute;right:7%;top:30%;height:40%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 60% 40%,#203467,#080b14 55%,#1c1d22)}
+-.displayMask:after{content:"";position:absolute;bottom:2cqw;height:1.25cqw;width:34%;left:33%;background:white;border-radius:50px;z-index:2}
+ .strip,.pane{position:absolute;inset:0}
+ .pane[hidden]{display:none}
+-.pane,.displayMask:has(>.openSafe){background:radial-gradient(ellipse 64% 22% at 50% 7%,#3258e3,#152b99 82%,#091344)}
+-.pane:last-child{background:#152b99}
+-/* Stop below the holdings heading, before the first row meets the home indicator. */
+-.openSafe{position:absolute;top:13.8cqw;left:-2.25%;width:104.5%;height:auto}
+-.viewport{position:absolute;inset:14.6cqw 0 0;overflow:hidden}
+-/* 1048 px of the 1320 px App Store artwork is the actual app. */
+-.viewport .capture{display:block;position:absolute;width:125.9542%;max-width:none;left:-12.9771%;top:0;margin-top:-55.53%}
+-.walletDock{position:absolute;inset:auto 0 5.3cqw;height:12.6cqw;background-color:#081241;background-size:125.9542% auto;background-position:center -258.2cqw;background-repeat:no-repeat}
+-.pane:first-child .viewport{bottom:17.8cqw}
++.displayMask .capture{display:block;width:100%;height:100%;object-fit:contain}
+ #wallet .switch:before{transition:transform .59s cubic-bezier(.3,0,.15,1)}
+ #wallet .switch button{transition:color .55s ease}
+ #time .switch{display:inline-grid;grid-template-columns:repeat(3,1fr);position:relative;isolation:isolate;gap:0}
+--- a/app/index.html
++++ b/app/index.html
+@@ -27,13 +27,13 @@
+   <link rel="icon" type="image/png" sizes="192x192" href="/icon2-192.png?v=3" />
+   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7.5' fill='%232F5BFF'/%3E%3Cpolygon points='16,6.91 23.7,16 16,25.09 8.3,16' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpolygon points='16,12.19 19.23,16 16,19.81 12.77,16' fill='%23fff'/%3E%3C/svg%3E" />
+   <meta name="theme-color" content="#f7f8fc" />
+-  <link rel="preload" href="/site/safe-en.jpg" as="image" />
+-  <link rel="stylesheet" href="/site/style.css?v=6" />
++  <link rel="preload" href="/site/screens/en/safe.webp" as="image" />
++  <link rel="stylesheet" href="/site/style.css?v=7" />
+ </head>
+ <body>
+ <div id="page"></div>
+ <noscript><p style="padding:24px;font-family:system-ui">Ecrin: a wallet with a Safe. Turn on JavaScript to see this page.</p></noscript>
+ <script src="/site/coins.js?v=1"></script>
+-<script src="/site/site.js?v=9"></script>
++<script src="/site/site.js?v=10"></script>
+ </body>
+ </html>
+--- a/app/fr/index.html
++++ b/app/fr/index.html
+@@ -27,13 +27,13 @@
+   <link rel="icon" type="image/png" sizes="192x192" href="/icon2-192.png?v=3" />
+   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7.5' fill='%232F5BFF'/%3E%3Cpolygon points='16,6.91 23.7,16 16,25.09 8.3,16' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpolygon points='16,12.19 19.23,16 16,19.81 12.77,16' fill='%23fff'/%3E%3C/svg%3E" />
+   <meta name="theme-color" content="#f7f8fc" />
+-  <link rel="preload" href="/site/safe-fr.jpg" as="image" />
+-  <link rel="stylesheet" href="/site/style.css?v=6" />
++  <link rel="preload" href="/site/screens/fr/safe.webp" as="image" />
++  <link rel="stylesheet" href="/site/style.css?v=7" />
+ </head>
+ <body>
+ <div id="page"></div>
+ <noscript><p style="padding:24px;font-family:system-ui">Ecrin : un portefeuille avec un Safe. Activez JavaScript pour voir cette page.</p></noscript>
+ <script src="/site/coins.js?v=1"></script>
+-<script src="/site/site.js?v=9"></script>
++<script src="/site/site.js?v=10"></script>
+ </body>
+ </html>

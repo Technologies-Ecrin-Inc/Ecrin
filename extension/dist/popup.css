@@ -6584,3 +6584,5 @@ html:root[data-theme] #panel .pfoot.snd-foot:not(#z) { bottom: 0 !important; }
 html:root[data-theme] #panel .pfoot.snd-foot:not(#z):not(#y) { margin-left: -16px !important; margin-right: -16px !important; width: calc(100% + 32px) !important; padding-left: 16px !important; padding-right: 16px !important; }
 html:root[data-skin="ecrin"] #panel .pfoot.snd-foot:not(#z):not(#y) { background: linear-gradient(to bottom, rgba(7, 16, 56, 0), #071038 34%) !important; }
 .pr-what .pr-sub { display: inline-block; margin-top: 6px; font-size: 14.5px; color: var(--muted); }
+/* Home: "Net worth" and its eye scale with the diamond, like the number */
+.home .lz-in .hero-l { zoom: var(--lzk, 1); }

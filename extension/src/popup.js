@@ -1778,11 +1778,13 @@ function fitHome(root) {
 function fitLz(root) {
   const big = root.querySelector(".lz-in .big"), wrap = big?.closest(".lz-wrap"); if (!big || !wrap) return;
   const fit = () => {
-    big.style.removeProperty("font-size");
-    const w = wrap.getBoundingClientRect(), b = big.getBoundingClientRect(); if (!w.width || !b.width) return;
-    const s = w.width / 220, cy = w.top + w.height / 2, dy = Math.max(Math.abs(b.top - cy), Math.abs(b.bottom - cy));
-    const room = 2 * ((118 * s) / Math.SQRT2 - dy - 4 * s);
-    if (b.width > room && room > 0) big.style.setProperty("font-size", `${Math.max(16, (parseFloat(getComputedStyle(big).fontSize) * room) / b.width).toFixed(1)}px`, "important");
+    // The number and its label keep the same size relative to the diamond (Home shrinks the diamond on shorter
+    // screens): the number about 47% of its width. A long amount shrinks so it never passes 56%.
+    const w0 = wrap.getBoundingClientRect().width; if (!w0) return;
+    wrap.style.setProperty("--lzk", Math.min(1, Math.max(0.75, w0 / 300)).toFixed(3));
+    let f = Math.min(38, Math.max(18, w0 * 0.115)); big.style.setProperty("font-size", `${f.toFixed(1)}px`, "important");
+    const bw = big.getBoundingClientRect().width, max = w0 * 0.56;
+    if (bw > max) { f = Math.max(16, (f * max) / bw); big.style.setProperty("font-size", `${f.toFixed(1)}px`, "important"); }
   };
   fit(); new MutationObserver(fit).observe(big, { childList: true, subtree: true, characterData: true });
 }

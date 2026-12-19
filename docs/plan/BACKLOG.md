@@ -37,6 +37,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Dec 21, 05:30 UTC: Safe v2 live test, day-10 check (scheduled).
 
 ## Done Dec 17–18
+- Dec 19: About page (EN/FR), dated contract changelog on Security (auto-updated after deploys), 9b wording (guardian optional, Solana note, USDC/USDT freeze; wallet note in 0.30.148), store pictures for both stores (8, from the store build), Android store build in Play production review, Chrome 0.30.147 in review, Astra PR #6 already live (files synced), website spacing pass.
 - Dec 19: 0.30.146 Send review fixes (buttons on the bottom edge on iPhone, readable fees, Ethereum arrival times, plain
   Total line, no drag handle), steps slide between phases, Home "Beta" footer removed (not audited stays on Safe/Settings/onboarding).
 - Terms page: "testnet beta" wording replaced for real money in early access (44332a3b). 0.30.145 on TestFlight and Android (Dec 19, 4 AM UTC).
@@ -59,18 +60,14 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
    with Max, withdraw, cancel, check Safe and History. On a new device, Safe tokens appear once the token is in the
    Wallet or added by address (the background scan of past deposits is slow on long chains).
 1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still waiting Dec 19, checked 7:50 AM). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
-2. **[P2] Website redesign (Astra)**: Astra opens a PR on the fork (`design/website`). Claude reviews: claims, phone layout, speed, French. Merge, then ship.
-   - No top bar; scroll-driven delay section; 3rd section scroll treatment; real 3D Safe in the 4th section.
-4. **[P1] Android to production**: submit to Google Play review (internal track is green on 0.30.118).
-5. **[P1] Chrome Web Store**: 0.30.124 in review (submitted Dec 17); resubmit the latest once approved.
+5. **[P1] Chrome Web Store**: 0.30.124 public (6 users); 0.30.147 in review since Dec 19. Publish 0.30.148 once approved.
 
 ## Next
 6. **[P1] Ethereum mainnet roles**: owner funds the deployer (about 0.0006 ETH), then move the brake and fee roles (owner approves first).
 7. **[P1] Multisig**: needs 3 signer addresses from the owner.
 8. **[P3] Safe v2 phase 3** (Testnet app screens + rescue relay) to finish; then phases 4 and 5.
 9. **[P3] Safe v2 live test**: day-10 check on Dec 21 (scheduled).
-9a. **[P1] Trust signals** (from an outside review, Dec 16): an About / Team page (company name, how to reach us; owner decides what to show), a public security contact (security.txt + email) and a dated changelog of contract deployments. No bug bounty for now.
-9b. **[P1] Wording fixes from the review**: guardian is optional and only speeds things up (never blocks); Solana note next to "not audited" (no mainnet Safe yet, key moves to a multisig first); USDC/USDT can be frozen by their issuer, Safe included (Security page + a note when protecting them in the wallet).
+9a. **[P1] Security email**: security@ecrinprotocol.app needs a Cloudflare Email Routing rule (owner, dashboard; this session's token can't). Then Claude adds it to security.txt, Security and About.
 9c. **[P1] Commitments that don't come undone (Safe v2, before mainnet)**: a rule switched off still reopens the door after the rule delay, and people rarely switch it back on. Add to the Safe v2 contract, as choices at Safe setup:
     - "Locked for good": one-way switches. Once on, "Trusted sends also wait" (and optionally: no shorter delay, no higher daily limit, the betting-site warning) can never be turned off for that Safe. Getting out means a new Safe and a normal delayed withdrawal.
     - "Needs my guardian to loosen": any loosening needs the guardian's approval on top of the rule delay.

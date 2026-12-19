@@ -924,3 +924,6 @@ Object.assign(FR, { "Backup": "Sauvegarde", "Save my phrase": "Sauvegarder ma ph
   "Accounts": "Comptes", "Switch account": "Changer de compte", "Wallet security": "Sécurité du Wallet", "Your Wallet is empty": "Votre Wallet est vide", "Receive funds to get started.": "Recevez des fonds pour commencer.",
   "Get test coins": "Obtenir des jetons de test", "Everything is in your Safe": "Tout est dans votre Safe", "Request a withdrawal to move funds to your Wallet.": "Demandez un retrait pour transférer des fonds vers votre Wallet.",
   "No matches": "Aucun résultat", "Try another name or network.": "Essayez un autre nom ou réseau.", "Clear search": "Effacer la recherche", "Reading your balance…": "Lecture de votre solde…" });
+// Send review: the new-address warning, and a total whose coin amount has a space ("6,1249 SOL + network fee").
+Object.assign(FR, { "You've never sent to this address from Ecrin. Check the first and last characters against where you copied it.": "Vous n'avez jamais envoyé à cette adresse depuis Ecrin. Vérifiez les premiers et derniers caractères avec l'endroit où vous l'avez copiée." });
+FR_RE.unshift([/^(.+) \+ network fee$/, "$1 + frais de réseau"]);

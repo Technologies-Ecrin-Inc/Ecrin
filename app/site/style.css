@@ -297,25 +297,26 @@ footer>div:last-child{gap:13px}
 .sequence .copy,.sequence .phones,.sequence #clock{animation:none}
 #time .pin{position:relative;isolation:isolate}
 #time .pin:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse closest-side at 73% 50%,#19347e,transparent)}
-/* A 393 × 852 pt screen inside a constant, proportional bezel. */
+/* A 390 × 844 pt screen inside a constant, proportional bezel. */
 .glass{position:relative;display:block;margin:1.2cqw;padding:2.15cqw;border-radius:15cqw;background:#04050a;box-shadow:0 0 0 1px #161924}
-.displayMask{display:block;position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;aspect-ratio:393/852;border-radius:13cqw;background:#091344}
-.statusBar{position:absolute;z-index:2;inset:0 0 auto;height:15cqw;padding:0 7.5cqw 0 12cqw;display:flex;align-items:center;justify-content:space-between;font:600 4.2cqw/1 Tight,sans-serif;color:white;letter-spacing:0}
-.statusBar svg{width:19.5cqw}
-.island{position:absolute;top:2.8cqw;left:34%;width:32%;height:9.4cqw;border-radius:99px;background:#030407}
+.displayMask{display:block;position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;aspect-ratio:390/844;border-radius:13cqw;background:#091344}
+.island{position:absolute;z-index:2;top:2.7cqw;left:35.5%;width:29%;height:8.5cqw;border-radius:99px;background:#030407}
 .island:after{content:"";position:absolute;right:7%;top:30%;height:40%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 60% 40%,#203467,#080b14 55%,#1c1d22)}
-.displayMask:after{content:"";position:absolute;bottom:2cqw;height:1.25cqw;width:34%;left:33%;background:white;border-radius:50px;z-index:2}
 .strip,.pane{position:absolute;inset:0}
 .pane[hidden]{display:none}
-.pane,.displayMask:has(>.openSafe){background:radial-gradient(ellipse 64% 22% at 50% 7%,#3258e3,#152b99 82%,#091344)}
-.pane:last-child{background:#152b99}
-/* Stop below the holdings heading, before the first row meets the home indicator. */
-.openSafe{position:absolute;top:13.8cqw;left:-2.25%;width:104.5%;height:auto}
-.viewport{position:absolute;inset:14.6cqw 0 0;overflow:hidden}
-/* 1048 px of the 1320 px App Store artwork is the actual app. */
-.viewport .capture{display:block;position:absolute;width:125.9542%;max-width:none;left:-12.9771%;top:0;margin-top:-55.53%}
-.walletDock{position:absolute;inset:auto 0 5.3cqw;height:12.6cqw;background-color:#081241;background-size:125.9542% auto;background-position:center -258.2cqw;background-repeat:no-repeat}
-.pane:first-child .viewport{bottom:17.8cqw}
+.displayMask .capture{display:block;width:100%;height:100%;object-fit:contain}
+/* Rotate around the centre without moving the phone or its layout box. */
+#wallet #phone{transform-origin:50% 50%;transition:none}
+@media (prefers-reduced-motion:no-preference){
+ #wallet #phone{
+  --yaw:0deg;--edge:0px;
+  transform:perspective(2100px) rotateY(var(--yaw));
+  box-shadow:0 0 0 1px #3a4052,var(--edge) 0 0 #aeb5c5,calc(var(--edge) * 1.5) 0 0 #50576a,0 9px 16px -5px #07103028,0 30px 64px -20px #0d215d61;
+  transition:transform 1.25s cubic-bezier(.42,0,.2,1),box-shadow 1.25s cubic-bezier(.42,0,.2,1)
+ }
+ #wallet #phone[data-pose="left"]{--yaw:-17deg;--edge:3px}
+ #wallet #phone[data-pose="right"]{--yaw:17deg;--edge:-3px}
+}
 #wallet .switch:before{transition:transform .59s cubic-bezier(.3,0,.15,1)}
 #wallet .switch button{transition:color .55s ease}
 #time .switch{display:inline-grid;grid-template-columns:repeat(3,1fr);position:relative;isolation:isolate;gap:0}

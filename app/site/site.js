@@ -11,21 +11,11 @@ const ic=k=>platforms[k]||`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true
 const logo=()=>`<a href="#top" class="logo"><i>${mark}</i>Ecrin</a>`
 const notice=()=>T('Public beta · Code not audited','Bêta publique · Code non audité')
 const get=()=>T('Get Ecrin','Obtenir Ecrin')
-const media=window.previewMedia
-const safeShot=()=>media?.[fr?'safeFR':'safeEN']||'/site/safe-'+(fr?'fr':'en')+'.jpg'
-const shot=n=> media?.shots[(fr?'fr':'en')+n] || '/site/shots/'+(fr?'fr':'en')+'/'+n+'.jpg'
+const shot=name=>window.previewMedia?.screens?.[(fr?'fr':'en')+name] || `/site/screens/${fr?'fr':'en'}/${name}.webp`
 
-// Shared device hardware stays still while the display changes underneath.
+// Each capture includes the system bars. Only the hardware stays above the fade.
 const device=content=>`<span class="glass"><span class="displayMask">
- <span class="statusBar" aria-hidden="true">
-  <span>9:41</span><span class="island"></span>
-  <svg viewBox="0 0 78 14" fill="currentColor">
-   <path d="M0 13V9h3v4zm5 0V7h3v6zm5 0V4h3v9zm5 0V1h3v12z"/>
-   <path d="M24 4q9-8 18 0l-2 2q-7-6-14 0zm3.5 3.5q5.5-5 11 0l-2 2q-3.5-3-7 0zm3.5 3.4q2-2 4 0L33 13z"/>
-   <rect x="49" y="1" width="25" height="12" rx="4" fill="none" stroke="currentColor" opacity=".6"/>
-   <rect x="51" y="3" width="21" height="8" rx="2"/><path d="M76 5q4 2 0 4z"/>
-  </svg>
- </span>${content}</span></span>`
+ <span class="island" aria-hidden="true"></span>${content}</span></span>`
 const still=matchMedia('(prefers-reduced-motion: reduce)')
 
 
@@ -60,7 +50,7 @@ function render(){
  <p>${T('A Wallet for everyday use. A Safe that gives you time to cancel a withdrawal.','Un portefeuille pour le quotidien. Un Safe qui vous laisse le temps d’annuler un retrait.')}</p>
  <div class="buttons"><button class="pill blue" data-get>${get()}${mark}</button><a href="#try" class="pill ghost">${T('Try the Safe','Essayer le Safe')}</a></div>
  <small>${notice()}</small></div>
- <div class="sculpture" aria-hidden="true"><div class="storeShot">${device(`<img class="openSafe" alt="" fetchpriority="high" src="${safeShot()}">`)}</div></div>
+ <div class="sculpture" aria-hidden="true"><div class="storeShot">${device(`<img class="capture" alt="" fetchpriority="high" src="${shot('safe')}">`)}</div></div>
  </div><div class="wrap below"><a href="#story">${ic('down')}${T('Discover the Safe','Découvrir le Safe')}</a><span>${T('You hold the keys','Vous gardez vos clés')}</span></div></section>
  <section class="night" id="story"><div class="film"><div class="wrap duo cut">
  <div class="copy">
@@ -468,6 +458,8 @@ function movePhone(host){
  const strip=host.querySelector('.strip')
  const panes=[...strip.children]
  const target=tab
+ // The handset holds its pose independently of the screen fade.
+ host.dataset.pose=['front','left','right'][target]
  function select(){
   panes.forEach((pane,i)=>pane.hidden=i!==target)
   host.dataset.current=target
@@ -518,32 +510,17 @@ function showPhone(){
  const host=$('phone')
  if(!host.children.length){
   host.innerHTML=device('<span class="strip"></span>')
-  for(const [i,file] of ['1-home2','safe','2-activity'].entries()){
+  for(const [i,file] of ['home','waiting','expanded'].entries()){
    const img=new Image()
    img.alt='Ecrin · '+tabs()[i]
    img.className='capture'
-   img.src=i===1?safeShot():shot(file)
+   img.lang=fr?'fr-CA':'en'
+   img.fetchPriority='low'
+   img.src=shot(file)
    const pane=document.createElement('span')
    pane.className='pane'
+   pane.append(img)
    host.querySelector('.strip').append(pane)
-   if(i===1){
-    img.classList.add('openSafe')
-    img.lang=fr?'fr-CA':'en'
-    pane.append(img)
-   }else{
-    const viewport=document.createElement('span')
-    viewport.className='viewport'
-    viewport.append(img)
-    pane.append(viewport)
-    // Keep the original Wallet dock fixed above the home indicator.
-    if(i===0){
-     const dock=document.createElement('span')
-     dock.className='walletDock'
-     dock.setAttribute('aria-hidden','true')
-     dock.style.backgroundImage='url("'+img.src+'")'
-     pane.append(dock)
-    }
-   }
    img.dataset.view=i
    img.decode().catch(()=>{})
   }

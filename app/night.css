@@ -224,3 +224,5 @@ td:first-child { color: var(--ink); }
 .foot-s .wrap { max-width: none; padding-left: clamp(20px, 5vw, 72px); padding-right: clamp(20px, 5vw, 72px); }
 .foot-card { padding: 60px 0 70px; }
 @media (max-width: 860px) { .nav-in { padding: 14px 18px 12px; } .nav .btn { padding: 9px 15px; font-size: 14px; } }
+/* A table right after a paragraph gets the same air as after a table */
+.doc-sec :is(p, ul) + .table-card { margin-top: 22px; }

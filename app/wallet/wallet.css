@@ -6496,6 +6496,33 @@ html:root[data-theme] #panel .pr + .pfoot a.btn.ghost { background: transparent 
 #panel .who-q .in-btn > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); margin: 0; pointer-events: none; }
 #panel .who-q .in-btn input { padding-left: 42px; padding-right: 14px; }
 
+/* ===== Activity and Search (Astra round 2): pending requests as expandable records ===== */
+.pq { margin: 0 0 10px; border-radius: 18px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line-2, var(--line)); overflow: hidden; }
+.pq-h { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.pq-h .coin { flex: none; width: 32px; height: 32px; }
+.pq-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pq-t b { font: 500 16px/1.3 var(--font); color: var(--ink); }
+.pq-t small { font-size: 14.5px; line-height: 1.4; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pq-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #FFCC88; transform: translateY(-1px); }
+.pq.ready .pq-dot { background: #83E3C2; }
+:root[data-theme="light"] .pq-dot { background: #905509; } :root[data-theme="light"] .pq.ready .pq-dot { background: #06745C; }
+.pq-chev { flex: none; display: grid; place-items: center; width: 24px; height: 24px; transition: transform .18s cubic-bezier(.2, .75, .25, 1); }
+.pq-chev svg { width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 1.8; }
+.pq.open .pq-chev { transform: rotate(180deg); }
+.pq-tl { list-style: none; margin: 0; padding: 4px 16px 4px 40px; position: relative; }
+.pq-tl::before { content: ""; position: absolute; left: 25px; top: 12px; bottom: 16px; width: 1px; background: var(--line-2, var(--line)); }
+.pq-tl li { position: relative; padding: 8px 0; display: flex; flex-direction: column; gap: 2px; }
+.pq-tl li::before { content: ""; position: absolute; left: -18px; top: 15px; width: 7px; height: 7px; border-radius: 50%; background: #557FFF; }
+.pq-tl b { font: 500 15.5px var(--font); color: var(--ink); } .pq-tl small { font-size: 14.5px; color: var(--muted); }
+.pq-acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 6px 14px 14px; }
+.pq-acts.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+html:root[data-theme] .pq-acts .btn { min-height: 44px; border-radius: 99px; }
+html:root[data-theme] .pq-acts .btn:not(.primary):not(.danger):not(.link) { background: transparent !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; color: var(--ink) !important; }
+.sr-pend { margin-bottom: 6px; }
+.sr-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.sr-pill { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; border-radius: 99px; border: 0; background: transparent; box-shadow: inset 0 0 0 1px var(--line-2, var(--line)); color: var(--ink); font: 500 15.5px var(--font); cursor: pointer; }
+.sr-pill span { display: grid; place-items: center; width: 16px; height: 16px; } .sr-pill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,

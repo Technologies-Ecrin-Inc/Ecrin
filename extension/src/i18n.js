@@ -914,3 +914,7 @@ Object.assign(FR, { "Paste": "Coller", "Contacts": "Contacts", "Scan": "Scanner"
 FR_RE.unshift([/^Check the first and last characters of the (.+) address before sending\.(?: A name works too \(like (.+)\)\.)?$/, (_, n, ex) => `Vérifiez les premiers et les derniers caractères de l'adresse ${n} avant l'envoi.${ex ? ` Un nom fonctionne aussi (comme ${ex}).` : ""}`],
   [/^Waiting for confirmation on (.+)\.$/, "En attente de confirmation sur $1."]);
 Object.assign(FR, { "The transaction failed on-chain.": "La transaction a échoué sur le réseau." });
+
+// Activity and Search (Astra round 2).
+Object.assign(FR, { "Pending requests": "Demandes en attente", "Shortcuts": "Raccourcis", "Withdrawal delay": "Délai de retrait", "Ready to release": "Prêt à libérer", "Ready to leave": "Prêt à partir", "Leaves": "Part", "Leaves in": "Part dans", "Ready to release in": "Prêt à libérer dans" });
+FR_RE.unshift([/^Withdrawal · (.+)$/, "Retrait · $1"]);

@@ -1953,9 +1953,11 @@ function searchRows(raw) {
   if (isMain() && !S.coinIx && !S.coinIxFail && q) coinIndex().then(() => { const el = document.getElementById("srl"); if (el && S.panel?.p === "search") el.innerHTML = searchRows(S.panel.q || ""); });
   const nNets = (u, nm) => { const n = coinNets(u, nm).length; return n > 1 ? ` · ${n} networks` : ""; };
   const coinRow = (c) => row(coin(c.logo), c.name, c.usd ? `${c.unit} · you have ${mask(money(c.usd))}` : `${c.unit}${nNets(c.unit, c.name)}${S.prices[c.cg]?.usd != null ? ` · ${money(S.prices[c.cg].usd)}` : ""}`, `data-act="srch-go" data-x="tok" data-u="${c.unit}"`);
+  const pend = safePend(), pendHit = pend.filter((x) => !q || words.every((w2) => `withdrawal ${unitOfA(x.a, x.r.k)} ${NETS[x.r.k]?.name} ${amtOn(x.amount, x.a, x.r.k)}`.toLowerCase().includes(w2)));
+  const pendSec = pendHit.length ? `<p class="who-h">Pending requests</p><div class="sr-pend">${pendHit.map(pendRecord).join("")}</div>` : "";
   if (!q) {
     const quick = SRCH_ACTS().slice(0, 6);
-    return `<div class="sr-quick">${quick.map(([t, , ic, a]) => `<button class="sr-q" ${a}><span>${ic}</span>${t}</button>`).join("")}</div>
+    return `${pendSec}<p class="who-h">Shortcuts</p><div class="sr-pills">${quick.map(([t, , ic, a]) => `<button class="sr-pill" ${a}><span>${ic}</span>${t}</button>`).join("")}</div>
       ${sec("Your coins", coins.filter((c) => c.usd).sort((a, b) => b.usd - a.usd).slice(0, 5).map(coinRow))}
       ${sec("Popular", coins.filter((c) => !c.usd).slice(0, 4).map(coinRow))}`;
   }
@@ -1972,7 +1974,7 @@ function searchRows(raw) {
   // every other coin, from CoinGecko's search (fetched as you type)
   const more = (S.cgRes?.q === q ? S.cgRes.coins : []).filter((c) => !cs.some((x) => x.cg === c.id)).slice(0, 8);
   if (q.length >= 2 && S.cgRes?.q !== q) cgSearch(q);
-  const out2 = out + sec("More coins", more.map((c) => row(`<img class="coin" src="${esc(c.thumb)}" alt="" loading="lazy">`, c.name, `${esc(c.symbol)}${nNets(c.symbol, c.name) || (c.chain ? ` · ${esc(c.chain)}` : "")}${c.usd ? ` · ${money(c.usd)}` : ""}${c.market_cap_rank ? ` · #${c.market_cap_rank}` : ""}`, `data-act="srch-go" data-x="mkt" data-cg="${esc(c.id)}" data-u="${esc(c.symbol)}" data-nm="${esc(c.name)}" data-th="${esc(c.thumb || "")}" data-px="${c.usd ?? ""}" data-ch="${c.usd_24h_change ?? ""}"`)));
+  const out2 = pendSec + out + sec("More coins", more.map((c) => row(`<img class="coin" src="${esc(c.thumb)}" alt="" loading="lazy">`, c.name, `${esc(c.symbol)}${nNets(c.symbol, c.name) || (c.chain ? ` · ${esc(c.chain)}` : "")}${c.usd ? ` · ${money(c.usd)}` : ""}${c.market_cap_rank ? ` · #${c.market_cap_rank}` : ""}`, `data-act="srch-go" data-x="mkt" data-cg="${esc(c.id)}" data-u="${esc(c.symbol)}" data-nm="${esc(c.name)}" data-th="${esc(c.thumb || "")}" data-px="${c.usd ?? ""}" data-ch="${c.usd_24h_change ?? ""}"`)));
   return out2 || (q.length >= 2 && S.cgRes?.q !== q ? `<div class="empty"><i class="spin"></i></div>` : "") || `<div class="empty art">${emptyArt("search")}<b>Nothing for “${esc(raw.trim())}”</b><span>Try a coin, a network, a contact's name or a setting.</span></div>`;
 }
 
@@ -2412,15 +2414,31 @@ function dayLabel(ms) {
 }
 /** What's happening right now, above the history: a transaction on its way, and money waiting to leave a Safe
  *  (with its countdown, and Cancel one tap away). */
+// ---- Pending requests (Astra, round 2): one record per withdrawal, keyed by network, Safe and request id (never
+// matched by amount). Two summary lines; tap to open its timeline (the delay, when it can be released, what happens
+// meanwhile) with Cancel, and Release once it can be released. What's open stays open through refreshes.
+const pendKey = (x) => `${x.r.k}:${x.a}:${x.id}`;
+function pendRecord(x) {
+  const t = now() + (S.clockOff || 0), left = x.readyAt - t, ready = left <= 0, N = NETS[x.r.k], unit = esc(unitOfA(x.a, x.r.k)), key = pendKey(x), open = !!S.pendOpen?.[key];
+  const co = isCo(x.r.k), off = x.r.stale ? " disabled" : "", dl = x.r.v?.main?.withdrawDelay;
+  const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean), isMine = (d) => mine.includes(String(d)) || mine.includes(String(d).toLowerCase()); // as on the Safe screen
+  const own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
+  const fr = S.lang === "fr", to = own ? (fr ? "votre Wallet" : "your Wallet") : nm ? esc(nm) : esc(short(String(x.dest ?? x.ds ?? "")));
+  const when = new Date(x.readyAt * 1000).toLocaleString(numLoc(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const st = ready ? (co ? "Ready to leave" : "Ready to release") : `${co ? "Leaves in" : "Ready to release in"} <span class="cd" data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`;
+  return `<article class="pq${open ? " open" : ""}${ready ? " ready" : ""}"><button class="pq-h" data-act="pend-open" data-k="${esc(key)}" aria-expanded="${open}">${assetCoin(x.a)}
+      <span class="pq-t"><b>Withdrawal · ${mask(amtOn(x.amount, x.a, x.r.k))} ${unit}</b><small><i class="pq-dot"></i><span>${st}</span> · <span>${esc(nname(N))}</span></small></span><span class="pq-chev">${I.chev}</span></button>
+    ${open ? `<ol class="pq-tl">${dl ? `<li><b>Withdrawal delay</b><small>${esc(delay(dl))}</small></li>` : ""}
+      <li><b>${ready ? (co ? "Ready to leave" : "Ready to release") : co ? "Leaves" : "Ready to release"}</b><small data-notr>${esc(when)} · ${fr ? "vers" : "to"} ${to}</small>${co ? "" : `<small>Until you release it, it stays in your Safe.</small>`}</li></ol>
+      <div class="pq-acts${ready && !co ? " two" : ""}"><button class="btn ghost" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>${ready && !co ? `<button class="btn primary" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button>` : ""}</div>` : ""}</article>`;
+}
 function actLive() {
-  const run = S.inflight, pend = safePend(), t = now() + (S.clockOff || 0);
+  const run = S.inflight, pend = safePend();
   if (!run && !pend.length) return "";
   const spin = `<svg class="al-spin" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="11" width="18" height="18" rx="5" transform="rotate(45 20 20)"/></svg>`;
-  return `<div class="act-day live"><i></i>In progress</div><div class="act-live">
+  return `<div class="act-day live"><i></i>Pending requests</div><div class="act-live">
     ${run ? `<button class="arow al-row" data-act="mo-last" style="--cc:${COIN_COL[run.unit] || "#5b84ff"}"><span class="act-ico al-ic">${spin}</span><span class="ar-t"><b>${esc(run.title)}</b><small>${esc(run.sub || "")} · confirming</small></span></button>` : ""}
-    ${pend.slice(0, 3).map((x) => { const left = x.readyAt - t, unit = esc(unitOfA(x.a, x.r.k)), nm = nameFor(x.r.k, String(x.dest));
-      return `<div class="arow al-row al-safe"><span class="act-ico al-ic">${I.clock}</span><span class="ar-t"><b>${amtOn(x.amount, x.a, x.r.k)} ${unit} leaving your Safe</b><small>to ${esc(nm || short(String(x.dest)))} · ${left > 0 ? `<b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready"}</small></span>
-        <button class="al-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button></div>`; }).join("")}</div>`;
+    ${pend.map(pendRecord).join("")}</div>`;
 }
 function actRows(only) {
   const q = only ? "" : (S.actQ || "").trim().toLowerCase(), all = only || S.activity || [];
@@ -5018,6 +5036,8 @@ const actions = {
   },
   settings: () => openPanel("settings"),
   close: () => goBack(),
+  "pend-open": (el) => { const k = el.dataset.k; S.pendOpen ||= {}; S.pendOpen[k] = !S.pendOpen[k];
+    if (S.panel?.p === "search") { const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(S.panel.q || ""); translate(r, S.lang); } } else if (S.panel) renderPanel(); else paintActivity(); },
   "snd-activity": () => { closePanel(); S.tab = "activity"; render(); },
   "snd-receipt": () => { S.panel.step = "receipt"; renderPanel(); },
   "snd-edit": () => { const P = S.panel; P.step = "review"; P.err = null; P.broadcast = false; P.sig = null; renderPanel(); }, // everything you entered is kept
@@ -5666,7 +5686,7 @@ document.addEventListener("submit", async (e) => {
 // coin's page. When one reaches zero, its screen redraws once so it says it's ready (and offers what to do).
 setInterval(() => {
   if (document.hidden) return; const t = now() + (S.clockOff || 0); let ended = false;
-  document.querySelectorAll("[data-until]").forEach((n) => { const s = Math.floor(Number(n.dataset.until) - t); const txt = s <= 0 ? "Ready" : n.dataset.fmt === "hm" ? hmTxt(s) : clockTxt(s); if (n.textContent !== txt) { if (n.dataset.fmt === "dim" && s > 0) n.innerHTML = dimSec(txt); else n.textContent = txt; if (s <= 0) ended = true; } });
+  document.querySelectorAll("[data-until]").forEach((n) => { const s = Math.floor(Number(n.dataset.until) - t); const txt = s <= 0 ? "Ready" : n.dataset.fmt === "hm" ? hmTxt(s) : n.dataset.fmt === "until" ? untilTxt(s) : clockTxt(s); if (n.textContent !== txt) { if (n.dataset.fmt === "dim" && s > 0) n.innerHTML = dimSec(txt); else n.textContent = txt; if (s <= 0) ended = true; } });
   if (ended) { S.eligAt = Date.now(); if (S.panel) renderPanel(); else if (S.screen === "home") render(); } // a withdrawal just became releasable: the Safe's edge lights once
   document.querySelectorAll("[data-hu]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.hu) - t - 1) / Number(c.dataset.hd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
   if (S.panel?.p !== "vault") return;

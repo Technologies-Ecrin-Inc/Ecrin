@@ -68,11 +68,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 8. **[P3] Safe v2 phase 3** (Testnet app screens + rescue relay) to finish; then phases 4 and 5.
 9. **[P3] Safe v2 live test**: day-10 check on Dec 21 (scheduled).
 9a. **[P1] Security email**: security@ecrinprotocol.app needs a Cloudflare Email Routing rule (owner, dashboard; this session's token can't). Then Claude adds it to security.txt, Security and About.
-9c. **[P1] Commitments that don't come undone (Safe v2, before mainnet)**: a rule switched off still reopens the door after the rule delay, and people rarely switch it back on. Add to the Safe v2 contract, as choices at Safe setup:
-    - "Locked for good": one-way switches. Once on, "Trusted sends also wait" (and optionally: no shorter delay, no higher daily limit, the betting-site warning) can never be turned off for that Safe. Getting out means a new Safe and a normal delayed withdrawal.
-    - "Needs my guardian to loosen": any loosening needs the guardian's approval on top of the rule delay.
-    - Recommended default for anyone who chooses protection against urges. Draft the exact rules for the owner's approval before building; contract tests; in scope for the audit. The live Ethereum v1 contract is fixed and stays as is.
-    - Meanwhile (wallet only): new Safes start with "Trusted sends also wait" on.
+9c. **[P1] Commitments (Safe v2)**: built Dec 19, on Ethereum Sepolia only (0xbb89...aEf2, verified), wallet 0.30.149.
+    Phone test pending (owner). Then: deploy to the other v2 test networks (Hoodi, Base/Arbitrum/Optimism Sepolia), and
+    the guardian side (approving a loosening) in the protocol app. Not done, needs a decision: new Safes start with
+    "Trusted sends also wait" on (one more transaction, so gas on mainnet). In scope for the audit.
 10b. **[P3] Safe screen polish, next round** (with the any-token work): hide the "100%" share when there's one coin; "Protect on another network" as a quiet text link; coin-coloured diamonds in "In your Safe" and in History to match the withdrawal rows; a soft haptic and glow when a withdrawal becomes ready; "See all" in History after six entries.
 10a. **[P2] Any token in the Safe** (approved Dec 16; precision fix shipped in 0.30.126; wallet side: see 0b): the contract already accepts any ERC-20; let Protect pick any token held on the network (warn on rebasing tokens like stETH, hide unknown tokens behind "Show all").
     - Must first: the Safe client keeps token amounts as JS numbers, which lose precision past 2^53 base units (an 18-decimal token above ~0.009 units). Switch Safe token amounts to exact BigInt end to end before allowing any 18-decimal token. Money correctness, so tests on the local chain with an 18-decimal token, deposit, withdraw, cancel, release.

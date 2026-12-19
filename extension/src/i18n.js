@@ -897,3 +897,9 @@ FR_RE.unshift([/^Edit (.+)$/, "Modifier $1"]);
 // Home connection states (Astra round 2).
 Object.assign(FR, { "Balance unavailable": "Solde indisponible", "Retry": "Réessayer", "Last balance": "Dernier solde", "Updating…": "Mise à jour…", "Offline": "Hors ligne" });
 FR_RE.unshift([/^Saved at (.+) · (.+)$/, "Enregistré à $1 · $2"]);
+
+// Safe and protection receipt (Astra round 2).
+Object.assign(FR, { "Until you release it, it stays in your Safe.": "Tant que vous ne l'avez pas libéré, il reste dans votre Safe.",
+  "Funds protected": "Fonds protégés", "Protecting funds": "Protection en cours", "New Safe total": "Nouveau solde du Safe", "Waiting for network confirmation.": "En attente de confirmation du réseau.",
+  "View Safe": "Voir le Safe", "View activity": "Voir l'activité", "Done": "Terminé" });
+FR_RE.unshift([/^Withdrawals wait (.+)\. You can cancel while you wait\.$/, (_, d) => `Les retraits attendent ${frDur(d)}. Vous pouvez les annuler pendant ce délai.`]);

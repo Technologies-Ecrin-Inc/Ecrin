@@ -6422,3 +6422,39 @@ html:root .home .lz-wrap { width: var(--lz, 270px) !important; height: var(--lz,
 .lz-un .btn, .lz-saved .btn { min-width: 116px; min-height: 44px; border-radius: 99px; }
 html:root .lz-saved .big { font-size: 39px !important; letter-spacing: -.045em; line-height: 1.1; }
 html:root[data-theme] .home :is(.lz-un, .lz-saved) .btn.sm.ghost:not(.primary):not(.danger):not(.link) { background: transparent !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; padding: 0 22px; }
+
+/* ===== Safe (Astra round 2): request cards, note, smaller diamond while a withdrawal waits ===== */
+html .sb .sb-hero.cmp { zoom: .76; }
+html .sb .sq-acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; justify-content: stretch; }
+html .sb .sq-acts.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+html .sb .sq-acts .sq-x { height: 44px; width: 100%; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 500; color: var(--he-ink); background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--he-ink) 24%, transparent); }
+html .sb .sq-acts .sq-x.pri { background: var(--he-solid); color: var(--he-solid-ink); box-shadow: none; }
+html .sb .sb-note { margin: 10px 0 18px; text-align: center; font-size: 12.5px; color: var(--he-mut, var(--muted)); }
+
+/* ===== Protection confirmed (Astra round 2) ===== */
+.pr { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 4px 12px; text-align: center; --pr-edge: rgba(214, 226, 255, .9); --pr-ink: #F8FAFF; }
+:root[data-theme="light"] .pr { --pr-edge: #244ED2; --pr-ink: #0D1935; }
+.pr-art { width: 168px; height: 168px; }
+.pr-seal { width: 100%; height: 100%; fill: none; stroke: var(--pr-edge); stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.pr-echo path { stroke-width: .85; }
+.pr-trace { stroke-width: 1.3; }
+.pr-icon path { stroke: var(--pr-ink); stroke-width: 2.3; }
+.pr-copy { margin-top: 26px; width: 100%; }
+.pr-title { margin: 0; font: 500 28px/1.15 var(--font); letter-spacing: -.02em; color: var(--ink); }
+.pr-what { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.pr-receipt { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line-2, var(--line)); }
+.pr-cap { display: block; font: 500 10.5px/1.2 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.pr-sum { display: block; margin: 8px 0 10px; font: 400 32px/1.1 "IBM Plex Sans", var(--font); letter-spacing: -.045em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.pr-upd { font-size: 15px; letter-spacing: 0; color: #83E3C2; }
+:root[data-theme="light"] .pr-upd { color: #06745C; }
+.pr-note { margin: 12px auto 0; max-width: 300px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.pr-receipt .pr-note { margin-top: 0; }
+@media (max-height: 640px) { .pr { padding-top: 2vh; } .pr-art { width: 132px; height: 132px; } .pr-copy { margin-top: 16px; } .pr-receipt { margin-top: 14px; padding-top: 14px; } }
+#panel .pr + .pfoot.snd-foot { margin-left: 0; margin-right: 0; width: 100%; padding-left: 0 !important; padding-right: 0 !important; background: none !important; }
+html:root[data-theme] #panel .pr + .pfoot:not(.two) > .btn { width: 100% !important; max-width: none !important; }
+/* Secondary pills on the new screens (Astra): a 1 pt outline in every theme */
+html:root[data-theme] #panel :is(.pr, .ae) + .pfoot .btn.ghost:not(.primary):not(.danger):not(.link) { background: transparent !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; color: var(--ink) !important; }
+/* A withdrawal just became releasable: one short highlight of the Safe's edge (320 ms), then still. Nothing moves funds. */
+@keyframes sb-elig { 0% { filter: brightness(1); } 35% { filter: brightness(1.55) drop-shadow(0 0 6px rgba(131, 227, 194, .45)); } 100% { filter: brightness(1); } }
+html .sb .sb-hero.elig .sb-face { animation: sb-elig 320ms cubic-bezier(.2, .75, .25, 1) 1; }
+@media (prefers-reduced-motion: reduce) { html .sb .sb-hero.elig .sb-face { animation: none; } }

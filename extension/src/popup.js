@@ -2735,6 +2735,7 @@ function renderPanel(enter = false) {
   P.fresh = false;
   if (enter) requestAnimationFrame(() => { if (S.panel !== P) return; el.classList.add("in"); document.body.classList.add("stacked"); }); // closed before its first frame: stay closed
   bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el);
+  if (P.p === "protect" && P.step === "done") { if (P.sealDone) sealPose(420); else sealPlay(P); }
   // the top bar turns frosted once the page scrolls under it
   const pane = el.querySelector(".pane"); if (pane) { const sync = () => pane.classList.toggle("scrolled", pane.scrollTop > 6); pane.addEventListener("scroll", sync, { passive: true }); if (!(was > 6)) sync(); }
   const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus({ preventScroll: true }), 200);
@@ -3206,6 +3207,53 @@ function acctAddView() {
 }
 
 function settleAe() { const h = document.querySelector("#panel .ae-halo"); if (!h || pressReduced.matches) return; h.animate([{ scale: 0.97 }, { scale: 1 }], { duration: 160, easing: "cubic-bezier(.2, .75, .25, 1)" }); }
+// ---- Protection confirmed (Astra, round 2). Before the network confirms: a closed lock and "Waiting for network
+// confirmation". Once confirmed: the lock settles, its lower edge unfolds into a check and the diamond's edge is traced
+// once (420 ms, smoothstep per phase, then still). The new Safe total shows only after the network's refreshed numbers
+// are back; until then it says "Updating…", never a guessed figure. A rejected or unconfirmed transfer never gets here.
+const SEAL_D = "M120 10 L214 120 120 230 26 120Z";
+const SEAL_P0 = [102, 124, 102, 136, 102, 140, 106, 140, 120, 140, 134, 140, 138, 140, 138, 136, 138, 124], SEAL_P1 = [99, 120, 105, 126, 107, 128, 110, 131, 113, 134, 126, 121, 130, 117, 135, 112, 142, 105];
+function protectView(P, n, a, d) {
+  const done = P.step === "done", N = NETS[S.net], what = `${mask(amt(n, a))} ${A(a).unit}  ·  ${esc(nname(N))}`;
+  const tot = P.totOk ? mask(fig(money(worth().sav))) : null;
+  const sealArt = `<svg class="pr-seal" viewBox="0 0 240 240" aria-hidden="true"><g class="pr-echo">${[1.085, 1, 0.9].map((k, i) => `<path opacity="${[0.14, 0.32, 0.23][i]}" d="${SEAL_D}" transform="translate(120 120) scale(${k}) translate(-120 -120)"/>`).join("")}</g>
+    <path class="pr-trace" d="${SEAL_D}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${done && P.sealDone ? 0 : 1}"/>
+    <g class="pr-icon"><path class="pr-bow" d="M108 115v-8a12 12 0 0 1 24 0v8"/><path class="pr-body" d="M102 124v-5q0-4 4-4h28q4 0 4 4v5"/><path class="pr-key" d="M120 125v5"/><path class="pr-tick" d="${sealTick(done && P.sealDone ? 1 : 0)}"/></g></svg>`;
+  return `${phead("Safe")}
+  <div class="pr${done ? " pr-ok" : ""}">
+    <div class="pr-art">${sealArt}</div>
+    ${done ? `<div class="pr-copy"><h2 class="pr-title">Funds protected</h2><p class="pr-what">${what}</p>
+      <div class="pr-receipt"><span class="pr-cap">New Safe total</span><b class="pr-sum">${tot ?? `<span class="pr-upd">Updating…</span>`}</b><p class="pr-note">Withdrawals wait ${d}. You can cancel while you wait.</p></div></div>`
+      : `<div class="pr-copy"><h2 class="pr-title">Protecting funds</h2><p class="pr-what">${what}</p><p class="pr-note">Waiting for network confirmation.</p></div>`}
+  </div>
+  <div class="pfoot ${done ? "two snd-foot pr-acts" : "snd-foot"}">${done ? `<button class="btn xl ghost" data-act="pr-view">View Safe</button><button class="btn primary xl" data-act="close">Done</button>` : `<button class="btn xl ghost" data-act="pr-activity">View activity</button>`}</div>`;
+}
+/** The lock's lower edge (t = 0) unfolding into the check (t = 1): both share their endpoints at the join. */
+function sealTick(t) { let k = 0; return "M_ _ L_ _ Q_ _ _ _ L_ _ L_ _ Q_ _ _ _ L_ _".replaceAll("_", () => { const i = k++; return (SEAL_P0[i] + (SEAL_P1[i] - SEAL_P0[i]) * t).toFixed(3); }); }
+const smoothT = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+function sealPose(ms) {
+  const q = (s2) => document.querySelector(`#panel .pr ${s2}`), at = (a, b) => smoothT((ms - a) / (b - a)); if (!q(".pr-seal")) return;
+  const settle = at(0, 112), m = at(108, 365), fade = 1 - at(92, 216);
+  q(".pr-icon").setAttribute("transform", `translate(0 ${-4 + 4 * settle})`);
+  q(".pr-trace").setAttribute("stroke-dashoffset", 1 - at(12, 420));
+  for (const c of [".pr-bow", ".pr-key", ".pr-body"]) q(c).setAttribute("opacity", fade);
+  q(".pr-bow").setAttribute("transform", `translate(0 ${-3 * (1 - settle) + 3 * (1 - fade)})`);
+  q(".pr-tick").setAttribute("d", sealTick(m));
+  const r = at(82, 275), h = at(62, 170), b = at(86, 210);
+  const set = (el, o, y) => { if (el) { el.style.opacity = o; el.style.transform = y ? `translateY(${y}px)` : ""; } };
+  set(q(".pr-title"), h, 4 * (1 - h)); set(q(".pr-what"), h, 0); set(q(".pr-receipt"), r, 6 * (1 - r));
+  const acts = document.querySelector("#panel .pr-acts"); if (acts) { acts.style.opacity = b; acts.inert = b < 0.55; }
+}
+/** Plays the confirmation once per protection: re-renders, refreshes and coming back never replay it. */
+function sealPlay(P) {
+  if (P.sealDone || P.sealing) return;
+  const end = () => { P.sealing = false; P.sealDone = true; sealPose(420); const acts = document.querySelector("#panel .pr-acts"); if (acts) acts.inert = false; };
+  if (pressReduced.matches || document.hidden) return end();
+  P.sealing = true; const t0 = performance.now(); // the success haptic already played when the network confirmed: no second one
+  const step = (now) => { if (S.panel !== P || document.hidden || pressReduced.matches) return end(); const ms = Math.min(420, now - t0); sealPose(ms); if (ms < 420) requestAnimationFrame(step); else end(); };
+  sealPose(0); requestAnimationFrame(step);
+}
+
 /** Edit account (Astra's editor): name, logo and colour as a draft. Nothing is saved until Save; Back and Cancel
  *  discard it. Editing an account never switches to it. Moving and removing stay here as before. */
 function acctEditView() {
@@ -3394,9 +3442,9 @@ function moveView() {
   const max = isIn ? sendMaxProtect() : tv?.available || 0;
   if (P.step === "done" || P.step === "sending") {
     const n = P.sent || units, usd = usdOf(n, a), d = delay(main.withdrawDelay);
+    if (isIn) return protectView(P, n, a, d);
     return motionView(P, isIn
-      ? { kind: "protect", N: NETS[S.net], title: ["Protecting", "Protected"], amount: `${amt(n, a)} ${A(a).unit}`, usd: usd != null ? money(usd) : "", line: "Wallet → Safe",
-          note: `It's in your Safe now. Anything leaving it waits ${d}, and you can cancel it the whole time.`, rows: [["Withdrawals wait", d]] }
+      ? null
       : { kind: "withdraw", N: NETS[S.net], title: ["Starting your withdrawal", "Withdrawal started"], amount: `${amt(n, a)} ${A(a).unit}`, usd: usd != null ? money(usd) : "", line: `Safe → ${P.dest ? short(P.dest) : "Wallet"}`,
           // Withdrawals don't arrive by themselves: after the wait you release them (the shared-key Safe sends them itself).
           note: isCo(S.net) ? `It ${P.dest ? `can leave for ${short(P.dest)}` : "reaches your Wallet"} in ${d}. Until then you can cancel it from your Safe.` : `It can be released to ${P.dest ? short(P.dest) : "your Wallet"} in ${d}. Until you release it, it stays in your Safe and you can cancel it.`, rows: [[isCo(S.net) ? "Arrives" : "Ready to release", new Date(Date.now() + main.withdrawDelay * 1000).toLocaleString(numLoc(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })]] });
@@ -3637,7 +3685,7 @@ function vaultView() {
   const C = [195, 165], HH = 154, HW = 130.4, dP = (hh, hw) => `M${C[0]} ${C[1] - hh} L${C[0] + hw} ${C[1]} L${C[0]} ${C[1] + hh} L${C[0] - hw} ${C[1]} Z`;
   const echoes = [1, 2].map((i) => `<path class="sb-echo" d="${dP(HH + 12 * i, HW + 10.16 * i)}" style="opacity:${(0.5 - 0.2 * i).toFixed(2)};--dz:${(1.6 * i).toFixed(1)}px"/>`).join("");
   const face = dP(HH, HW);
-  const hero = `<section class="sb-hero sz-tilt${first ? " in" : ""}${pend.length ? " cmp" : ""}" aria-label="${esc(state[1])}, ${esc(mask(money(total)))}">
+  const hero = `<section class="sb-hero sz-tilt${first ? " in" : ""}${pend.length ? " cmp" : ""}${S.eligAt && Date.now() - S.eligAt < 600 ? " elig" : ""}" aria-label="${esc(state[1])}, ${esc(mask(money(total)))}">
     <svg class="sb-dia" viewBox="0 0 390 330" aria-hidden="true"><defs>
       <radialGradient id="sbGlow" cx="50%" cy="50%" r="50%"><stop class="g1" offset="0"/><stop class="g2" offset="1"/></radialGradient>
       <linearGradient id="sbRim" x1="0" y1="0" x2="1" y2="1"><stop class="r1" offset="0"/><stop class="r2" offset=".5"/><stop class="r3" offset="1"/></linearGradient>
@@ -3666,8 +3714,8 @@ function vaultView() {
     return `<li class="sq-r${ready ? " ready" : ""}" style="--d:${i}">${icon}<div class="sq-m">
       <div class="sq-1"><b class="sq-a">${mask(amtOn(x.amount, x.a, x.r.k))} <span class="sq-u">${unit}</span></b><b class="sq-t">${ready ? "Ready" : `<span class="cd" data-fmt="dim" data-until="${x.readyAt}">${dimSec(clockTxt(left))}</span>`}</b></div>
       ${(() => { const line = `<span>To ${to}${multiNet ? ` · ${esc(N.name)}` : ""}</span>`, cx = `<button class="sq-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>`;
-        return ready ? `<div class="sq-2">${line}</div><div class="sq-2 sq-acts"><span class="sq-3">${cx}<button class="sq-x pri" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button></span></div>` : `<div class="sq-2">${line}<span class="sq-3">${cx}</span></div>`; })()}</div></li>`; }).join("");
-  const leavingSec = pend.length ? `<div class="sb-h"><b>Leaving</b><span>${pend.length === 1 ? "1 withdrawal" : `${pend.length} withdrawals`}</span></div><ol class="sq-rows">${rowsW}</ol>` : "";
+        return `<div class="sq-2">${line}</div><div class="sq-acts${ready ? " two" : ""}">${cx}${ready ? `<button class="sq-x pri" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button>` : ""}</div>`; })()}</div></li>`; }).join("");
+  const leavingSec = pend.length ? `<div class="sb-h"><b>Leaving</b><span>${pend.length === 1 ? "1 withdrawal" : `${pend.length} withdrawals`}</span></div><ol class="sq-rows">${rowsW}</ol>${pend.some((x) => !isCo(x.r.k)) ? `<p class="sb-note">Until you release it, it stays in your Safe.</p>` : ""}` : "";
   const fzCard = frozen.length ? `<article class="sb-card sb-fz"><div class="sb-fzh">${I.lock}<b>${allFrozen ? (safes.length === 1 ? `${esc(NETS[safes[0].k].name)} frozen` : safes.length === 2 ? "Both networks frozen" : `All ${safes.length === 3 ? "three" : safes.length} networks frozen`) : `${esc(andList(frozen.map((r) => NETS[r.k].name)))} frozen`}</b></div>
     <p>${sameFz ? "" : frozen.map((r) => `${esc(NETS[r.k].name)} until ${fzDate(r.v.main.lockedUntil)}. `).join("")}Funds can't leave during the freeze. Check the freeze in Rules.</p>
     <button class="sb-b" data-act="panel" data-p="rules">View rules</button></article>` : "";
@@ -4056,7 +4104,7 @@ async function txRun(fn, after, log) {
   try { S.lastTx = Date.now(); const sig = await fn(); S.lastTx = Date.now(); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P); await after?.(); if (log) await logActivity({ ...log, sig: P.sig }); P.step = "done"; haptic("success");
     // Show it done now and move the numbers on screen at once; the network's own numbers replace them a moment later.
     if (log && S.bal && (log.t === "send" || log.t === "protect") && log.n && !isTokA(log.a)) { const k = log.a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - Number(log.n)), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; }
-    renderPanel(); refresh().then(() => { loadActivity(); loadAll(); }); return; }
+    renderPanel(); refresh().then(() => { loadActivity(); return loadAll(); }).then(() => { if (log?.t === "protect" && S.panel === P) { P.totOk = true; bgDraw("panel", () => S.panel === P && renderPanel()); } }); return; }
   catch (e) {
     console.warn(e); txEvents.sent = null;
     // Sent but not confirmed yet: never offer the form again (a second tap would send twice). Back to where it started.
@@ -4957,6 +5005,8 @@ const actions = {
   },
   settings: () => openPanel("settings"),
   close: () => goBack(),
+  "pr-view": () => { const P = S.panel; S.panel = null; S.pstack = []; openPanel("vault"); void P; },
+  "pr-activity": () => { closePanel(); S.tab = "activity"; render(); },
   "bal-retry": () => { S.errSince = Date.now(); S.errLong = false; S.forceDraw = true; render(); refresh(); loadAll(); },
   asset: async (el) => { const P = S.panel; P.asset = el.dataset.a; P.amount = ""; P.famt = ""; P.pct = null; P.reserve = await (await eng()).reserve(P.asset); renderPanel(); },
   "fx-sw": () => {
@@ -5557,7 +5607,7 @@ document.addEventListener("submit", async (e) => {
 setInterval(() => {
   if (document.hidden) return; const t = now() + (S.clockOff || 0); let ended = false;
   document.querySelectorAll("[data-until]").forEach((n) => { const s = Math.floor(Number(n.dataset.until) - t); const txt = s <= 0 ? "Ready" : n.dataset.fmt === "hm" ? hmTxt(s) : clockTxt(s); if (n.textContent !== txt) { if (n.dataset.fmt === "dim" && s > 0) n.innerHTML = dimSec(txt); else n.textContent = txt; if (s <= 0) ended = true; } });
-  if (ended) { if (S.panel) renderPanel(); else if (S.screen === "home") render(); }
+  if (ended) { S.eligAt = Date.now(); if (S.panel) renderPanel(); else if (S.screen === "home") render(); } // a withdrawal just became releasable: the Safe's edge lights once
   document.querySelectorAll("[data-hu]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.hu) - t - 1) / Number(c.dataset.hd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
   if (S.panel?.p !== "vault") return;
   // the ring drains a little each second; a one-second linear transition joins the steps into one smooth motion

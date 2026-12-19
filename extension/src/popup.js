@@ -1707,7 +1707,6 @@ function homeView() {
     <div class="tabs ${S.showNfts ? "t3" : ""}" role="tablist">${[["tokens", "Tokens"], ...(S.showNfts ? [["nfts", "Collectibles"]] : []), ["activity", "Activity"]].map(([t, l]) => `<button role="tab" data-act="tab" data-t="${t}" aria-selected="${S.tab === t}">${l}</button>`).join("")}<i class="tab-ind" style="--i:${{ tokens: 0, nfts: 1, activity: S.showNfts ? 2 : 1 }[S.tab] || 0}"></i></div>
     <div class="tab-body">${S.tab === "activity" ? activityList() : S.tab === "nfts" && S.showNfts ? nftGrid() : tokenList(w)}</div>
     ${S.tab === "tokens" && !loading ? homeMore() : ""}
-    <footer class="home-end"><span>${LOGO}</span>${STORE ? "Code not audited" : isMain() ? "Beta" : "Testnet beta"}</footer>
     ${FULL ? dashSide(w, loading) : ""}
   </div>`;
 }
@@ -2700,9 +2699,29 @@ function patchPanel() {
   const view = views[P.p]; if (!view) return renderPanel();
   const tmp = document.createElement("div"); tmp.innerHTML = view(); translate(tmp, S.lang);
   const next = pane.cloneNode(false); next.append(...tmp.childNodes); morph(pane, next);
+  stepIn(pane, P);
   const shNow = el.querySelector(".sheet"), shWant = sheetOf(P);
   if (!!shNow !== !!shWant) return renderPanel();
   bindHolds(el); depth(el); bxScroll(el); queueMicrotask(syncTabbar);
+}
+/** Where a flow is: entering details, reviewing, following the transfer, reading the receipt. */
+function stepPhase(P) {
+  const st = P.step || "";
+  if (st === "receipt") return 4;
+  if (["sending", "done", "failed", "declined", "unknown"].includes(st)) return 3;
+  if (st === "review") return 2;
+  return P.p === "send" && P.whoDone && !P.whoPick ? 1 : 0;
+}
+/** A flow that moves to another phase: its content slides 12 pt and fades in (240 ms), forward from the right and
+ *  back from the left; the header and the buttons stay still. Same step redrawn: nothing moves. */
+function stepIn(pane, P, enter) {
+  const k = `${P.p}:${stepPhase(P)}`, was = S.stepK; S.stepK = k;
+  if (enter || !pane || !was || was === k || was.split(":")[0] !== P.p || pressReduced.matches) return;
+  const dir = stepPhase(P) > Number(was.split(":")[1]) ? 1 : -1;
+  for (const c of pane.children) {
+    if (c.matches(".phead, .pfoot, .sr-only")) continue;
+    c.animate([{ opacity: 0, transform: `translate3d(${12 * dir}px, 0, 0)` }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2, .75, .25, 1)" });
+  }
 }
 // ------------------------------------------------------------------ sheets: pickers that slide up over the screen
 // The swap's coin picker, and the coin picker of Send / Receive / Protect / Withdraw / Request, open as a sheet over the
@@ -2758,7 +2777,7 @@ function renderPanel(enter = false) {
   bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el);
   if (P.p === "protect" && P.step === "done") { if (P.sealDone) sealPose(420); else sealPlay(P); }
   // the top bar turns frosted once the page scrolls under it
-  const pane = el.querySelector(".pane"); if (pane) { const sync = () => pane.classList.toggle("scrolled", pane.scrollTop > 6); pane.addEventListener("scroll", sync, { passive: true }); if (!(was > 6)) sync(); }
+  const pane = el.querySelector(".pane"); stepIn(pane, P, enter); if (pane) { const sync = () => pane.classList.toggle("scrolled", pane.scrollTop > 6); pane.addEventListener("scroll", sync, { passive: true }); if (!(was > 6)) sync(); }
   const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus({ preventScroll: true }), 200);
   // a screen whose content fits never scrolls (no drift, no rubber band); re-checked on every redraw, so one that grows can
   if (pane) requestAnimationFrame(() => { if (!pane.isConnected) return; const fits = pane.scrollHeight - pane.clientHeight < 4; pane.classList.toggle("fits", fits); if (fits && pane.scrollTop) { pane.scrollTop = 0; pane.classList.remove("scrolled"); } });
@@ -2813,6 +2832,13 @@ function sendMax() { const a = S.panel.asset; return a === "native" ? Math.max(0
 /** An address in one piece, its first and last four characters stressed (what people check). */
 const addrGroups = (a) => `<b>${esc(a.slice(0, 4))}</b>${esc(a.slice(4, -4))}<b>${esc(a.slice(-4))}</b>`;
 /** The network fee for a send, in the coin and in your currency; EVM networks ask the network for today's price. */
+/** A fee in the coin, readable: tiny test-network fees read "< 0.000001", others keep about 4 significant digits. */
+function feeNum(v) {
+  if (!(v > 0)) return "≈ 0";
+  if (v < 1e-6) return "< 0.000001";
+  const d = Math.min(8, Math.max(0, 3 - Math.floor(Math.log10(v))));
+  return "≈ " + v.toFixed(d).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+}
 function sendFee(a, speed) {
   const N = NETS[S.net], sp = speed || S.panel?.speed || "normal", k = `${S.net}:${a}:${sp}`, c = (S.feeEst ||= {})[k];
   if (N.fam === "evm") {
@@ -2820,7 +2846,7 @@ function sendFee(a, speed) {
     const q = ENG?.feeQuote ? (x) => ENG.feeQuote(a, sp).then((v) => x(v)) : (x) => Promise.resolve().then(() => ENG.feeEstimate(a)).then((v) => x({ expect: v, max: v })); // an engine without one (the demo) just shows no fee
     if ((!c || Date.now() - c.at > 30_000) && ENG && !c?.busy) { (S.feeEst[k] = { ...(c || {}), busy: true }); q((v) => { S.feeEst[k] = { v: v.expect, max: v.max, at: Date.now() }; if (S.panel?.p === "send") patchPanel(); }).catch(() => { S.feeEst[k] = { at: Date.now() }; }); }
     if (c?.v == null) return null;
-    const px = S.prices[N.cg]?.usd; return { coin: `≈ ${bxNum(c.v, `${S.net}:native`)} ${N.unit}`, usd: px != null ? c.v * px : null, max: c.max, maxUsd: px != null && c.max != null ? c.max * px : null };
+    const px = S.prices[N.cg]?.usd; return { coin: `${feeNum(c.v)} ${N.unit}`, usd: px != null ? c.v * px : null, max: c.max, maxUsd: px != null && c.max != null ? c.max * px : null };
   }
   const m = /([\d.]+)\s*([A-Z]+)/.exec(ENG?.feeText?.() || ""), px = S.prices[N.cg]?.usd;
   return m ? { coin: `≈ ${m[1]} ${m[2]}`, usd: px != null && m[2] === N.unit ? Number(m[1]) * px : null } : { coin: ENG?.feeText?.() || "", usd: null };
@@ -2828,7 +2854,7 @@ function sendFee(a, speed) {
 const feeLine = (a) => { const f = sendFee(a); return `<div class="snd-meta">${f ? `<div><span>Network fee</span><b>${f.coin}${f.usd != null ? ` <small>${f.usd < 0.01 ? "< " + money(0.01) : money(f.usd)}</small>` : ""}</b></div>` : ""}<div><span>Arrives</span><b>${arrives()}</b></div></div>`; };
 /** How long a send at this speed usually takes: Ethereum itself makes a block every 12 s, the others in seconds. */
 function speedEta(k, sp) {
-  const l1 = [1, 11155111, 560048].includes(Number(NETS[k]?.chainId));
+  const l1 = [1, 11155111, 560048].includes(Number(NETS[k]?.E?.chainId ?? NETS[k]?.chainId));
   return l1 ? { slow: "about 1 min", normal: "about 30 s", fast: "about 15 s" }[sp] : { slow: "under a minute", normal: "a few seconds", fast: "a few seconds" }[sp];
 }
 /** How long a send takes to land, said plainly: the network's usual confirmation time. */
@@ -2867,7 +2893,7 @@ function sendView() {
   if (P.step === "review") {
     const self = P.to.trim() === e.address;
     return `${phead("Review")}
-      <div class="rev rev-card"><i class="sheet-h" aria-hidden="true"></i>
+      <div class="rev rev-card">
         <div class="rev-amt">${assetCoin(a, "lg")}<b>${fig(amt(units, a))}</b><span>${A(a).unit}</span><small>${usdOf(units, a) != null ? money(usdOf(units, a)) : ""}</small></div>
         ${self ? `<p class="warn-n">That's your own address.</p>` : P.lookalike ? lookalikeNote(P) : P.newTo ? `<p class="warn-n">${I.shield}<span>You've never sent to this address from Ecrin. Check the first and last characters against where you copied it.</span></p>` : ""}
         <dl class="rev-l">
@@ -2875,7 +2901,7 @@ function sendView() {
           <div><dt>To</dt><dd class="mono rev-to">${P.toName ? `<b class="to-name">${esc(P.toName)}</b>` : ""}${addrGroups(P.to.trim())}</dd></div>
           ${P.tag ? `<div><dt>Destination tag</dt><dd class="mono">${esc(P.tag)}</dd></div>` : ""}
           <div><dt>Network</dt><dd>${NETS[S.net].name} ${NETS[S.net].net}<small class="rev-eta">Arrives ${NETS[S.net].fam === "evm" ? `in ${speedEta(S.net, P.speed || "normal")}` : arrives()}</small></dd></div>
-          ${(() => { const u = usdOf(units, a), f = sendFee(a); return u != null ? `<div class="rev-tot"><dt>Total</dt><dd>${money(u + (f?.usd || 0))}<small>${fig(amt(units, a))} ${A(a).unit} + network fee</small></dd></div>` : ""; })()}
+          ${(() => { const u = usdOf(units, a), f = sendFee(a); return u != null ? `<div class="rev-tot"><dt>Total</dt><dd>${money(u + (f?.usd || 0))}<small>${amt(units, a)} ${A(a).unit} + network fee</small></dd></div>` : ""; })()}
           ${NETS[S.net].fam === "evm" ? "" : `<div><dt>Network fee</dt><dd>${e.feeText()}</dd></div>`}
         </dl>
         ${NETS[S.net].fam === "evm" ? `<div class="fee-rows" role="radiogroup" aria-label="Network fee">${[["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].map(([k, l]) => { const f = sendFee(a, k), on = (P.speed || "normal") === k;

@@ -34,11 +34,11 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   7. Hide balances: no amounts anywhere (Home, Send available, notifications).
   8. Accounts: pencil → edit page, pick a mark and colour, Save; Cancel discards.
   9. Motion: pages slide in smoothly, buttons press without bounce, Home opens fast, only changed digits fade.
-- Dec 19 (Claude, P3, needs owner yes): remove the "Beta" logo line at the bottom of Home (owner asked Dec 18).
-  Its App Store variant reads "Code not audited": keep that notice in App Store builds (standing rule), drop only Beta/Testnet beta.
 - Dec 21, 05:30 UTC: Safe v2 live test, day-10 check (scheduled).
 
 ## Done Dec 17–18
+- Dec 19: 0.30.146 Send review fixes (buttons on the bottom edge on iPhone, readable fees, Ethereum arrival times, plain
+  Total line, no drag handle), steps slide between phases, Home "Beta" footer removed (not audited stays on Safe/Settings/onboarding).
 - Terms page: "testnet beta" wording replaced for real money in early access (44332a3b). 0.30.145 on TestFlight and Android (Dec 19, 4 AM UTC).
 - Dec 18 night: Astra round 2 redesign shipped in blocks: 0.30.139 avatars, 0.30.140 Home, 0.30.141 Safe and
   protection receipt, 0.30.142 Send, 0.30.143 Activity and Search, 0.30.144 Settings and empty states,

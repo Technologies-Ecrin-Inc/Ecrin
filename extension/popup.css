@@ -6560,3 +6560,11 @@ html:root[data-theme] body.stacked:not(:has(#panel .pane.as-sheet)) #root { tran
 .dg { animation: dg-in 160ms cubic-bezier(.2, .75, .25, 1) both; }
 @keyframes dg-in { from { opacity: .3; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html:root[data-theme] #panel .pane:not(.as-sheet):not(.grow) { transform: none; transition: opacity 1ms !important; } .home.intro .lz, .home.intro .lz-in .big, .dg { animation: none !important; } }
+
+/* Send review: Cancel / Confirm sit on the bottom edge on every browser. WebKit keeps a sticky footer above the
+   page's bottom padding, so the page drops that padding (as the keypad footer already does). */
+html:root[data-theme] #panel .pane:has(.pfoot.snd-foot) { padding-bottom: 0 !important; }
+html:root[data-theme] #panel .pfoot.snd-foot:not(#z) { bottom: 0 !important; }
+/* Fees that arrive later fill a space already kept for them: nothing below moves */
+#panel .fee-row .fr-v { min-width: 7.5em; text-align: right; }
+#panel .fee-row .fr-v b, #panel .fee-row .fr-v small { display: block; min-height: 1.25em; }

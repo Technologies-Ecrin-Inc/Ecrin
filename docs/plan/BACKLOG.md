@@ -26,7 +26,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   1. Home: everything above the bottom bar on your phone; airplane mode → "Balance unavailable" or last balance
      with its time, never $0; Retry works.
   2. Protect a small amount: closed lock until confirmed, then lock → check once; new Safe total; View Safe, Done.
-  3. Safe: pending request shows Cancel; cancel one and check the balance comes back.
+  3. Safe: start a withdrawal; it shows a full-width Cancel; cancel it and the amount stays in the Safe.
   4. Send: Paste button inside the field, Contacts picker, an amount over balance shows the error; send a small
      amount: Sending → Submitted → Confirmed → View receipt.
   5. Activity: pending withdrawal is one record that expands. Search: pending first, then pills; typing is instant.

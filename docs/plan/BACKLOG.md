@@ -37,6 +37,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Dec 21, 05:30 UTC: Safe v2 live test, day-10 check (scheduled).
 
 ## Done Dec 17–18
+- Dec 19 evening: security@ecrinprotocol.app live (security.txt, Security, About; EN/FR); 0.30.152 Send with Astra's confirmation; homepage gallery stills and turning phone live.
 - Dec 19: About page (EN/FR), dated contract changelog on Security (auto-updated after deploys), 9b wording (guardian optional, Solana note, USDC/USDT freeze; wallet note in 0.30.148), store pictures for both stores (8, from the store build), Android store build in Play production review, Chrome 0.30.147 in review, Astra PR #6 already live (files synced), website spacing pass.
 - Dec 19: 0.30.146 Send review fixes (buttons on the bottom edge on iPhone, readable fees, Ethereum arrival times, plain
   Total line, no drag handle), steps slide between phases, Home "Beta" footer removed (not audited stays on Safe/Settings/onboarding).
@@ -67,8 +68,6 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 7. **[P1] Multisig**: needs 3 signer addresses from the owner.
 8. **[P3] Safe v2 phase 3** (Testnet app screens + rescue relay) to finish; then phases 4 and 5.
 9. **[P3] Safe v2 live test**: day-10 check on Dec 21 (scheduled).
-9a. **[P1] Security email**: security@ecrinprotocol.app needs a Cloudflare Email Routing rule (owner, dashboard; this session's token can't). Then Claude adds it to security.txt, Security and About.
-9c. **[P1] Commitments (Safe v2)**: built Dec 19, on Ethereum Sepolia only (0xbb89...aEf2, verified), wallet 0.30.149.
     Phone test pending (owner). Then: deploy to the other v2 test networks (Hoodi, Base/Arbitrum/Optimism Sepolia), and
     the guardian side (approving a loosening) in the protocol app. Not done, needs a decision: new Safes start with
     "Trusted sends also wait" on (one more transaction, so gas on mainnet). In scope for the audit.

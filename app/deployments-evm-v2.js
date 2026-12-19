@@ -2,12 +2,12 @@
 // The app doesn't read this yet; v1 Safes stay in deployments-evm.js.
 export const DEPLOYED_V2 = {
   "sepolia": {
-    "address": "0x96C1b49D807cD514089ea7E520A538F81aDcf864",
-    "fromBlock": 12318359,
+    "address": "0xbb893B62105768c9CDC8fCbF8b2Dd4c2338aaEf2",
+    "fromBlock": 12371081,
     "v": 6,
     "libraries": {
-      "Wots": "0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
-      "SafeStake": "0x66E959db41fd31a41CB8E0f5f8e2B20660fBcd99"
+      "Wots": "0x05Dcb26cf69eFa2bC8F57bafc98Fe863925020C7",
+      "SafeStake": "0xFBDFA5B6D885803c9b16Ee9Eb4070e1b60a26B97"
     },
     "args": [
       "0x0000000000000000000000000000000000000000",

@@ -2785,7 +2785,7 @@ function renderPanel(enter = false) {
   P.fresh = false;
   if (enter) requestAnimationFrame(() => { if (S.panel !== P) return; el.classList.add("in"); document.body.classList.add("stacked"); }); // closed before its first frame: stay closed
   bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el);
-  if (P.p === "protect" && P.step === "done") { if (P.sealDone) sealPose(420); else sealPlay(P); }
+  if (P.seal && P.step === "done") { if (P.sealDone) sealPose(420); else sealPlay(P); }
   // the top bar turns frosted once the page scrolls under it
   const pane = el.querySelector(".pane"); stepIn(pane, P, enter); if (pane) { const sync = () => pane.classList.toggle("scrolled", pane.scrollTop > 6); pane.addEventListener("scroll", sync, { passive: true }); if (!(was > 6)) sync(); }
   const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus({ preventScroll: true }), 200);
@@ -3079,16 +3079,16 @@ const MO_IC = { send: I.send, protect: I.protect, withdraw: I.clock, swap: I.swa
 const motionGone = (title) => `${phead(title)}<div class="cv"><div class="cv-art">${I.clock}</div><h2>Details not available</h2><p class="sub">This movement isn't on this device anymore. Your Safe's history shows every withdrawal.</p></div><div class="pfoot"><button class="btn primary xl" data-act="panel" data-p="vault">Open my Safe</button></div>`;
 function releasedView() {
   if (!NETS[S.panel?.k] || S.panel.amount == null) return motionGone("Safe");
-  const P = S.panel, N = NETS[P.k], u = esc(unitOfA(P.a, P.k)), usd = usdOfEntry({ a: P.a, n: P.amount, k: P.k }) || null, me = String(ENG?.address || ""), out = P.dest && P.dest !== me;
-  return motionView(P, { kind: "release", N, title: ["Releasing from your Safe", out ? "Sent from your Safe" : "Back in your Wallet"], amount: `${amtOn(P.amount, P.a, P.k)} ${u}`, usd: usd != null ? money(usd) : "",
-    line: out ? `Safe → <span class="mono">${esc(short(P.dest))}</span>` : "Safe → Wallet", note: out ? "It waited the full delay and has now left your Safe." : "It waited the full delay. It's in your Wallet now, ready to spend.",
+  const P = S.panel, u = esc(unitOfA(P.a, P.k)), usd = usdOfEntry({ a: P.a, n: P.amount, k: P.k }) || null, me = String(ENG?.address || ""), out = P.dest && P.dest !== me;
+  return sealView(P, { title: ["Releasing from your Safe", out ? "Sent from your Safe" : "Back in your Wallet"], what: `${mask(amtOn(P.amount, P.a, P.k))} ${u}${usd != null ? `  ·  ${mask(money(usd))}` : ""}`,
+    note: out ? "It waited the full delay and has now left your Safe." : "It waited the full delay. It's in your Wallet now, ready to spend.",
     rows: [...(P.waited ? [["Waited", delay(P.waited)]] : []), ["To", out ? `<span class="mono">${esc(short(P.dest))}</span>` : "Your Wallet"]] });
 }
 function keptView() {
   if (!NETS[S.panel?.k] || S.panel.amount == null) return motionGone("Safe");
-  const P = S.panel, N = NETS[P.k], u = esc(unitOfA(P.a, P.k)), usd = usdOfEntry({ a: P.a, n: P.amount, k: P.k }) || null;
-  return motionView(P, { kind: "keep", N, title: ["Cancelling", "Withdrawal cancelled"], amount: `${amtOn(P.amount, P.a, P.k)} ${u}`, usd: usd != null ? money(usd) : "",
-    line: "Stays in your Safe", note: "Nothing left your Safe. To move it out again, a new withdrawal waits the full delay.",
+  const P = S.panel, u = esc(unitOfA(P.a, P.k)), usd = usdOfEntry({ a: P.a, n: P.amount, k: P.k }) || null;
+  return sealView(P, { title: ["Cancelling", "Withdrawal cancelled"], what: `${mask(amtOn(P.amount, P.a, P.k))} ${u}${usd != null ? `  ·  ${mask(money(usd))}` : ""}`,
+    note: "It stays in your Safe. To move it out again, a new withdrawal waits the full delay.",
     rows: P.dest ? [["Was going to", `<span class="mono">${esc(short(P.dest))}</span>`]] : [] });
 }
 /** o: { kind, N, title: [while, done], amount, usd, line, rows: [[label, value]], note, extra } */
@@ -3281,17 +3281,26 @@ function settleAe() { const h = document.querySelector("#panel .ae-halo"); if (!
 const SEAL_D = "M120 10 L214 120 120 230 26 120Z";
 const SEAL_P0 = [102, 124, 102, 136, 102, 140, 106, 140, 120, 140, 134, 140, 138, 140, 138, 136, 138, 124], SEAL_P1 = [99, 120, 105, 126, 107, 128, 110, 131, 113, 134, 126, 121, 130, 117, 135, 112, 142, 105];
 function protectView(P, n, a, d) {
-  const done = P.step === "done", N = NETS[S.net], what = `${mask(amt(n, a))} ${A(a).unit}  ·  ${esc(nname(N))}`;
-  const tot = P.totOk ? mask(fig(money(worth().sav))) : null;
+  const N = NETS[S.net], tot = P.totOk ? mask(fig(money(worth().sav))) : null;
+  return sealView(P, { title: ["Protecting funds", "Funds protected"], what: `${mask(amt(n, a))} ${A(a).unit}  ·  ${esc(nname(N))}`, cap: "New Safe total", sum: tot ?? `<span class="pr-upd">Updating…</span>`,
+    note: `Withdrawals wait ${d}. You can cancel while you wait.` });
+}
+/** Astra's confirmation for every Safe moment: the lock, the diamond's edge traced once, then the receipt. o: { title: [while, done],
+ *  what, cap, sum (a total, optional), note, rows: [[label, value]], keep (the lock stays closed: something now waits) }. */
+function sealView(P, o) {
+  const done = P.step === "done"; P.seal = true; P.sealKeep = !!o.keep;
   const sealArt = `<svg class="pr-seal" viewBox="0 0 240 240" aria-hidden="true"><g class="pr-echo">${[1.085, 1, 0.9].map((k, i) => `<path opacity="${[0.14, 0.32, 0.23][i]}" d="${SEAL_D}" transform="translate(120 120) scale(${k}) translate(-120 -120)"/>`).join("")}</g>
     <path class="pr-trace" d="${SEAL_D}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${done && P.sealDone ? 0 : 1}"/>
-    <g class="pr-icon"><path class="pr-bow" d="M108 115v-8a12 12 0 0 1 24 0v8"/><path class="pr-body" d="M102 124v-5q0-4 4-4h28q4 0 4 4v5"/><path class="pr-key" d="M120 125v5"/><path class="pr-tick" d="${sealTick(done && P.sealDone ? 1 : 0)}"/></g></svg>`;
+    <g class="pr-icon"><path class="pr-bow" d="M108 115v-8a12 12 0 0 1 24 0v8"/><path class="pr-body" d="M102 124v-5q0-4 4-4h28q4 0 4 4v5"/><path class="pr-key" d="M120 125v5"/><path class="pr-tick" d="${sealTick(done && P.sealDone && !o.keep ? 1 : 0)}"/></g></svg>`;
+  const N = NETS[P.k] || NETS[S.net], link = done && P.sig && !/^demo/.test(P.sig) ? N.explorer("tx", P.sig) : null;
+  const rows = done ? [...(o.rows || []), ["Network", esc(nname(N))], ...(P.sig && !/^demo/.test(P.sig) ? [["Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`]] : [])] : [];
   return `${phead("Safe")}
-  <div class="pr${done ? " pr-ok" : ""}">
+  <div class="pr${done ? " pr-ok" : ""}${o.keep ? " pr-keep" : ""}">
     <div class="pr-art">${sealArt}</div>
-    ${done ? `<div class="pr-copy"><h2 class="pr-title">Funds protected</h2><p class="pr-what">${what}</p>
-      <div class="pr-receipt"><span class="pr-cap">New Safe total</span><b class="pr-sum">${tot ?? `<span class="pr-upd">Updating…</span>`}</b><p class="pr-note">Withdrawals wait ${d}. You can cancel while you wait.</p></div></div>`
-      : `<div class="pr-copy"><h2 class="pr-title">Protecting funds</h2><p class="pr-what">${what}</p><p class="pr-note">Waiting for network confirmation.</p></div>`}
+    ${done ? `<div class="pr-copy"><h2 class="pr-title">${o.title[1]}</h2><p class="pr-what">${o.what}</p>
+      <div class="pr-receipt">${o.cap ? `<span class="pr-cap">${o.cap}</span><b class="pr-sum">${o.sum}</b>` : ""}<p class="pr-note">${o.note}</p>
+        ${rows.length ? `<div class="pr-rows">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>` : ""}${link ? `<a class="pr-ln" href="${link}" target="_blank" rel="noopener">View on the explorer ${I.ext}</a>` : ""}</div></div>`
+      : `<div class="pr-copy"><h2 class="pr-title">${o.title[0]}</h2><p class="pr-what">${o.what}</p><p class="pr-note">Waiting for network confirmation.</p></div>`}
   </div>
   <div class="pfoot ${done ? "two snd-foot pr-acts" : "snd-foot"}">${done ? `<button class="btn xl ghost" data-act="pr-view">View Safe</button><button class="btn primary xl" data-act="close">Done</button>` : `<button class="btn xl ghost" data-act="pr-activity">View activity</button>`}</div>`;
 }
@@ -3300,7 +3309,7 @@ function sealTick(t) { let k = 0; return "M_ _ L_ _ Q_ _ _ _ L_ _ L_ _ Q_ _ _ _ 
 const smoothT = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 function sealPose(ms) {
   const q = (s2) => document.querySelector(`#panel .pr ${s2}`), at = (a, b) => smoothT((ms - a) / (b - a)); if (!q(".pr-seal")) return;
-  const settle = at(0, 112), m = at(108, 365), fade = 1 - at(92, 216);
+  const keep = !!q(".pr-seal")?.closest(".pr-keep"), settle = at(0, 112), m = keep ? 0 : at(108, 365), fade = keep ? 1 : 1 - at(92, 216);
   q(".pr-icon").setAttribute("transform", `translate(0 ${-4 + 4 * settle})`);
   q(".pr-trace").setAttribute("stroke-dashoffset", 1 - at(12, 420));
   for (const c of [".pr-bow", ".pr-key", ".pr-body"]) q(c).setAttribute("opacity", fade);
@@ -3515,11 +3524,12 @@ function moveView() {
   if (P.step === "done" || P.step === "sending") {
     const n = P.sent || units, usd = usdOf(n, a), d = delay(main.withdrawDelay);
     if (isIn) return protectView(P, n, a, d);
-    return motionView(P, isIn
-      ? null
-      : { kind: "withdraw", N: NETS[S.net], title: ["Starting your withdrawal", "Withdrawal started"], amount: `${amt(n, a)} ${A(a).unit}`, usd: usd != null ? money(usd) : "", line: `Safe → ${P.dest ? short(P.dest) : "Wallet"}`,
-          // Withdrawals don't arrive by themselves: after the wait you release them (the shared-key Safe sends them itself).
-          note: isCo(S.net) ? `It ${P.dest ? `can leave for ${short(P.dest)}` : "reaches your Wallet"} in ${d}. Until then you can cancel it from your Safe.` : `It can be released to ${P.dest ? short(P.dest) : "your Wallet"} in ${d}. Until you release it, it stays in your Safe and you can cancel it.`, rows: [[isCo(S.net) ? "Arrives" : "Ready to release", new Date(Date.now() + main.withdrawDelay * 1000).toLocaleString(numLoc(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })]] });
+    const when = new Date(Date.now() + main.withdrawDelay * 1000).toLocaleString(numLoc(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), to = P.dest ? short(P.dest) : null;
+    // Withdrawals don't arrive by themselves: after the wait you release them (the shared-key Safe sends them itself).
+    return sealView(P, { keep: true, title: ["Starting your withdrawal", "Withdrawal started"], what: `${mask(amt(n, a))} ${A(a).unit}${usd != null ? `  ·  ${mask(money(usd))}` : ""}`,
+      cap: isCo(S.net) ? "Arrives" : "Ready to release", sum: esc(when),
+      note: isCo(S.net) ? `It ${to ? `can leave for ${esc(to)}` : "reaches your Wallet"} in ${d}. Until then you can cancel it from your Safe.` : `Until you release it, it stays in your Safe. You can cancel it until then.`,
+      rows: [["To", to ? `<span class="mono">${esc(to)}</span>` : "Your Wallet"]] });
   }
   const lim = a === "native" ? main.dailyLimit : safeSide(a, vv)?.dailyLimit, tok = a !== "native", xr = tok ? sendRaw(P, a) : 0n;
   const overLim = !isIn && lim && (tok ? xr > rawOf(safeSide(a, vv), "dailyLimit") : units > lim);
@@ -5460,7 +5470,7 @@ function sendStatusView(P) {
       ${foot([link ? `<a class="btn xl ghost" href="${esc(link)}" target="_blank" rel="noopener">View transaction</a>` : `<button class="btn xl ghost" data-act="close">Done</button>`])}`;
   }
   const st = {
-    sending: ["clock", P.broadcast ? "Transfer submitted" : "Sending", P.broadcast ? `Waiting for confirmation on ${esc(nname(N))}.` : "Signing on this device.", [`<button class="btn xl ghost" data-act="snd-activity">View activity</button>`]],
+    sending: ["clock", P.broadcast ? "Transfer submitted" : "Sending", `${what} · ${who}<br><span class="pr-sub">${P.broadcast ? `Waiting for confirmation on ${esc(nname(N))}.` : "Signing on this device."}</span>`, [`<button class="btn xl ghost" data-act="snd-activity">View activity</button>`]],
     done: ["ok", "Transfer confirmed", `${what} · ${who}`, [`<button class="btn xl ghost" data-act="snd-receipt">View receipt</button>`, `<button class="btn primary xl" data-act="close">Done</button>`]],
     declined: ["x", "Transfer declined", "Nothing was sent. Check the details before trying again.", [`<button class="btn primary xl" data-act="snd-edit">Edit transfer</button>`]],
     failed: ["x", "Transfer failed", "", [`<button class="btn primary xl" data-act="snd-edit">Edit transfer</button>`]],

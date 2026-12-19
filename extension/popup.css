@@ -6573,3 +6573,14 @@ html:root[data-theme] #panel .pfoot.snd-foot:not(#z) { bottom: 0 !important; }
 /* Commitments: "On for good" in place of a switch */
 #panel .cm-on, .cm-on { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--ink); font-weight: 600; font-size: 14px; }
 .cm-on svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
+/* Safe receipts (withdraw, release, cancel): details under Astra's receipt */
+.pr-rows { margin: 16px auto 0; max-width: 340px; text-align: left; }
+.pr-rows > div { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 9px 0; font-size: 13.5px; }
+.pr-rows > div + div { border-top: 1px solid var(--line-2, var(--line)); }
+.pr-rows span { color: var(--muted); } .pr-rows b { font-weight: 600; text-align: right; display: inline-flex; align-items: center; gap: 6px; }
+.pr-ln { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13.5px; font-weight: 600; color: var(--accent, #7f9cff); }
+.pr-ln svg { width: 14px; height: 14px; }
+/* Footers of Send and the Safe receipts: edge to edge, fading into the page's own colour (no darker box behind the buttons) */
+html:root[data-theme] #panel .pfoot.snd-foot:not(#z):not(#y) { margin-left: -16px !important; margin-right: -16px !important; width: calc(100% + 32px) !important; padding-left: 16px !important; padding-right: 16px !important; }
+html:root[data-skin="ecrin"] #panel .pfoot.snd-foot:not(#z):not(#y) { background: linear-gradient(to bottom, rgba(7, 16, 56, 0), #071038 34%) !important; }
+.pr-what .pr-sub { display: inline-block; margin-top: 6px; font-size: 13.5px; color: var(--muted); }

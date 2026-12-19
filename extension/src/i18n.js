@@ -946,3 +946,6 @@ FR_RE.unshift([/^(\d+) on$/, "$1 activés"]);
 FR_RE.unshift([/^On (.+)\. If your heir ever takes over your Safe, it starts without them\.$/, "Sur $1. Si votre héritier reprend un jour votre Safe, il repart sans eux."]);
 // Rules > People and keys (Safe v2).
 Object.assign(FR, { "People and keys": "Personnes et clés", "Watcher": "Veilleur", "Lost access protection": "Protection en cas de perte d'accès", "Quantum-ready": "Prêt pour le quantique", "Set up": "Configurer", "Add": "Ajouter" });
+// Safe receipts (Astra's confirmation for withdraw and cancel).
+Object.assign(FR, { "It stays in your Safe. To move it out again, a new withdrawal waits the full delay.": "Il reste dans votre Safe. Pour le sortir, un nouveau retrait attend tout le délai.",
+  "Until you release it, it stays in your Safe. You can cancel it until then.": "Tant que vous ne l'avez pas libéré, il reste dans votre Safe. Vous pouvez l'annuler d'ici là." });

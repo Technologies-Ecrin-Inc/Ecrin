@@ -601,7 +601,8 @@ function evmEngine({ ethers, acct, N, dev }) {
       unstake: (item) => client.staking.ops.unstake(item.wst),
       async reclaim(item, to = "safe") { const h = await client.staking.ops.claim(wallet.address, item.id); return to === "wallet" ? client.ops.requestWithdrawal(wallet.address, item.amount) : h; },
     } : null,
-    createVault: (kind) => client.ops.create({ kind }),
+    // A new Safe starts with "Trusted sends also wait" on, where the contract has it (Safe v2): stricter, so it applies at once.
+    async createVault(kind) { const r = await client.ops.create({ kind }); if (client.roles) await client.ops.proposeChange({ kind: "SetTrustedWaits", value: 1 }).catch((e) => console.warn("trusted waits", e)); return r; },
     protect: (asset, amount) => (asset === "native" ? client.ops.deposit(amount) : tokOf(asset) ? tokSide(asset).ops.deposit(amount) : vt.ops.deposit(amount)),
     request: (asset, dest, amount) => (asset === "native" ? client.ops.requestWithdrawal(dest, amount) : tokOf(asset) ? tokSide(asset).ops.requestWithdrawal(dest, amount) : vt.ops.requestWithdrawal(dest, amount)),
     cancel: (asset, id) => (asset === "native" ? client.ops.cancelWithdrawal(id) : tokOf(asset) ? tokSide(asset).ops.cancelWithdrawal(id) : vt.ops.cancelWithdrawal(id)),

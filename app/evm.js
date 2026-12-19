@@ -17,7 +17,7 @@ export const ABI_V2 = [
   "function rescue(address owner, uint8 action, address to, bytes32 next, bytes32 seed, bytes32[67] sig)",
   "function finishRescue(address owner)",
   // commitments (one-way switches); Safe v2 contracts deployed before them answer with an error, read as none
-  "function commitsOf(address owner) view returns (uint8)", "error Committed()", "error NeedsGuardian()",
+  "function commitsOf(address owner) view returns (uint8)", "function getStrict(address owner) view returns (bool trustedWaits, bool noExit)", "error Committed()", "error NeedsGuardian()",
   "event ChangeQueued(address indexed owner, uint32 id, uint8 kind, uint256 value, address addr, uint64 readyAt)",
   "event SafeMoved(uint256 indexed safe, address indexed from, address indexed to, bool clean)",
   "event ChangeApplied(address indexed owner, uint8 kind, uint256 value, address addr)",
@@ -147,6 +147,8 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       dailyLimit: orNull(v.dailyLimit, fromWei), lockedUntil: orNull(v.lockedUntil, Number), guardian: addrOrNull(v.guardian),
       trusted: v.trusted.map((a) => new Addr(a)), withdrawals,
       changes: v.changes.map((c) => ({ id: Number(c.id), change: decodeChange(c.change), readyAt: Number(c.readyAt) })),
+      // Safe v2 has the strict options (v1 contracts don't)
+      ...(EVM.v2 ? { strict: await contract.getStrict(o).then((s) => ({ trustedWaits: s.trustedWaits, noExit: s.noExit })).catch(() => null) } : {}),
     };
   }
 

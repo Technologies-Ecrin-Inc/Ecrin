@@ -6409,6 +6409,20 @@ html:root[data-theme="light"] .bs3-orbit i { background: conic-gradient(from 0de
 @media (max-width: 380px) { .ae { padding-left: 16px; padding-right: 16px; } .ae-grid { gap: 8px; } }
 #panel .ae + .pfoot.snd-foot { margin-left: 0; margin-right: 0; width: 100%; padding-left: 0 !important; padding-right: 0 !important; }
 
+/* ===== Home (Astra round 2): height budget and connection states ===== */
+html:root .home .lz-wrap { width: var(--lz, 270px) !important; height: var(--lz, 270px) !important; }
+.home.short .acts { margin-bottom: 2px; }
+.home.short .acts + .lz-chg { margin: 6px auto 12px; }
+.lz-upd { color: #83E3C2; font-size: 14px; text-align: center; }
+:root[data-theme="light"] .lz-upd { color: #06745C; }
+.lz-un, .lz-saved { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 236px; padding: 24px 0 18px; text-align: center; }
+.lz-un b { font: 500 20px/1.25 var(--font); color: var(--ink); }
+.lz-saved .big { margin: 2px 0 0; }
+.lz-when, .lz-off { font-size: 14.5px; color: var(--muted); }
+.lz-un .btn, .lz-saved .btn { min-width: 116px; min-height: 44px; border-radius: 99px; }
+html:root .lz-saved .big { font-size: 39px !important; letter-spacing: -.045em; line-height: 1.1; }
+html:root[data-theme] .home :is(.lz-un, .lz-saved) .btn.sm.ghost:not(.primary):not(.danger):not(.link) { background: transparent !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; padding: 0 22px; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,

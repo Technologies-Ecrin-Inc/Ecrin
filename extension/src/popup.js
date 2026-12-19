@@ -195,6 +195,8 @@ function avatar(addr) {
 const A = (a) => (a === "usdc" ? { id: "usdc", unit: "USDC", base: USDC_BASE, dec: 2 } : isTokA(a) ? (() => { const m = tokMeta(S.net, tokAddrOf(a)); return { id: a, unit: m.sym, base: 10 ** m.dec, dec: Math.min(m.dec, 6), d: m.dec, tok: true }; })() : { id: "native", unit: NETS[S.net].unit, base: BASE, dec: NETS[S.net].unit === "SOL" ? 4 : 5 });
 // Amounts read the way your language writes numbers (1,531 in French, 1.531 in English).
 const numLoc = () => (S.lang === "fr" ? "fr-CA" : "en-US");
+// Percentages the way the language writes them: 9.90% / 9,90 % (French puts a thin space before the sign).
+const pctTxt = (n, d = 2) => `${Number(n).toLocaleString(numLoc(), { minimumFractionDigits: d, maximumFractionDigits: d })}${S.lang === "fr" ? "\u202f%" : "%"}`;
 const amt = (units, a) => { const x = A(a), v = units / x.base; return v.toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { minimumFractionDigits: x.dec === 2 ? 2 : 0, maximumFractionDigits: x.dec }); };
 /** A token's price in US dollars on this network, or null. */
 const tokUsd = (a, k = S.net) => { const p = S.tokPx?.[brTokId(k, tokAddrOf(a))] ?? S.tokPx?.[brTokId(k, ethers.getAddress(tokAddrOf(a)))]; return p != null && isFinite(p) ? Number(p) : null; };
@@ -518,13 +520,13 @@ async function refresh() {
     // empty, never offer to open a new one) and read it again shortly.
     const FAIL = {}, [bal, vault] = await Promise.all([e.balances(), e.vault().catch((err) => (console.warn(err), FAIL))]);
     if (S.net !== net || ACCT !== acct) return; // switched network or account while this was loading
-    S.bal = bal; S.err = null;
+    S.bal = bal; S.err = null; S.errSince = 0; S.errLong = false; S.balAt = Date.now();
     if (vault === FAIL) { if (S.vault === undefined) { const r = (S.all || []).find((x) => x.k === net && x.ok); if (r && (r.v || r.sv)) S.vault = r.v || r.sv; } setTimeout(() => { if (S.net === net) refresh(); }, 8000); }
     else S.vault = vault;
     autoProtect(bal); queueMicrotask(checkIncoming);
-  } catch (err) { console.warn(err); S.err = `Can't reach ${NETS[S.net].name} right now. Retrying…`; setTimeout(refresh, 6000); }
+  } catch (err) { console.warn(err); S.err = `Can't reach ${NETS[S.net].name} right now. Retrying…`; S.errSince ||= Date.now(); S.errLong = Date.now() - S.errSince > 15_000; setTimeout(refresh, 6000); }
   // Redraw only when something you can see changed: a rebuild every 15s for nothing makes the page jolt.
-  let sig = Math.random(); try { sig = JSON.stringify([S.bal, S.vault, S.err, S.net, S.sel], (k, v) => (typeof v === "bigint" ? v.toString() : v && v.toBase58 ? v.toBase58() : v)); } catch (_) {}
+  let sig = Math.random(); try { sig = JSON.stringify([S.bal, S.vault, S.err, S.errLong, S.net, S.sel], (k, v) => (typeof v === "bigint" ? v.toString() : v && v.toBase58 ? v.toBase58() : v)); } catch (_) {}
   if (sig === S.refreshSig && !S.forceDraw) return; S.refreshSig = sig; S.forceDraw = false;
   if (S.screen === "home") bgDraw("root", () => S.screen === "home" && render());
   if (S.panel) bgDraw("panel", () => S.panel && renderPanel());
@@ -1181,7 +1183,7 @@ function render() {
   translate(root, S.lang);
   if (FULL) for (const el of document.querySelectorAll(".fp-side, .fp-h")) if (el.dataset.lang !== S.lang) { translate(el, S.lang); el.dataset.lang = S.lang; }
   if (FULL) { const on = S.tour != null && S.tour < TOUR.length ? S.tour : -1; for (const e of document.querySelectorAll(".fp-ft")) e.classList.toggle("on", Number(e.dataset.ti) === on); }
-  stageHome(root); fitLz(root); maybeNews(); tourLive(root); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
+  stageHome(root); if (S.screen === "home") fitHome(root); fitLz(root); maybeNews(); tourLive(root); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
   // The three floating buttons live outside #root, made once, so re-renders and panels never make them blink.
   let tb = document.getElementById("tabbar");
   if (S.screen === "home" && !tb) { (document.querySelector(".device") || document.body).insertAdjacentHTML("beforeend", TABBAR); tb = document.getElementById("tabbar"); tb.classList.add("enter"); setTimeout(() => tb.classList.remove("enter"), 1400); }
@@ -1656,7 +1658,18 @@ function homeView() {
   const pct = w.total ? Math.round((w.sav / w.total) * 100) : 0;
   const addr = e?.address || "";
   const acIn = S.acctIn ? ` acct-in${S.acctIn > 0 ? " from-r" : " from-l"}` : ""; S.acctIn = 0;
-  return `<div class="home${introCls()}${acIn}"${introVar()}><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
+  // The balance is never guessed: while a read fails it says so. A short failure shows "Updating…"; a long one (15 s)
+  // or no connection shows the last verified balance with its time and network, or "Balance unavailable" if there's
+  // none. Never a zero standing in for a balance we couldn't read.
+  const stale = S.offline || S.errLong, conn = stale ? (loading ? "none" : "saved") : S.errSince ? "updating" : "";
+  const short = (document.getElementById("root")?.clientHeight || innerHeight) <= 640; // small phones: the period control goes below the actions
+  const savedAt = S.balAt ? new Date(S.balAt).toLocaleTimeString(numLoc(), { hour: "numeric", minute: "2-digit" }) : "";
+  const heroIn = conn === "none" ? `<div class="lz-un"><b>Balance unavailable</b><button class="btn sm ghost" data-act="bal-retry">Retry</button></div>`
+    : conn === "saved" ? `<div class="lz-saved">${S.offline ? `<small class="lz-off">Offline</small>` : ""}<div class="hero-l"><span class="lbl">Last balance</span><button class="eye" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></div>
+        <div class="big${(() => { const n = String(money(w.total ?? 0)).length; return n > 13 ? " xs" : n > 10 ? " sm" : ""; })()}">${mask(fig(money(w.total)))}</div>
+        ${savedAt ? `<small class="lz-when">Saved at ${esc(savedAt)} · ${esc(nname(N))}</small>` : ""}<button class="btn sm ghost" data-act="bal-retry">Retry</button></div>` : "";
+  const chipEl = conn === "updating" ? `<div class="lz-chg plain lz-upd" aria-live="polite">Updating…</div>` : conn ? "" : `<button class="lz-chg plain" data-act="range-next" aria-label="Change period">${chip()}</button>`;
+  return `<div class="home${introCls()}${acIn}${conn ? ` conn-${conn}` : ""}${short ? " short" : ""}"${introVar()}><div class="aura" aria-hidden="true" style="${auraT()}"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
     <header class="top">
       <button class="acct" data-act="panel" data-p="accts" title="Your accounts">${acctIc(curAcct())}<span class="acct-n">${esc(curAcct().name)}</span><span class="top-total">${loading ? "" : mask(money(w.total))}</span>${I.chev}</button>
       <div class="top-r">
@@ -1666,29 +1679,30 @@ function homeView() {
     </header>
     ${S.err ? `<div class="banner">${esc(S.err)}</div>` : ""}
     ${loading ? "" : leaveBanner()}
-    ${S.offline ? `<div class="offline"><i></i>You're offline · showing your last balances</div>` : ""}${updateBanner()}${backupCard()}
+    ${updateBanner()}
     ${isMain() ? "" : `<div class="brand-sig" title="Test networks: these coins have no value"><i>Testnet</i></div>`}
     <section class="hero"><svg class="hero-g" viewBox="0 0 360 230" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${Array.from({ length: 30 }, (_, i) => `<ellipse cx="${180 + Math.sin(i / 2.6) * 6}" cy="${-10 + Math.cos(i / 2.6) * 4}" rx="${40 + i * 9}" ry="${22 + i * 6.2}"/>`).join("")}</svg>
-      <div class="lz-wrap">${lozenge(w, loading)}
+      ${heroIn || `<div class="lz-wrap"${S.lzSize ? ` style="--lz:${S.lzSize}px"` : ""}>${lozenge(w, loading)}
         <div class="lz-in" data-act="panel" data-p="worth" role="button" tabindex="0" aria-label="Net worth details">
           <div class="hero-l"><span class="lbl">Net worth</span><button class="eye" data-act="hide" aria-label="${S.hide ? "Show" : "Hide"} balances">${S.hide ? I.eyeOff : I.eye}</button></div>
           <div class="big ${loading ? "sk" : ""}${(() => { const n = String(money(w.total ?? 0)).length; return n > 13 ? " xs" : n > 10 ? " sm" : ""; })()}">${loading ? "&nbsp;" : mask(fig(money(w.total)))}</div>
         </div>
-      </div>
-      <button class="lz-chg plain" data-act="range-next" aria-label="Change period">${chip()}</button>
+      </div>`}
+      ${short ? "" : chipEl}
       ${(S.accts || DEF_ACCTS).length > 1 ? `<div class="acc-dots" aria-label="Account ${(S.accts || DEF_ACCTS).findIndex((a) => a.id === S.sel) + 1} of ${(S.accts || DEF_ACCTS).length}. Swipe the balance to change">${(S.accts || DEF_ACCTS).slice(0, 8).map((a) => `<i class="${a.id === S.sel ? "on" : ""}"></i>`).join("")}</div>` : ""}
     </section>
     ${isEmpty(w) ? addMoney() : `<section class="wsplit" style="--s:${pct}%">
-      <button class="sp-w" data-act="panel" data-p="assets"><span>Wallet</span><b class="${loading ? "sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.chq)))}</b></button>
-      <button class="sp-s" data-act="panel" data-p="vault"><span>${I.lock}Safe</span><b class="${loading ? "sk" : ""}">${loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></button>
+      <button class="sp-w" data-act="panel" data-p="assets"><span>Wallet</span><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.chq)))}</b></button>
+      <button class="sp-s" data-act="panel" data-p="vault"><span>${I.lock}Safe</span><b class="${loading && conn !== "none" ? "sk" : ""}">${conn === "none" ? "—" : loading ? "&nbsp;" : mask(fig(money(w.sav)))}</b></button>
       <i class="sp-bar"><i></i></i>
     </section>`}
-    ${homeFlight()}
-    ${stakedCard()}
-    ${rampCard()}${isEmpty(w) ? "" : startCard(w)}
     <nav class="acts">
       ${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ["protect", "Protect", I.protect]].map(([p, l, ic]) => `<button data-act="panel" data-p="${p}"><span>${ic}</span>${l}</button>`).join("")}
     </nav>
+    ${short ? chipEl : ""}
+    ${backupCard()}${homeFlight()}
+    ${stakedCard()}
+    ${rampCard()}${isEmpty(w) ? "" : startCard(w)}
     <div class="tabs ${S.showNfts ? "t3" : ""}" role="tablist">${[["tokens", "Tokens"], ...(S.showNfts ? [["nfts", "Collectibles"]] : []), ["activity", "Activity"]].map(([t, l]) => `<button role="tab" data-act="tab" data-t="${t}" aria-selected="${S.tab === t}">${l}</button>`).join("")}<i class="tab-ind" style="--i:${{ tokens: 0, nfts: 1, activity: S.showNfts ? 2 : 1 }[S.tab] || 0}"></i></div>
     <div class="tab-body">${S.tab === "activity" ? activityList() : S.tab === "nfts" && S.showNfts ? nftGrid() : tokenList(w)}</div>
     ${S.tab === "tokens" && !loading ? homeMore() : ""}
@@ -1737,6 +1751,20 @@ function lozenge(w, loading) {
 }
 /** The balance always sits inside the diamond's inner edge, cents included: when a number is too wide for it, it
  *  gets smaller (never cut). Runs again whenever the number changes. */
+/** Home's height budget: account, network, balance, the Wallet/Safe split and the four actions always fit above the
+ *  bottom bar. The diamond takes whatever height is left (between 150 and 300 pt), measured on the real screen. */
+function fitHome(root) {
+  const home = root.querySelector(".home"), wrap = root.querySelector(".home .lz-wrap"), acts = root.querySelector(".home .acts"); if (!home || !wrap || !acts) return;
+  const tb = document.getElementById("tabbar"), rr = root.getBoundingClientRect();
+  const dockTop = tb && !tb.hidden && tb.getBoundingClientRect().height ? tb.getBoundingClientRect().top : rr.bottom;
+  const limit = dockTop - rr.top - 10; // the actions' labels end 10 pt above the bar
+  for (let i = 0; i < 3; i++) {
+    const cur = wrap.getBoundingClientRect().height, bottom = acts.getBoundingClientRect().bottom - home.getBoundingClientRect().top;
+    const next = Math.round(Math.max(150, Math.min(300, cur + (limit - bottom))));
+    if (Math.abs(next - cur) < 2) break;
+    wrap.style.setProperty("--lz", `${next}px`); S.lzSize = next;
+  }
+}
 function fitLz(root) {
   const big = root.querySelector(".lz-in .big"), wrap = big?.closest(".lz-wrap"); if (!big || !wrap) return;
   const fit = () => {
@@ -1771,7 +1799,7 @@ function tokenList(w) {
   const row = (i, sub) => {
     const p = i.a === "usdc" ? { usd: 1 } : S.prices[i.cg], ch = i.a === "usdc" ? null : p?.usd_24h_change;
     return `<button class="arow" data-act="tok" data-u="${i.unit}" data-n="${i.k}"><span class="cstack">${coin(i.coin)}${i.coin !== i.k ? `<span class="cmini">${coin(i.k)}</span>` : ""}</span>
-      <span class="ar-t"><b>${i.name}</b><small>${i.a === "usdc" ? i.net : p?.usd != null ? `<span data-pk="p:${i.cg}" class="px${S.prevPx?.[i.cg] != null && S.prevPx[i.cg] !== p.usd ? (p.usd > S.prevPx[i.cg] ? " flash-up" : " flash-dn") : ""}">${money(p.usd)}</span>` : i.net}${ch != null ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${Math.abs(ch).toFixed(2)}%</span>` : ""}</small></span>
+      <span class="ar-t"><b>${i.name}</b><small>${i.a === "usdc" ? i.net : p?.usd != null ? `<span data-pk="p:${i.cg}" class="px${S.prevPx?.[i.cg] != null && S.prevPx[i.cg] !== p.usd ? (p.usd > S.prevPx[i.cg] ? " flash-up" : " flash-dn") : ""}">${money(p.usd)}</span>` : i.net}${ch != null ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</span>` : ""}</small></span>
       ${spark(i.cg)}<span class="ar-r"><b data-pk="v:${i.unit}:${i.k}">${i.usd != null ? mask(money(i.usd)) : "—"}</b><small>${mask(n(i.chq + i.sav, i.dec))} ${i.unit}${i.sav ? ` <span class="sv">${I.lock}${mask(n(i.sav, i.dec))}</span>` : ""}</small></span></button>`.replace('class="arow"', `class="arow${sub ? " sub" : ""}"`);
   };
   const out = Object.values(groups).map((g) => {
@@ -1805,7 +1833,7 @@ function marketList() {
   return `<div class="list-h mkt-h"><b>Market</b><span><i class="live-dot"></i>Live</span></div>
     <section class="list mkt">${rows.map(([cg, unit, logo, name]) => { const p = S.prices[cg], ch = p.usd_24h_change, was = S.prevPx?.[cg], fl = was != null && was !== p.usd ? (p.usd > was ? " flash-up" : " flash-dn") : "";
       return `<button class="arow" data-act="tok" data-u="${unit}">${coin(logo)}<span class="ar-t"><b>${name}</b><small>${unit}</small></span>${spark(cg)}
-        <span class="ar-r"><b data-pk="m:${cg}" class="px${fl}">${money(p.usd)}</b>${ch == null ? `<small class="na">—</small>` : `<small class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${Math.abs(ch).toFixed(2)}%</small>`}</span></button>`; }).join("")}</section>${more > 0 || S.mktAll ? `<button class="mkt-more" data-act="mkt-all">${S.mktAll ? "Show less" : `Show all ${live.length}`}</button>` : ""}`;
+        <span class="ar-r"><b data-pk="m:${cg}" class="px${fl}">${money(p.usd)}</b>${ch == null ? `<small class="na">—</small>` : `<small class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</small>`}</span></button>`; }).join("")}</section>${more > 0 || S.mktAll ? `<button class="mkt-more" data-act="mkt-all">${S.mktAll ? "Show less" : `Show all ${live.length}`}</button>` : ""}`;
 }
 
 /** The change over the chart's range, as plain text: "+$122.17 (4.48%) · 1W". */
@@ -1817,7 +1845,7 @@ function chip() {
 }
 function deltaHTML(d, ch, label, pctOnly) {
   const up = d >= 0, sign = up ? "+" : "−";
-  return `<span class="delta ${up ? "up" : "dn"}" data-chg>${pctOnly ? `${sign}${Math.abs(ch).toFixed(2)}%` : `${sign}${mask(money(Math.abs(d)))} <span class="dp">(${Math.abs(ch).toFixed(2)}%)</span>`}<span class="dl">${label}</span></span>`;
+  return `<span class="delta ${up ? "up" : "dn"}" data-chg>${pctOnly ? `${sign}${pctTxt(Math.abs(ch), 2)}` : `${sign}${mask(money(Math.abs(d)))} <span class="dp">(${pctTxt(Math.abs(ch), 2)})</span>`}<span class="dl">${label}</span></span>`;
 }
 
 /** Net worth over the range: today's holdings on every network priced along each coin's history (USDC at $1).
@@ -1953,7 +1981,7 @@ function assetRow(a, chq, sav) {
   const x = A(a), u = usdOf(chq + sav, a), p = a === "usdc" ? { usd: 1, usd_24h_change: 0 } : S.prices[NETS[S.net].cg];
   const ch = p?.usd_24h_change;
   return `<button class="arow" data-act="panel" data-p="send" data-a="${a}">${assetCoin(a)}
-    <span class="ar-t"><b>${COIN_NAME[x.unit] || x.unit}</b><small>${p?.usd != null ? money(p.usd) : x.unit}${ch != null && a !== "usdc" ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${Math.abs(ch).toFixed(2)}%</span>` : ""}</small></span>
+    <span class="ar-t"><b>${COIN_NAME[x.unit] || x.unit}</b><small>${p?.usd != null ? money(p.usd) : x.unit}${ch != null && a !== "usdc" ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</span>` : ""}</small></span>
     ${spark(a)}<span class="ar-r"><b>${S.bal ? (u != null ? mask(money(u)) : mask(amt(chq + sav, a))) : "—"}</b><small>${mask(amt(chq + sav, a))} ${x.unit}${sav ? ` <span class="sv">${I.lock}${mask(amt(sav, a))}</span>` : ""}</small></span></button>`;
 }
 
@@ -4929,6 +4957,7 @@ const actions = {
   },
   settings: () => openPanel("settings"),
   close: () => goBack(),
+  "bal-retry": () => { S.errSince = Date.now(); S.errLong = false; S.forceDraw = true; render(); refresh(); loadAll(); },
   asset: async (el) => { const P = S.panel; P.asset = el.dataset.a; P.amount = ""; P.famt = ""; P.pct = null; P.reserve = await (await eng()).reserve(P.asset); renderPanel(); },
   "fx-sw": () => {
     const P = S.panel, a = P.p === "earn" ? "native" : P.asset; if (!fiatOk(a)) return;
@@ -5573,7 +5602,7 @@ async function checkPriceAlerts() {
     const lim = al[cg], ch = S.prices[cg]?.usd_24h_change; if (!lim || ch == null || Math.abs(ch) < lim) continue;
     const key = `${cg}:${ch > 0 ? "up" : "dn"}:${day}`; if (palertSeen[key]) continue;
     palertSeen[key] = 1; any = true;
-    const text = `${unit} is ${ch > 0 ? "up" : "down"} ${Math.abs(ch).toFixed(1)}% today, now ${money(S.prices[cg].usd)}`;
+    const text = `${unit} is ${ch > 0 ? "up" : "down"} ${pctTxt(Math.abs(ch), 1)} today, now ${money(S.prices[cg].usd)}`;
     toast(text); if (document.hidden && window.Notification?.permission === "granted") try { new Notification("Ecrin Wallet", { body: text, icon: "/icon2-192.png" }); } catch (_) {}
   }
   if (any) local.set({ palertSeen });
@@ -5587,7 +5616,7 @@ function alertsView() {
     <div class="pa-hero"><span class="pa-ic">${I.spark}</span><b>${on ? `${on} alert${on > 1 ? "s" : ""} on` : "No alerts yet"}</b><small>Get a note when a coin moves more than you choose in a day. Once per coin and direction, each day.</small></div>
     <section class="list pa-list">${ALERT_COINS.map(([cg, unit]) => { const p = S.prices[cg], ch = p?.usd_24h_change, v = al[cg] || 0;
       return `<div class="arow pa-row"><span class="cstack">${coin(LOGO[cg])}</span>
-        <span class="ar-t"><b>${COIN_NAME[unit] || unit}</b><small>${p?.usd != null ? `${money(p.usd)}${ch != null ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${Math.abs(ch).toFixed(2)}%</span>` : ""}` : unit}</small></span>
+        <span class="ar-t"><b>${COIN_NAME[unit] || unit}</b><small>${p?.usd != null ? `${money(p.usd)}${ch != null ? ` <span class="${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : "−"}${pctTxt(Math.abs(ch), 2)}</span>` : ""}` : unit}</small></span>
         <span class="pa-seg" role="group" aria-label="${unit} alert">${[0, 5, 10].map((x) => `<button data-act="palert" data-cg="${cg}" data-v="${x}" aria-label="${x ? `${x}%` : "Off"}" aria-pressed="${v === x}"${v === x ? ' class="on"' : ""}>${x ? `${x}%` : `<svg class="pa-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M4.5 4.5l15 15"/></svg>`}</button>`).join("")}</span></div>`; }).join("")}</section>
     ${canPush ? `<section class="list pa-push"><button class="arow" data-act="panel" data-p="notifs"><span class="pa-ic sm">${I.bell || I.check}</span>
       <span class="ar-t"><b>Notifications</b><small>${pushOn ? "On: alerts reach you even when Ecrin is closed." : "Turn them on to get alerts with Ecrin closed."}</small></span>${I.arrow}</button></section>` : `<p class="fine pad">Alerts show while Ecrin is open. On your phone, the Ecrin app can notify you even when it's closed.</p>`}`;
@@ -7222,7 +7251,7 @@ function tokenView() {
   return `<div class="tk-page" style="--cc:${cc}">${phead(`<span class="tk-ht">${icon}${esc(name)}</span>`)}
     <div class="tk-top">${icon}<span><b>${esc(name)}</b>${onNets.length > 1 ? `<small class="tk-sub2">${esc(P.u)} · ${netBtn}</small>` : `<small>${esc(P.u)}${nets.length ? ` · ${esc(nets.join(", "))}` : ""}</small>`}</span>${netPick}</div>
     <div class="tk-px" data-tkpx>${px != null ? fig(P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</div>
-    <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${Math.abs(pc).toFixed(2)}%) <span>${rl}</span>` : "&nbsp;"}</div>
+    <div class="tk-ch ${dd >= 0 ? "up" : "dn"}" data-tkch>${P.u === "USDC" ? (curCode() === "USD" ? "Stays close to $1" : `Stays close to 1 US dollar · ${money(1)}`) : v ? `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${pctTxt(Math.abs(pc), 2)}) <span>${rl}</span>` : "&nbsp;"}</div>
     ${P.x && !v && (P.noMkt || P.noPx) ? `<p class="tk-nomkt">${NETS[P.x.k]?.real ? "No price yet" : "No market price on test networks"}</p>` : `${chart}${ranges}`}
     <nav class="acts tk-acts">${[["send", "Send", I.send], ["receive", "Receive", I.recv], ...(STORE ? [] : [["swap", "Swap", I.swap]]), ...(P.x && !tokSafeOk(P.x.k, P.x.mint) ? [] : [["protect", "Protect", I.protect]])].map(([p2, l, ic]) => `<button data-act="tok-do" data-p="${p2}"><span>${ic}</span>${l}</button>`).join("")}</nav>
     <div class="tk-bal"><span class="lbl">Your balance</span><b>${S.hide ? "••••" : P.x && px == null ? `${esc(n(tot.amt, 6))} <small>${esc(P.u)}</small>` : fig(money(tot.usd))}</b><small>${mask(n(tot.amt, dec))} ${esc(P.u)}${(() => { const c = pr.usd_24h_change; if (c == null || !tot.usd || P.u === "USDC") return ""; const pl = tot.usd - tot.usd / (1 + c / 100); return ` · <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${mask(money(Math.abs(pl)))} today</span>`; })()}</small>
@@ -7233,7 +7262,7 @@ function tokenView() {
     <div class="list-h"><b>Market</b><span></span></div>
     <div class="tk-stats">
       <div><span>Price</span><b>${px != null ? (P.x && px < 1 ? tokPx(px) : money(px)) : "—"}</b></div>
-      <div><span>24h change</span><b class="${(pr.usd_24h_change ?? 0) >= 0 ? "up" : "dn"}">${pr.usd_24h_change != null ? `${pr.usd_24h_change >= 0 ? "+" : "−"}${Math.abs(pr.usd_24h_change).toFixed(2)}%` : "—"}</b></div>
+      <div><span>24h change</span><b class="${(pr.usd_24h_change ?? 0) >= 0 ? "up" : "dn"}">${pr.usd_24h_change != null ? `${pr.usd_24h_change >= 0 ? "+" : "−"}${pctTxt(Math.abs(pr.usd_24h_change), 2)}` : "—"}</b></div>
       ${pr.usd_market_cap && pr.usd_24h_vol ? `<div><span>Market cap</span><b>${big(pr.usd_market_cap)}</b></div><div><span>24h volume</span><b>${big(pr.usd_24h_vol)}</b></div>` : ""}
       <div><span>You hold</span><b>${mask(money(tot.usd))}</b></div>
       <div><span>In your Safe</span><b>${tot.amt ? savPct + "%" : "—"}</b></div>
@@ -7261,7 +7290,7 @@ function bindTokChart(el) {
     if (tip && tl) { tip.textContent = fmtT(tl[i]); tip.style.left = `${Math.min(88, Math.max(12, (xy[i][0] / W) * 100))}%`; }
     if (Date.now() - tickAt > 90) { tickAt = Date.now(); haptic("select"); }
     if (pxEl && !S.hide) pxEl.innerHTML = fig(money(v[i]));
-    if (chEl) { const dd = v[i] - v[0], pc = (dd / (v[0] || 1)) * 100; chEl.className = `tk-ch ${dd >= 0 ? "up" : "dn"}`; chEl.innerHTML = `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${Math.abs(pc).toFixed(2)}%) <span>${tl ? fmtT(tl[i]) : ""}</span>`; }
+    if (chEl) { const dd = v[i] - v[0], pc = (dd / (v[0] || 1)) * 100; chEl.className = `tk-ch ${dd >= 0 ? "up" : "dn"}`; chEl.innerHTML = `${dd >= 0 ? "+" : "−"}${money(Math.abs(dd))} (${pctTxt(Math.abs(pc), 2)}) <span>${tl ? fmtT(tl[i]) : ""}</span>`; }
   };
   const leave = () => { last = -1; c.classList.remove("scrub"); if (pxEl) pxEl.innerHTML = keep.px; if (chEl) { chEl.innerHTML = keep.ch; chEl.className = keep.cls; } };
   svg.addEventListener("pointermove", move); svg.addEventListener("pointerdown", move);

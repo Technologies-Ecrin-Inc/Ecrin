@@ -893,3 +893,7 @@ Object.assign(FR, {
   "Move up": "Monter", "Move down": "Descendre", "This account isn't here anymore.": "Ce compte n'est plus là.",
 });
 FR_RE.unshift([/^Edit (.+)$/, "Modifier $1"]);
+
+// Home connection states (Astra round 2).
+Object.assign(FR, { "Balance unavailable": "Solde indisponible", "Retry": "Réessayer", "Last balance": "Dernier solde", "Updating…": "Mise à jour…", "Offline": "Hors ligne" });
+FR_RE.unshift([/^Saved at (.+) · (.+)$/, "Enregistré à $1 · $2"]);

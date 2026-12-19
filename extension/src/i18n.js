@@ -918,3 +918,9 @@ Object.assign(FR, { "The transaction failed on-chain.": "La transaction a échou
 // Activity and Search (Astra round 2).
 Object.assign(FR, { "Pending requests": "Demandes en attente", "Shortcuts": "Raccourcis", "Withdrawal delay": "Délai de retrait", "Ready to release": "Prêt à libérer", "Ready to leave": "Prêt à partir", "Leaves": "Part", "Leaves in": "Part dans", "Ready to release in": "Prêt à libérer dans" });
 FR_RE.unshift([/^Withdrawal · (.+)$/, "Retrait · $1"]);
+
+// Settings, Wallet list, empty states (Astra round 2).
+Object.assign(FR, { "Backup": "Sauvegarde", "Save my phrase": "Sauvegarder ma phrase", "Check your 12 words": "Vérifiez vos 12 mots", "Protected access": "Accès protégé",
+  "Accounts": "Comptes", "Switch account": "Changer de compte", "Wallet security": "Sécurité du Wallet", "Your Wallet is empty": "Votre Wallet est vide", "Receive funds to get started.": "Recevez des fonds pour commencer.",
+  "Get test coins": "Obtenir des jetons de test", "Everything is in your Safe": "Tout est dans votre Safe", "Request a withdrawal to move funds to your Wallet.": "Demandez un retrait pour transférer des fonds vers votre Wallet.",
+  "No matches": "Aucun résultat", "Try another name or network.": "Essayez un autre nom ou réseau.", "Clear search": "Effacer la recherche", "Reading your balance…": "Lecture de votre solde…" });

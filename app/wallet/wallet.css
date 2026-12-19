@@ -6523,6 +6523,26 @@ html:root[data-theme] .pq-acts .btn:not(.primary):not(.danger):not(.link) { back
 .sr-pill { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; border-radius: 99px; border: 0; background: transparent; box-shadow: inset 0 0 0 1px var(--line-2, var(--line)); color: var(--ink); font: 500 15.5px var(--font); cursor: pointer; }
 .sr-pill span { display: grid; place-items: center; width: 16px; height: 16px; } .sr-pill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 
+/* ===== Settings, Wallet list, empty states (Astra round 2) ===== */
+.set-2 { display: inline-flex; flex-direction: column; gap: 2px; text-align: left; }
+.set-2 b { font: inherit; font-weight: inherit; color: inherit; } .set-2 small { font-size: 14px; color: var(--muted); }
+.st-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; transform: translateY(-1px); background: #FFCC88; }
+.st-dot.ok { background: #83E3C2; }
+:root[data-theme="light"] .st-dot { background: #905509; } :root[data-theme="light"] .st-dot.ok { background: #06745C; }
+.w-scope { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 14px; font: 500 11.5px/1.2 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.w-scope .coin { width: 16px; height: 16px; }
+.w-empty { flex: 1 0 auto; justify-content: center; text-align: center; }
+.w-empty h2 { font: 500 26px/1.2 var(--font); letter-spacing: -.02em; margin: 18px 0 6px; color: var(--ink); }
+.pr-art.sm { width: 132px; height: 132px; margin: 0 auto; --pr-edge: rgba(214, 226, 255, .9); --pr-ink: #F8FAFF; }
+:root[data-theme="light"] .pr-art.sm { --pr-edge: #244ED2; --pr-ink: #0D1935; }
+.pr-art.sm .pr-seal { width: 100%; height: 100%; fill: none; stroke: var(--pr-edge); stroke-linecap: round; stroke-linejoin: round; }
+.pr-art.sm .pr-icon path { stroke: var(--pr-ink); stroke-width: 2.3; }
+.pfoot.stack { display: grid; gap: 10px; }
+html:root[data-theme] #panel .w-empty + .pfoot .btn.ghost:not(.primary):not(.danger):not(.link), html:root[data-theme] #panel .empty .btn.ghost:not(.primary):not(.danger):not(.link) { background: transparent !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; color: var(--ink) !important; }
+.cv.w-empty { align-content: center; gap: 4px; }
+.cv.w-empty h2 { font: 500 26px/1.2 var(--font) !important; letter-spacing: -.02em !important; margin: 18px 0 2px; }
+.cv.w-empty .sub { margin: 0; color: var(--muted); font-size: 15.5px; }
+
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,
    which left a strip of bare page under every screen. The app is as tall as the tallest viewport the phone reports,

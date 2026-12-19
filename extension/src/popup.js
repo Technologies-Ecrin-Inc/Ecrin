@@ -1975,7 +1975,7 @@ function searchRows(raw) {
   const more = (S.cgRes?.q === q ? S.cgRes.coins : []).filter((c) => !cs.some((x) => x.cg === c.id)).slice(0, 8);
   if (q.length >= 2 && S.cgRes?.q !== q) cgSearch(q);
   const out2 = pendSec + out + sec("More coins", more.map((c) => row(`<img class="coin" src="${esc(c.thumb)}" alt="" loading="lazy">`, c.name, `${esc(c.symbol)}${nNets(c.symbol, c.name) || (c.chain ? ` · ${esc(c.chain)}` : "")}${c.usd ? ` · ${money(c.usd)}` : ""}${c.market_cap_rank ? ` · #${c.market_cap_rank}` : ""}`, `data-act="srch-go" data-x="mkt" data-cg="${esc(c.id)}" data-u="${esc(c.symbol)}" data-nm="${esc(c.name)}" data-th="${esc(c.thumb || "")}" data-px="${c.usd ?? ""}" data-ch="${c.usd_24h_change ?? ""}"`)));
-  return out2 || (q.length >= 2 && S.cgRes?.q !== q ? `<div class="empty"><i class="spin"></i></div>` : "") || `<div class="empty art">${emptyArt("search")}<b>Nothing for “${esc(raw.trim())}”</b><span>Try a coin, a network, a contact's name or a setting.</span></div>`;
+  return out2 || (q.length >= 2 && S.cgRes?.q !== q ? `<div class="empty"><i class="spin"></i></div>` : "") || `<div class="empty art">${emptyArt("search")}<b>No matches</b><span>Try another name or network.</span><button class="btn sm ghost" data-act="srch-clear">Clear search</button></div>`;
 }
 
 const COIN_NAME = { SOL: "Solana", ETH: "Ethereum", POL: "Polygon", BNB: "BNB", AVAX: "Avalanche", TRX: "TRON", HYPE: "Hyperliquid", SUI: "Sui", BTC: "Bitcoin", XRP: "XRP", USDC: "USD Coin" };
@@ -3809,15 +3809,28 @@ function safeHoldings(pend, t, isMine, ring, hms) {
 const vaultLine = (a, units) => `<div class="vl">${assetCoin(a)}<b>${mask(fig(amt(units, a)))}</b><span>${A(a).unit}</span></div>`;
 
 function assetsView() {
-  const t = totals();
-  return `${phead("Wallet")}
+  const t = totals(), N = NETS[S.net], scope = `<p class="w-scope">${coin(S.net)}<span>On ${esc(nname(N))}</span></p>`;
+  // Empty is said only when it's known (Astra's order): hidden balances show the list masked; a failed or unfinished
+  // read is "unavailable", never "empty"; any coin, token or incoming transfer is not empty; money only in the Safe
+  // says so; and only a complete read of zero everywhere here is an empty Wallet.
+  const read = !!S.bal && !S.err, held = (S.bal?.native || 0) > 0 || (S.bal?.usdc || 0) > 0 || (S.extra || []).some((x) => x.k === S.net && Number(x.raw || x.amt || 0) > 0);
+  const inSafe = (S.vault?.main?.balance || 0) > 0 || (S.vault?.usdc?.balance || 0) > 0;
+  if (!S.hide && !read) return S.err ? `${phead("Wallet")}${scope}<div class="cv w-empty"><h2>Balance unavailable</h2><p class="sub">${esc(S.err)}</p></div><div class="pfoot"><button class="btn xl ghost" data-act="bal-retry">Retry</button></div>`
+    : `${phead("Wallet")}${scope}<div class="sk-list">${[0, 1].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div>`; // still reading: placeholders, never "empty"
+  if (!S.hide && !held && !(S.inflight)) {
+    if (inSafe) return `${phead("Wallet")}${scope}<div class="cv w-empty"><div class="pr-art sm">${outcomeArt("lock")}</div><h2>Everything is in your Safe</h2><p class="sub">Request a withdrawal to move funds to your Wallet.</p></div><div class="pfoot"><button class="btn primary xl" data-act="safe-pick" data-p="withdraw">Withdraw</button></div>`;
+    return `${phead("Wallet")}${scope}<div class="cv w-empty">${emptyArt("coins")}<h2>Your Wallet is empty</h2><p class="sub">Receive funds to get started.</p></div>
+      <div class="pfoot${isMain() || STORE ? "" : " stack"}"><button class="btn primary xl" data-act="panel" data-p="receive">Receive</button>${isMain() || STORE ? "" : `<button class="btn xl ghost" data-act="panel" data-p="testcoins">Get test coins</button>`}</div>`;
+  }
+  return `${phead("Wallet")}${scope}
     <p class="p-intro">Your everyday wallet. It sends at once, like any wallet. Keep what you trade with here, and the rest in your Safe.</p>
     <section class="list">${assetRow("native", t.b.native, t.vn)}${NETS[S.net].usdc ? assetRow("usdc", t.b.usdc, t.vu) : ""}</section>
     <div class="vacts"><button class="btn" data-act="panel" data-p="send">${I.send}Send</button><button class="btn" data-act="panel" data-p="receive">${I.recv}Receive</button></div>`;
 }
 
 /** A notification from the wallet itself (received, sent), shown when Ecrin isn't in front: a browser or the computer. */
-function notifyHere(body) {
+function notifyHere(body, hidden) {
+  if (S.hide && hidden) body = hidden; // balances hidden: the notification doesn't show amounts either
   if (!document.hidden || window.Notification?.permission !== "granted" || globalThis.Capacitor?.isNativePlatform?.()) return;
   try { new Notification("Ecrin Wallet", { body, icon: "/icon2-192.png" }); } catch (_) {}
 }
@@ -3863,17 +3876,22 @@ function settingsView() {
   const onOff = (v) => `<span class="tsw${v ? " on" : ""}" aria-hidden="true"><i></i></span><span class="vh">${v ? "On" : "Off"}</span>`;
   const sec = (title, body) => `<div class="set-h">${title}</div><div class="sets">${body}</div>`;
   return `${phead("Settings")}
-    <button class="set-acct" data-act="panel" data-p="accts">${acctIc(curAcct(), "lg")}<span><b>${esc(curAcct().name)}</b><small class="mono">${short(ENG?.address || "")}</small></span>${I.arrow}</button>
-    ${sec("Security", `
-      ${row("panel", I.shield, "Safety", `Limits, freeze ${I.arrow}`, 'data-p="safety"')}
-      ${row("panel", I.words, "Recovery phrase", I.arrow, 'data-p="reveal"')}
-      ${row("panel", I.key, "Export private key", I.arrow, 'data-p="pkey"')}
-      ${globalThis.ECRIN_WEB && bioPossible() ? row("bio-toggle", I.face, bioName() === "Face ID" ? "Face ID" : "Biometric unlock", onOff(S.bio)) : ""}
+    ${(() => { const b = S.backup, st = b?.done ? ["ok", S.lang === "fr" ? "Confirmée" : "Confirmed"] : b?.skipped ? ["wt", "Save my phrase"] : ["wt", "Check your 12 words"]; // never "confirmed" from a missing record
+      return sec("Security", `
+      <button class="srow set-bk" data-act="panel" data-p="backup"><span>${I.shield}<span class="set-2"><b>Backup</b><small><i class="st-dot ${st[0]}"></i>${st[1]}</small></span></span><span class="sv">${I.arrow}</span></button>
       <div class="srow"><span>${I.clock}Auto-lock</span><span class="seg">${[0, 1, 5, 15, 60].map((m) => `<button data-act="autolock" data-v="${m}" aria-pressed="${S.autolock === m}">${m === 0 ? "Always" : m < 60 ? m + "m" : "1h"}</button>`).join("")}</span></div>
+      ${globalThis.ECRIN_WEB && bioPossible() ? row("bio-toggle", I.face, bioName() === "Face ID" ? "Face ID" : "Biometric unlock", onOff(S.bio)) : ""}
+      ${row("lock", I.lock, "Lock now", "")}`); })()}
+    ${sec("Protected access", `
+      ${row("panel", I.words, "Recovery phrase", I.arrow, 'data-p="reveal"')}
+      ${row("panel", I.key, "Export private key", I.arrow, 'data-p="pkey"')}`)}
+    ${sec("Accounts", `
+      <button class="srow" data-act="panel" data-p="accts"><span>${I.users}<span class="set-2"><b>Switch account</b><small>${esc(curAcct().name)}</small></span></span><span class="sv">${I.arrow}</span></button>`)}
+    ${sec("Wallet security", `
+      ${row("panel", I.shield, "Safety", `Limits, freeze ${I.arrow}`, 'data-p="safety"')}
       ${row("perms", I.ban, "Token permissions")}
       ${globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO ? "" : row("panel", I.link, "Connected sites", I.arrow, 'data-p="sites"')}
       ${globalThis.ECRIN_WEB ? row("panel", I.link, "Connected apps (WalletConnect)", I.arrow, 'data-p="wc"') : ""}
-      ${row("lock", I.lock, "Lock now", "")}
       ${IS_EXT && !FULL ? row("open-full", I.ext, "Open in a tab", I.arrow) : ""}${FULL ? row("open-popup", I.ext, "Open as popup", I.arrow) : ""}`)}
     ${sec("Preferences", `
       ${row("panel", I.coinD, "Currency", `${S.cur || "USD"} ${I.arrow}`, 'data-p="currency"')}
@@ -5038,6 +5056,7 @@ const actions = {
   close: () => goBack(),
   "pend-open": (el) => { const k = el.dataset.k; S.pendOpen ||= {}; S.pendOpen[k] = !S.pendOpen[k];
     if (S.panel?.p === "search") { const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(S.panel.q || ""); translate(r, S.lang); } } else if (S.panel) renderPanel(); else paintActivity(); },
+  "srch-clear": () => { const i = $("#panel [data-srch]"); if (!i) return; i.value = ""; S.panel.q = ""; const r = document.getElementById("srl"); if (r) { r.innerHTML = searchRows(""); translate(r, S.lang); } i.focus({ preventScroll: true }); },
   "snd-activity": () => { closePanel(); S.tab = "activity"; render(); },
   "snd-receipt": () => { S.panel.step = "receipt"; renderPanel(); },
   "snd-edit": () => { const P = S.panel; P.step = "review"; P.err = null; P.broadcast = false; P.sig = null; renderPanel(); }, // everything you entered is kept
@@ -5365,7 +5384,7 @@ async function confirmSend() {
     P.sig = typeof sig === "string" ? sig : P.sig; P.broadcast = true; motionEnd(P);
     await rememberDest(to); await countSpend(usd); await logActivity({ t: "send", a, n: units, to, sig: typeof sig === "string" ? sig : null });
     if (S.bal && S.net === net && !isTokA(a)) { const k = a === "usdc" ? "usdc" : "native"; S.bal = { ...S.bal, [k]: Math.max(0, Number(S.bal[k] || 0) - units), ...(k === "usdc" ? { usdcRaw: undefined } : {}) }; render(); }
-    haptic("success"); if (S.sentNotify !== false) notifyHere(`Sent ${what} to ${who}`);
+    haptic("success"); if (S.sentNotify !== false) notifyHere(`Sent ${what} to ${who}`, `Sent ${A(a).unit} to ${who}`);
     P.step = "done"; P.doneAt = Date.now();
     if (here()) renderPanel(); else txPill("ok", `Sent ${what}`, `to ${who}`, typeof sig === "string" && NETS[net].explorer ? NETS[net].explorer("tx", sig) : null, A(a).unit);
     refresh().then(() => { loadActivity(); loadAll(); });
@@ -5380,7 +5399,7 @@ async function confirmSend() {
 /** One diamond for every outcome (Astra's sharp outline): a clock while it travels or is unknown, a check once
  *  confirmed, a cross when it was declined or failed. */
 function outcomeArt(kind) {
-  const ic = kind === "ok" ? `<path d="M99 120l13 13 30-30"/>` : kind === "x" ? `<path d="M106 106l28 28M134 106l-28 28"/>` : `<circle cx="120" cy="120" r="15"/><path d="M120 111v10l7 5"/>`;
+  const ic = kind === "lock" ? `<path d="M108 115v-8a12 12 0 0 1 24 0v8"/><path d="M102 124v-5q0-4 4-4h28q4 0 4 4v17q0 4-4 4h-28q-4 0-4-4z"/>` : kind === "ok" ? `<path d="M99 120l13 13 30-30"/>` : kind === "x" ? `<path d="M106 106l28 28M134 106l-28 28"/>` : `<circle cx="120" cy="120" r="15"/><path d="M120 111v10l7 5"/>`;
   return `<svg class="pr-seal" viewBox="0 0 240 240" aria-hidden="true"><g class="pr-echo">${[1.085, 1, 0.9].map((k, i) => `<path opacity="${[0.14, 0.32, 0.23][i]}" d="${SEAL_D}" transform="translate(120 120) scale(${k}) translate(-120 -120)"/>`).join("")}</g><path class="pr-trace" d="${SEAL_D}"/><g class="pr-icon">${ic}</g></svg>`;
 }
 function sendStatusView(P) {
@@ -6606,7 +6625,7 @@ async function checkIncomingNow() {
   const g = got[0], n = (x) => x.toLocaleString(numLoc(), { maximumFractionDigits: g.i.dec });
   const label = `+${n(g.d)} ${g.i.unit}${got.length > 1 ? ` · +${got.length - 1} more` : ""}`;
   for (const x of got) if (["evm", "sui"].includes(NETS[x.i.k]?.fam)) logActivity({ t: "recv", a: x.i.a, n: Math.round(x.d * (x.i.a === "usdc" ? USDC_BASE : BASE)), k: x.i.k }).then(loadActivity);
-  notifyHere(`Received ${n(g.d)} ${g.i.unit} on ${g.i.net}`);
+  notifyHere(`Received ${n(g.d)} ${g.i.unit} on ${g.i.net}`, `Received ${g.i.unit} on ${g.i.net}`);
   // one animation at a time: a newer arrival replaces one that hasn't played yet, and nothing replays on re-render
   // what arrived, in dollars: the net worth counts up by that much, and that coin's part of the diamond glows
   const add = got.reduce((t, x) => { const amt = x.i.chq + (x.i.sav || 0), px = x.i.usd != null && amt > 0 ? x.i.usd / amt : 0; return t + x.d * px; }, 0);

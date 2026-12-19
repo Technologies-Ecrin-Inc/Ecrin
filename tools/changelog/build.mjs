@@ -29,7 +29,11 @@ for (const [h, d] of Object.entries(DEPLOYED_V2)) { const n = nets[h]; if (!n) c
   await add({ chain: h + ":v2", network: !n.net || /mainnet/i.test(n.net) ? n.name : `${n.name} ${n.net}`, mainnet: !n.net || /mainnet/i.test(n.net), what: what(d.v), v: d.v, address: d.address, url: `${n.explorer}/address/${d.address}` }, () => evmDate(n, d.fromBlock)); }
 for (const [net, d] of Object.entries(SUI_SAFE)) {
   await add({ chain: "sui:" + net, network: net === "mainnet" ? "Sui" : "Sui Testnet", mainnet: net === "mainnet", what: "Safe (Move package)", address: d.package, url: `https://suiscan.xyz/${net}/object/${d.package}` },
-    async () => { const j = await post(`https://fullnode.${net}.sui.io`, { jsonrpc: "2.0", id: 1, method: "sui_getTransactionBlock", params: [d.digest, {}] }); return j.result?.timestampMs ? day(Number(j.result.timestampMs)) : null; }); }
+    async () => { // full nodes prune old transactions: try archive-backed endpoints too
+      for (const rpc of [`https://fullnode.${net}.sui.io`, `https://sui-${net}.publicnode.com`, `https://sui-${net}-endpoint.blockvision.org`]) {
+        try { const j = await post(rpc, { jsonrpc: "2.0", id: 1, method: "sui_getTransactionBlock", params: [d.digest, {}] }); if (j.result?.timestampMs) return day(Number(j.result.timestampMs)); } catch {}
+      }
+      return null; }); }
 for (const [net, d] of Object.entries(TRON_DEPLOYED)) {
   await add({ chain: "tron:" + net, network: net === "nile" ? "Tron Nile" : "Tron", mainnet: net !== "nile", what: what(d.v), v: d.v, address: d.address, url: `https://${net === "nile" ? "nile." : ""}tronscan.org/#/contract/${d.address}` },
     async () => { const j = await post(`https://${net === "nile" ? "nile" : "api"}.trongrid.io/wallet/gettransactioninfobyid`, { value: d.tx }); return j.blockTimeStamp ? day(j.blockTimeStamp) : null; }); }

@@ -178,7 +178,7 @@ function tokMeta(k, ad) {
 }
 function tokCoinFace(k, cls = "") {
   const [, n, ad] = k.split(":"), m = tokMeta(n, ad), ch = esc((m.sym.replace(/[^\p{L}\p{N}]/gu, "").charAt(0) || "?").toUpperCase());
-  return m.logo ? `<span class="coin img ${cls}" aria-hidden="true"><img src="${esc(m.logo)}" alt="" data-l="${ch}" loading="lazy" referrerpolicy="no-referrer"/></span>`
+  return m.logo ? `<span class="coin img ${cls}" aria-hidden="true"><img src="${esc(m.logo)}" alt="" data-l="${ch}" decoding="sync" referrerpolicy="no-referrer"/></span>`
     : `<span class="coin letter ${cls}" style="--h:${[...ad].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}" aria-hidden="true">${ch}</span>`;
 }
 const assetCoin = (a) => (a === "usdc" ? coin("usdc") : isTokA(a) ? coin(tokKey(S.net, a)) : netCoin());
@@ -2130,7 +2130,7 @@ function letterIc(t) {
   const known = !NETS[t.k]?.real && { USDT: "usdt", USDC: "usdc" }[String(t.symbol || "").toUpperCase()]; if (known) return coin(known);
   const m = (t.k && t.mint && tokMeta(t.k, t.mint).logo) || S.nftMeta?.[t.mint]?.img, ch = esc((t.symbol || t.name || "?").replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase() || "?");
   const hue = [...t.mint].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-  return m ? `<span class="coin img"><img src="${esc(m)}" alt="" data-l="${ch}" loading="lazy" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${hue}">${ch}</span>`;
+  return m ? `<span class="coin img"><img src="${esc(m)}" alt="" data-l="${ch}" decoding="sync" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${hue}">${ch}</span>`;
 }
 function extraRows() {
   // a token that's also in the Safe has one row with both parts (with the coins above), not a second one here
@@ -2225,7 +2225,7 @@ const tokPx = (n) => (n == null ? "" : n >= 1 ? money(n) : n >= 0.01 ? money(n, 
 const tokBig = (n) => (n >= 1e9 ? `${+(n / 1e9).toFixed(n >= 1e11 ? 0 : 1)}B` : n >= 1e6 ? `${+(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)));
 /** A searched coin's 24h volume and market cap, the two numbers it is ranked by: "Vol $928K · MC $1.2B". */
 const tokStats = (vol, mcap) => [vol > 0 ? `Vol $${tokBig(vol)}` : "", mcap > 0 ? `MC $${tokBig(mcap)}` : ""].filter(Boolean).join(" · ");
-const tokFace = (t) => (t.logo ? coin(t.logo) : t.icon ? `<span class="coin img" aria-hidden="true"><img src="${esc(t.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer"/></span>`
+const tokFace = (t) => (t.logo ? coin(t.logo) : t.icon ? `<span class="coin img" aria-hidden="true"><img src="${esc(t.icon)}" alt="" decoding="sync" referrerpolicy="no-referrer"/></span>`
   : `<span class="coin letter" style="--h:${[...t.address].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}">${esc((t.symbol || "?").charAt(0))}</span>`);
 function tokPrevHTML(P) {
   const pv = P.info;
@@ -2683,7 +2683,7 @@ function closePanel() { if (S.earnNet != null) earnLeave(); if (S.panel?.mo && (
   // The page slides out fully (.42s) before it's emptied; emptying it earlier cut the slide short.
   const gen = (S.closeGen = (S.closeGen || 0) + 1); setTimeout(() => { if (!S.panel && gen === S.closeGen) el.innerHTML = ""; }, 470);
   // The bottom bar rises back in under the page leaving, instead of popping up over it.
-  const tb = document.getElementById("tabbar"); if (tb && S.screen === "home") { tb.classList.remove("back-in"); void tb.offsetWidth; tb.classList.add("back-in"); setTimeout(() => tb.classList.remove("back-in"), 700); }
+  const tb = document.getElementById("tabbar"); if (tb && S.screen === "home") { tb.classList.remove("back-in"); void tb.offsetWidth; tb.classList.add("back-in"); setTimeout(() => tb.classList.remove("back-in"), 500); syncTabbar(); } // at once, not after Home's update
   // Home is brought up to date only once the slide is under way: doing it in the same instant held the first frames,
   // and on a phone the slide then looked like a cut. (Once started, the slide runs on its own while home updates.)
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -5036,14 +5036,18 @@ const actions = {
   "mo-last": () => openMoLast(),
   // a search result: leave the search, then do what the row says
   "srch-go": async (el) => {
-    const d = el.dataset; S.srchQ = S.panel?.q || ""; if (S.panel) { S.panel = null; S.pstack = []; $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); }
+    const d = el.dataset; S.srchQ = S.panel?.q || "";
+    // A result that opens another page replaces Search in place (no detour through Home, which flashed for half a
+    // second with its logos reloading). Only results that lead to Home itself close Search first.
+    const toHome = d.x === "activity" || d.x === "net";
+    if (S.panel) { S.panel = null; S.pstack = []; if (toHome) { $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); } }
     if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
     if (d.x === "activity") { S.tab = "activity"; render(); loadActivity(); return requestAnimationFrame(() => document.querySelector(".home .tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
-    if (d.x === "mkt") { render(); return requestAnimationFrame(async () => { if (d.px) S.prices[d.cg] = { usd: Number(d.px), usd_24h_change: d.ch === "" ? null : Number(d.ch) }; openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th || null });
+    if (d.x === "mkt") { return (async () => { if (d.px) S.prices[d.cg] = { usd: Number(d.px), usd_24h_change: d.ch === "" ? null : Number(d.ch) }; openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th || null });
       if (d.cg.startsWith("dex:") || d.cg.startsWith("lifi:")) return;
       try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-price?id=${encodeURIComponent(d.cg)}`).catch(() => getJSON(`https://api.coingecko.com/api/v3/simple/price?ids=${d.cg}&vs_currencies=usd&include_24hr_change=true`)); if (j[d.cg]) S.prices[d.cg] = j[d.cg]; } catch (_) {}
-      loadSeriesFor(d.cg).then(() => S.panel?.p === "tok" && renderPanel()); }); }
-    if (d.x === "tok") { render(); return requestAnimationFrame(() => actions.tok({ dataset: { u: d.u }, isConnected: false })); }
+      loadSeriesFor(d.cg).then(() => S.panel?.p === "tok" && renderPanel()); })(); }
+    if (d.x === "tok") return actions.tok({ dataset: { u: d.u }, isConnected: false });
     if (d.x === "send-to") { await actions.panel({ dataset: { p: "send" } }); return actions["send-to"]({ dataset: { a: d.a } }); }
     if (d.x === "net") { render(); return actions["net-go"]({ dataset: { n: d.n } }); }
     if (d.x === "report" || d.x === "perms" || d.x === "lock" || d.x === "settings") return actions[d.x]();
@@ -7199,7 +7203,7 @@ function bxList(P, all) {
   const live = side !== "from" && q.length >= 2 && P.dxQ === String(P.q || "").trim() ? (P.dx || []).filter((c) => !taken.has(c.s.toUpperCase()) && !taken.has(c.n.toUpperCase()) && !Object.entries(c.on).some(([k, [a]]) => inList.has(`${k}:${String(a).toLowerCase()}`))).flatMap(split).slice(0, 20) : [];
   P.found = [...listed, ...live];
   const frow = ({ c, k, n }, i) => { const img = safeImg(c.l || ""), id = brTokId(k, c.on[k][0]), on = id.toLowerCase() === String(cur).toLowerCase();
-    const face = img ? `<span class="coin img"><img src="${esc(img)}" alt="" data-l="${esc(c.s.charAt(0).toUpperCase())}" loading="lazy" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${(c.s.charCodeAt(0) * 47) % 360}">${esc(c.s.charAt(0).toUpperCase())}</span>`;
+    const face = img ? `<span class="coin img"><img src="${esc(img)}" alt="" data-l="${esc(c.s.charAt(0).toUpperCase())}" decoding="sync" referrerpolicy="no-referrer"/></span>` : `<span class="coin letter" style="--h:${(c.s.charCodeAt(0) * 47) % 360}">${esc(c.s.charAt(0).toUpperCase())}</span>`;
     return `<button class="arow${on ? " on" : ""}" data-act="br-find" data-i="${i}"><span class="cstack">${face}${n > 1 ? "" : `<span class="cmini">${coin(k)}</span>`}</span><span class="ar-t"><b>${esc(c.s)}</b><small>${n > 1 ? `${n} networks` : esc(NETS[k]?.name || "")}</small></span><span class="ar-r">${c.p ? `<b>${tokPx(c.p)}</b>` : ""}${tokStats(c.vol, c.mcap) ? `<small>${tokStats(c.vol, c.mcap)}</small>` : ""}</span>${check(on)}</button>`; };
   const H = (t) => `<div class="list-h"><b>${t}</b></div>`;
   const more = `${listed.length ? `${H(q ? "All coins" : f ? `Popular on ${esc(NF)}` : "Popular coins")}<section class="list">${listed.map((x, i) => frow(x, i)).join("")}</section>` : ""}${live.length ? `${H("More results")}<p class="fine pad bx-warn">Anyone can make a token with any name. Check the 24h volume: copies are rarely traded.</p><section class="list">${live.map((x, i) => frow(x, listed.length + i)).join("")}</section>` : ""}`;

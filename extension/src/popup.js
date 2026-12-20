@@ -916,7 +916,7 @@ const COMMIT_LIST = [[1, "Trusted sends always wait", "Your trusted addresses lo
 const committed = (bit) => openVaults().some((r) => ((r.v?.roles?.commits) || 0) & bit);
 // Betting sites: a short list of the big crypto casinos plus the words they use. Only checked when you turn the warning on.
 const BET_HOSTS = ["stake.com", "stake.us", "rollbit.com", "bc.game", "roobet.com", "shuffle.com", "gamdom.com", "duelbits.com", "bets.io", "sportsbet.io", "cloudbet.com", "bitstarz.com", "fortunejack.com", "bitcasino.io", "metaspins.com", "betfury.io", "betpanda.io", "wild.io", "lucky.io", "bustabit.com", "primedice.com", "winr.games"];
-const isBetting = (host) => { const h = String(host || "").toLowerCase().replace(/^www\./, ""); return BET_HOSTS.some((d) => h === d || h.endsWith("." + d)) || /casino|poker|slots?\b|roulette|blackjack|sportsbook|gambl|jackpot|plinko|(^|[.-])bet(s|ting|way|fair|365|online)?([.-]|$)/.test(h); };
+const isBetting = (host) => { const h = String(host || "").toLowerCase().replace(/\.+$/, "").replace(/^www\./, ""); return BET_HOSTS.some((d) => h === d || h.endsWith("." + d)) || /casino|poker|slots?\b|roulette|blackjack|sportsbook|gambl|jackpot|plinko|(^|[.-])bet(s|ting|way|fair|365|online)?([.-]|$)/.test(h); };
 const I_DICE = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.1"/><circle cx="15" cy="15" r="1.1"/><circle cx="15" cy="9" r="1.1"/><circle cx="9" cy="15" r="1.1"/></svg>';
 async function betCheck(host) {
   const { betWait = {} } = await local.get("betWait"), left = (betWait[host] || 0) - Date.now();
@@ -1628,7 +1628,7 @@ function leaveBanner() {
   return `<section class="sfl" role="alert">
     <button class="sfl-main" data-act="panel" data-p="vault" aria-label="Open your Safe">
       <svg class="sfl-d" viewBox="0 0 24 24" aria-hidden="true"><rect class="sfl-b" x="5.5" y="5.5" width="13" height="13" rx="3.4" transform="rotate(45 12 12)"/><rect class="sfl-p" data-hu="${x.readyAt}" data-hd="${D}" x="5.5" y="5.5" width="13" height="13" rx="3.4" transform="rotate(45 12 12)" pathLength="100" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
-      <span class="sfl-t"><b>${amtOn(x.amount, x.a, x.r.k)} ${esc(unit)}</b> ${isCo(x.r.k) ? (left > 0 ? `leaves in <b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready to leave") : left > 0 ? `ready in <b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready to release"}${pend.length > 1 ? `<em class="sfl-more">+${pend.length - 1}</em>` : ""}</span>
+      <span class="sfl-t"><b>${amtOn(x.amount, x.a, x.r.k)} ${esc(unit)}</b> ${isCo(x.r.k) ? (left > 0 ? `leaves in <b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready to leave") : left > 0 ? `ready in <b class="cd" data-until="${x.readyAt}">${clockTxt(left)}</b>` : "ready to release"}</span>${pend.length > 1 ? `<em class="sfl-more">+${pend.length - 1}</em>` : ""}
     </button>
     <button class="sfl-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button>
   </section>`;
@@ -3807,8 +3807,8 @@ function vaultView() {
     const to = own ? "your Wallet" : cname ? `<b class="sb-cn">${esc(cname)}</b>` : x.dest === undefined ? esc(x.ds || "") : `<span class="mono">${addr(x.dest)}</span>`;
     const off = x.r.stale ? " disabled" : "";
     const dl = x.r.v.main.withdrawDelay || 86400, rem = ready ? 1 : Math.max(0, Math.min(1, left / dl));
-    // a token outside the main coins: a neutral Ecrin-blue diamond with its first letter
-    const ck = x.a === "usdc" ? "usdc" : unit === "ETH" ? "eth" : x.r.k, mk = isTokA(x.a) ? { bg: "#5B84FF", svg: `<b class="sq-l">${esc((unitOfA(x.a, x.r.k).replace(/[^\p{L}\p{N}]/gu, "").charAt(0) || "?").toUpperCase())}</b>` } : coinMark(ck);
+    // a token outside the main coins: its own logo (as in the coin list) on a dark diamond; the letter only if it has none
+    const ck = x.a === "usdc" ? "usdc" : unit === "ETH" ? "eth" : x.r.k, mk = isTokA(x.a) ? { bg: "#16224f", svg: `<span class="sq-tok">${coin(tokKey(x.r.k, x.a))}</span>` } : coinMark(ck);
     const D = "M26 3L49 30L26 57L3 30Z";
     const icon = `<span class="sq-ic" aria-hidden="true"><svg viewBox="0 0 52 60"><path d="${D}" fill="${mk.bg}" stroke="${mk.bg}" stroke-width="1" stroke-linejoin="round"/><path class="sq-dp" d="${D}" pathLength="100" ${ready ? "" : `data-ru="${x.readyAt}" data-rd="${dl}"`} style="stroke-dasharray:${(rem * 100).toFixed(2)} 100"/></svg><span class="sq-mk">${mk.svg}</span></span>`;
     return `<li class="sq-r${ready ? " ready" : ""}" style="--d:${i}">${icon}<div class="sq-m">

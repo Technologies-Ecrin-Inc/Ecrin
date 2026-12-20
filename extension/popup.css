@@ -6588,3 +6588,7 @@ html:root[data-skin="ecrin"] #panel .pfoot.snd-foot:not(#z):not(#y) { background
 .home .lz-in .hero-l { zoom: var(--lzk, 1); }
 /* Ecrin theme: no fade strip under the frosted header (it repainted the page gradient from its own top: a brighter band) */
 html:root[data-skin="ecrin"] #panel .pane.scrolled .phead::after { display: none; }
+/* Home withdrawal banner: "+1" sits outside the truncating text, so it never turns into "…" */
+.home .sfl em.sfl-more, .home em.sfl-more { flex: none; margin: 0 8px 0 0; padding: 2px 7px; border-radius: 999px; background: rgba(255, 255, 255, .12); color: var(--ink); font: 600 11.5px/1.2 var(--font); font-style: normal; }
+/* Safe: a token's own logo inside its withdrawal diamond */
+.sq-mk .sq-tok { display: grid; place-items: center; } .sq-mk .sq-tok .coin { width: 22px; height: 22px; }

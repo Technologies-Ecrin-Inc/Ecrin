@@ -34,12 +34,12 @@ export const DEPLOYED_V2 = {
     "staking": true
   },
   "baseSepolia": {
-    "address": "0x2710Ee4237ff141137bAbDC24e296d6716832FE1",
-    "fromBlock": 70532185,
+    "address": "0xe27059C6954544907408070BEBb71123168264Fb",
+    "fromBlock": 74309824,
     "v": 6,
     "libraries": {
-      "Wots": "0x147305C4d4Bab9b03A10e798f3d8f4B8bDE51e46",
-      "SafeStake": "0x3476AeE0E20c94F757765731c63BaF1dF540BaFB"
+      "Wots": "0xA6A4aDad8Fb34Afc0F46Cb42b000058C92c722cf",
+      "SafeStake": "0xADfA45D7Fbf0896345c77C79585A334f37bbC254"
     },
     "args": [
       "0x0000000000000000000000000000000000000000",

@@ -3683,7 +3683,9 @@ function vaultView() {
   const stale = live.some((r) => r.v && r.stale), slowNames = [...(S.allSlow || [])].filter((k) => S.allWait?.has(k)).map((k) => NETS[k]?.name).filter(Boolean);
   const safes = live.filter((r) => r.v), closed = Object.values(NETS).filter((N) => netKeys().includes(N.key) && canSafe(N.key) && !safes.some((r) => r.k === N.key));
   const usdOf = (r) => ((r.v.main.balance / BASE) * (px(r.k) || 0)) + ((r.v.usdc?.balance || 0) / USDC_BASE);
-  const total = safes.reduce((x, r) => x + usdOf(r), 0);
+  // Every coin in the Safe counts: each network's own coin and USDC, plus any other token (ARB, LINK…) at its price.
+  const tokSav = worth().items.filter((i) => i.tok && i.sav > 0 && i.usd != null && i.chq + i.sav > 0).reduce((x, i) => x + (i.usd * i.sav) / (i.chq + i.sav), 0);
+  const total = safes.reduce((x, r) => x + usdOf(r), 0) + tokSav;
   const waiting = safes.reduce((x, r) => x + r.v.main.withdrawals.length + (r.v.usdc?.withdrawals?.length || 0), 0);
   // ---- the Shield: brighter the more of your money is in the Safe
   const w = worth(), share = w.total ? Math.min(1, total / w.total) : 0, pct = Math.round(share * 100);

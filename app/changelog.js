@@ -90,6 +90,16 @@ export const CHANGES = [
   "date": null
  },
  {
+  "chain": "hoodi:v2",
+  "network": "Ethereum Hoodi",
+  "mainnet": false,
+  "what": "Safe v2 (rescue key, watcher, heir)",
+  "v": 6,
+  "address": "0x96C1b49D807cD514089ea7E520A538F81aDcf864",
+  "url": "https://hoodi.etherscan.io/address/0x96C1b49D807cD514089ea7E520A538F81aDcf864",
+  "date": "2026-12-20"
+ },
+ {
   "chain": "sepolia:v2",
   "network": "Ethereum Sepolia",
   "mainnet": false,
@@ -117,16 +127,6 @@ export const CHANGES = [
   "v": 6,
   "address": "0x2710Ee4237ff141137bAbDC24e296d6716832FE1",
   "url": "https://sepolia.basescan.org/address/0x2710Ee4237ff141137bAbDC24e296d6716832FE1",
-  "date": "2026-12-11"
- },
- {
-  "chain": "hoodi:v2",
-  "network": "Ethereum Hoodi",
-  "mainnet": false,
-  "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0xe27059C6954544907408070BEBb71123168264Fb",
-  "url": "https://hoodi.etherscan.io/address/0xe27059C6954544907408070BEBb71123168264Fb",
   "date": "2026-12-11"
  },
  {

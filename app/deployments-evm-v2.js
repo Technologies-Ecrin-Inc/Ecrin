@@ -18,12 +18,12 @@ export const DEPLOYED_V2 = {
     "staking": false
   },
   "hoodi": {
-    "address": "0xe27059C6954544907408070BEBb71123168264Fb",
-    "fromBlock": 4194308,
+    "address": "0x96C1b49D807cD514089ea7E520A538F81aDcf864",
+    "fromBlock": 4252032,
     "v": 6,
     "libraries": {
-      "Wots": "0xA6A4aDad8Fb34Afc0F46Cb42b000058C92c722cf",
-      "SafeStake": "0xADfA45D7Fbf0896345c77C79585A334f37bbC254"
+      "Wots": "0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
+      "SafeStake": "0x66E959db41fd31a41CB8E0f5f8e2B20660fBcd99"
     },
     "args": [
       "0x3508A952176b3c15387C97BE809eaffB1982176a",

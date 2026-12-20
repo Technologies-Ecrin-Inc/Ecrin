@@ -62,8 +62,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 0b. **[P2] Any token in the Safe**: shipped in 0.30.129 (Dec 18). Phone test on Testnet: add a test token, Protect
    with Max, withdraw, cancel, check Safe and History. On a new device, Safe tokens appear once the token is in the
    Wallet or added by address (the background scan of past deposits is slow on long chains).
-1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still waiting Dec 19, checked 7:50 AM). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
-5. **[P1] Chrome Web Store**: 0.30.124 public (6 users); 0.30.147 in review since Dec 19. Publish 0.30.148 once approved.
+1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still waiting Dec 20, day 6; owner can request an expedited review). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
+5. **[P1] Chrome Web Store**: 0.30.147 is the store version (checked Dec 20). Next: publish the latest (0.30.153) after the owner's go.
 
 ## Next
 6. **[P1] Ethereum mainnet roles**: owner funds the deployer (about 0.0006 ETH), then move the brake and fee roles (owner approves first).

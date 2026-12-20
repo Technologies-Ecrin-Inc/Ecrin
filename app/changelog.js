@@ -90,6 +90,16 @@ export const CHANGES = [
   "date": null
  },
  {
+  "chain": "arbitrumSepolia:v2",
+  "network": "Arbitrum Sepolia",
+  "mainnet": false,
+  "what": "Safe v2 (rescue key, watcher, heir)",
+  "v": 6,
+  "address": "0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
+  "url": "https://sepolia.arbiscan.io/address/0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
+  "date": "2026-12-20"
+ },
+ {
   "chain": "baseSepolia:v2",
   "network": "Base Sepolia",
   "mainnet": false,
@@ -118,16 +128,6 @@ export const CHANGES = [
   "address": "0xbb893B62105768c9CDC8fCbF8b2Dd4c2338aaEf2",
   "url": "https://sepolia.etherscan.io/address/0xbb893B62105768c9CDC8fCbF8b2Dd4c2338aaEf2",
   "date": "2026-12-19"
- },
- {
-  "chain": "arbitrumSepolia:v2",
-  "network": "Arbitrum Sepolia",
-  "mainnet": false,
-  "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0xe27059C6954544907408070BEBb71123168264Fb",
-  "url": "https://sepolia.arbiscan.io/address/0xe27059C6954544907408070BEBb71123168264Fb",
-  "date": "2026-12-11"
  },
  {
   "chain": "optimismSepolia:v2",

@@ -34,6 +34,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   7. Hide balances: no amounts anywhere (Home, Send available, notifications).
   8. Accounts: pencil → edit page, pick a mark and colour, Save; Cancel discards.
   9. Motion: pages slide in smoothly, buttons press without bounce, Home opens fast, only changed digits fade.
+- Dec 20 (owner, P1): deeper phone test. Dec 19 evening: most of 0.30.140–0.30.153 checked on iPhone and OK (owner).
+  Still to go deeper on: commitments on Sepolia (new account), Withdraw/Release/Cancel/Send confirmations, French once.
 - Dec 21, 05:30 UTC: Safe v2 live test, day-10 check (scheduled).
 
 ## Done Dec 17–18

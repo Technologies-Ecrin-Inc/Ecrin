@@ -113,8 +113,12 @@ function evmNet(E) {
   const c = E.address && window.ethers
     ? createEvmClient({ ethers: window.ethers, EVM: E, getSigner: async () => { await ensureChain(S.provider, E); return new window.ethers.BrowserProvider(S.provider, new window.ethers.Network(`ecrin-${E.chainId}`, E.chainId)).getSigner(); } }) // plain network: Polygon fees from the wallet/node, not the "gas station" site
     : null;
+  // Safe v2 (test networks only): the guardian of a v2 Safe looks it up here too.
+  const c2 = !E.real && E.safeV2?.address && window.ethers
+    ? createEvmClient({ ethers: window.ethers, EVM: { ...E, ...E.safeV2, v2: true }, getSigner: async () => { await ensureChain(S.provider, E); return new window.ethers.BrowserProvider(S.provider, new window.ethers.Network(`ecrin-${E.chainId}`, E.chainId)).getSigner(); } })
+    : null;
   return {
-    name: E.name, net: E.net, unit: E.unit, cg: E.cg, x: c && { ...c, explain: (e) => explainEvmError(e, c.iface) }, contract: E.address, contractWord: "contract", evm: E,
+    name: E.name, net: E.net, unit: E.unit, cg: E.cg, x: c && { ...c, explain: (e) => explainEvmError(e, c.iface) }, x2: c2 && { ...c2, explain: (e) => explainEvmError(e, c2.iface) }, contract: E.address, contractWord: "contract", evm: E,
     explorer: (kind, id) => (E.explorer ? `${E.explorer}/${kind}/${id}` : "#"),
     faucet: E.faucet, faucetName: E.faucetName, lowBal: E.unit === "POL" ? 0.05 : E.key === "eth" ? 0.002 : 0.0005,
     setup: `In MetaMask: Settings → Advanced → turn on <b>Show test networks</b>. Ecrin asks MetaMask to switch to <b>${E.name} ${E.net}</b> for you.`,
@@ -1450,7 +1454,7 @@ function guardianView() {
   const waiting = views.map((x) => (x.withdrawals.length ? rowsWithdrawals(x, true) : "")).join("");
   return `<section class="glass"><div class="sec-h"><h2>Look up a Safe you guard</h2></div>
       <div class="lookup"><input id="watch" class="input" placeholder="The Safe owner's ${C.name} address" value="${esc(S.watchOwner)}" spellcheck="false" autocomplete="off"/><button class="btn primary" data-act="watch">Look up</button></div>
-      <p class="hint">Guardians can approve an emergency release of a withdrawal the owner requested, or a trusted address the owner proposed. Nothing else.</p></section>
+      <p class="hint">Guardians can approve an emergency release of a withdrawal the owner requested, or a trusted address the owner proposed. Nothing else.</p>${S.watched?.commits & 8 ? `<p class="hint">This Safe's owner committed, for good, to needing your approval for anything looser. Your approval never skips the wait.</p>` : ""}</section>
     ${!S.watchOwner ? "" : v === undefined ? `<section class="glass"><div class="spinner"></div></section>` : v === null ? `<section class="glass"><div class="empty">No Ecrin Safe for that wallet on ${C.name}.</div></section>` : `
       <section class="vhero glass"><div class="vh-shield">${I.people}</div><div class="vh-txt"><span class="label">Vault of ${short(v.owner)}</span><div class="big">${sol(v.balance, A("native"))}</div><span class="unit">${C.unit}${views.slice(1).map((x) => ` · ${sol(x.balance, A(x.asset))} ${A(x.asset).unit}`).join("")}</span>
         <div class="chips"><span class="chip">${I.clock}Withdrawals wait ${delayWords(v.withdrawDelay)}</span>${locked ? `<span class="chip">${I.lock}Locked</span>` : ""}<span class="chip">${g ? "You're the guardian" : "You're not this Safe's guardian"}</span></div></div></section>
@@ -1477,8 +1481,12 @@ function rowsChanges(v, asGuardian) {
     const left = c.readyAt - t, pct = Math.min(100, Math.max(2, (1 - left / Math.max(1, v.ruleDelay)) * 100));
     const g = S.wallet && v.guardian?.equals(S.wallet);
     const ids = `data-id="${c.id}" data-asset="${c.asset || "native"}"`;
+    // A Safe v2 whose owner committed to "my guardian approves any loosening": every looser change needs the guardian
+    // (adding a watcher, heir or rescue key never does), and the approval adds to the wait, never skips it.
+    const committed = v.v2 && v.commits & 8, needs = committed && !["SetWatcher", "SetHeir", "SetRescueKey"].includes(c.change.kind);
     const acts = asGuardian
-      ? (g && c.change.kind === "AddTrusted" ? `<button class="btn sm good" data-act="approve" ${ids} ${S.busy ? "disabled" : ""}>Approve now</button>` : `<span class="muted small">Guardians can't speed this up.</span>`)
+      ? (g && needs ? `<button class="btn sm good" data-act="approve" ${ids} ${S.busy ? "disabled" : ""}>Approve</button><span class="muted small">It still applies only after the wait.</span>`
+        : g && !committed && c.change.kind === "AddTrusted" ? `<button class="btn sm good" data-act="approve" ${ids} ${S.busy ? "disabled" : ""}>Approve now</button>` : `<span class="muted small">Guardians can't speed this up.</span>`)
       : `<button class="btn sm" data-act="cancel-c" ${ids} ${S.busy ? "disabled" : ""}>Cancel change</button>${left <= 0 ? `<button class="btn sm primary" data-act="apply" ${ids} ${S.busy ? "disabled" : ""}>Apply</button>` : ""}`;
     return `<div class="row"><div class="row-top"><b>${esc(changeWords(c.change, c.asset))}</b><span class="count" data-ready="${c.readyAt}">${dur(left)}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="row-acts">${acts}</div></div>`;
   }).join("");
@@ -1643,11 +1651,14 @@ const actions = {
   "open-asset": (el) => { S.asset = el.dataset.a; actions.tab({ dataset: { t: "vault" } }); },
   watch: async () => {
     const k = keyOf($("#watch")?.value); if (!k) return toast("That address isn't valid", "err");
-    S.watchOwner = k.toBase58(); S.watched = undefined; render();
-    S.watched = await readVault(k).catch(() => null); render();
+    S.watchOwner = k.toBase58(); S.watched = undefined; S.watchedX = null; render();
+    let v = await readVault(k).catch(() => null);
+    // No Safe on the v1 contract: a Safe v2 (test networks), with its commitments
+    if (!v && C.x2) { v = await C.x2.fetchVault(k).catch(() => null); if (v) { const r = await C.x2.roles.fetch(k).catch(() => null); v.v2 = true; v.commits = r?.commits || 0; S.watchedX = C.x2; } }
+    S.watched = v; render();
   },
-  release: (el) => send("Approved an emergency release", () => assetOps(el.dataset.asset).guardianRelease(keyOf(S.watchOwner), Number(el.dataset.id), keyOf(el.dataset.dest))),
-  approve: (el) => send("Approved a trusted address", () => C.x.ops.guardianApproveChange(keyOf(S.watchOwner), Number(el.dataset.id))),
+  release: (el) => send("Approved an emergency release", () => (S.watchedX && el.dataset.asset === "native" ? S.watchedX.ops : assetOps(el.dataset.asset)).guardianRelease(keyOf(S.watchOwner), Number(el.dataset.id), keyOf(el.dataset.dest))),
+  approve: (el) => send(S.watched?.commits & 8 ? "Approved a change" : "Approved a trusted address", () => (S.watchedX || C.x).ops.guardianApproveChange(keyOf(S.watchOwner), Number(el.dataset.id))),
 };
 
 document.addEventListener("click", (e) => {

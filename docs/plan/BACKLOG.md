@@ -21,6 +21,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- Until Thu Dec 24 (owner, Dec 20): usage is low (about 20% left this week). Only small fixes and store/review checks; no new
+  features or restyling. Heavier work (Astra hand-offs, Solana trusted-wait, Safe v2 phase 3) resumes Thursday.
 - Dec 19, 8–9 AM block (owner, ~25 min, P1): phone test of the redesign, 0.30.140–0.30.145, iPhone + Android,
   Testnet, English then French once. Done = each line OK or a screenshot of what's off.
   1. Home: everything above the bottom bar on your phone; airplane mode → "Balance unavailable" or last balance

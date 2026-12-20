@@ -90,6 +90,16 @@ export const CHANGES = [
   "date": null
  },
  {
+  "chain": "baseSepolia:v2",
+  "network": "Base Sepolia",
+  "mainnet": false,
+  "what": "Safe v2 (rescue key, watcher, heir)",
+  "v": 6,
+  "address": "0xe27059C6954544907408070BEBb71123168264Fb",
+  "url": "https://sepolia.basescan.org/address/0xe27059C6954544907408070BEBb71123168264Fb",
+  "date": "2026-12-20"
+ },
+ {
   "chain": "hoodi:v2",
   "network": "Ethereum Hoodi",
   "mainnet": false,
@@ -117,16 +127,6 @@ export const CHANGES = [
   "v": 6,
   "address": "0xe27059C6954544907408070BEBb71123168264Fb",
   "url": "https://sepolia.arbiscan.io/address/0xe27059C6954544907408070BEBb71123168264Fb",
-  "date": "2026-12-11"
- },
- {
-  "chain": "baseSepolia:v2",
-  "network": "Base Sepolia",
-  "mainnet": false,
-  "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0x2710Ee4237ff141137bAbDC24e296d6716832FE1",
-  "url": "https://sepolia.basescan.org/address/0x2710Ee4237ff141137bAbDC24e296d6716832FE1",
   "date": "2026-12-11"
  },
  {

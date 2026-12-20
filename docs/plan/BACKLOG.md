@@ -70,9 +70,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 7. **[P1] Multisig**: needs 3 signer addresses from the owner.
 8. **[P3] Safe v2 phase 3** (Testnet app screens + rescue relay) to finish; then phases 4 and 5.
 9. **[P3] Safe v2 live test**: day-10 check on Dec 21 (scheduled).
-    Phone test pending (owner). Then: deploy to the other v2 test networks (Hoodi, Base/Arbitrum/Optimism Sepolia), and
-    the guardian side (approving a loosening) in the protocol app. Not done, needs a decision: new Safes start with
-    "Trusted sends also wait" on (one more transaction, so gas on mainnet). In scope for the audit.
+9c. **[P1] Commitments (Safe v2)**: on every v2 test network (Sepolia Dec 19; Hoodi, Base/Arbitrum/Optimism Sepolia
+    Dec 20; wallet 0.30.154), guardian approval in the protocol app (Dec 20). New Safes start with "Trusted sends also
+    wait" on (0.30.150; not on Solana yet). Phone test pending (owner): commitments + a guardian approving a loosening.
+    In scope for the audit.
 10b. **[P3] Safe screen polish, next round** (with the any-token work): hide the "100%" share when there's one coin; "Protect on another network" as a quiet text link; coin-coloured diamonds in "In your Safe" and in History to match the withdrawal rows; a soft haptic and glow when a withdrawal becomes ready; "See all" in History after six entries.
 10a. **[P2] Any token in the Safe** (approved Dec 16; precision fix shipped in 0.30.126; wallet side: see 0b): the contract already accepts any ERC-20; let Protect pick any token held on the network (warn on rebasing tokens like stETH, hide unknown tokens behind "Show all").
     - Must first: the Safe client keeps token amounts as JS numbers, which lose precision past 2^53 base units (an 18-decimal token above ~0.009 units). Switch Safe token amounts to exact BigInt end to end before allowing any 18-decimal token. Money correctness, so tests on the local chain with an 18-decimal token, deposit, withdraw, cancel, release.

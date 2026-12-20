@@ -120,6 +120,16 @@ export const CHANGES = [
   "date": "2026-12-20"
  },
  {
+  "chain": "optimismSepolia:v2",
+  "network": "Optimism Sepolia",
+  "mainnet": false,
+  "what": "Safe v2 (rescue key, watcher, heir)",
+  "v": 6,
+  "address": "0x9e0CCdd129e2C6E6525E8aD8f7B6d8623CdF3146",
+  "url": "https://sepolia-optimism.etherscan.io/address/0x9e0CCdd129e2C6E6525E8aD8f7B6d8623CdF3146",
+  "date": "2026-12-20"
+ },
+ {
   "chain": "sepolia:v2",
   "network": "Ethereum Sepolia",
   "mainnet": false,
@@ -128,16 +138,6 @@ export const CHANGES = [
   "address": "0xbb893B62105768c9CDC8fCbF8b2Dd4c2338aaEf2",
   "url": "https://sepolia.etherscan.io/address/0xbb893B62105768c9CDC8fCbF8b2Dd4c2338aaEf2",
   "date": "2026-12-19"
- },
- {
-  "chain": "optimismSepolia:v2",
-  "network": "Optimism Sepolia",
-  "mainnet": false,
-  "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0x81eA8DA40600a095a5C6262b08F44686229736e4",
-  "url": "https://sepolia-optimism.etherscan.io/address/0x81eA8DA40600a095a5C6262b08F44686229736e4",
-  "date": "2026-12-11"
  },
  {
   "chain": "tron:nile",

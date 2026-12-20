@@ -541,12 +541,19 @@ function evmEngine({ ethers, acct, N, dev }) {
      */
     async bridgeSend({ tx, approval, fromToken, fromAmount }) {
       const ZERO = "0x0000000000000000000000000000000000000000", want = BigInt(fromAmount), to = ethers.getAddress(tx.to), value = BigInt(tx.value || 0);
+      let approved = false;
       if (fromToken === ZERO) { if (value !== want) throw new Error("This bridge would send a different amount than you chose. Ecrin refused it."); }
       else {
         if (value !== 0n) throw new Error("This bridge asks for more coins on top of your token. Ecrin refused it.");
         if (!approval || ethers.getAddress(approval) !== to) throw new Error("This bridge asks to approve a different contract. Ecrin refused it.");
         const erc = new ethers.Contract(fromToken, ["function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)"], wallet);
-        if ((await erc.allowance(wallet.address, to)) < want) { const a = await erc.approve(to, want); const r = await a.wait(); if (!r || r.status !== 1) throw new Error("The approval failed on-chain."); }
+        if ((await erc.allowance(wallet.address, to)) < want) {
+          const a = await erc.approve(to, want); const r = await a.wait(); if (!r || r.status !== 1) throw new Error("The approval failed on-chain.");
+          approved = true;
+          // The network's servers don't all see a new approval at the same moment: wait until the one we ask does,
+          // or the swap's check right after fails as if there were no approval.
+          for (let i = 0; i < 15 && (await erc.allowance(wallet.address, to).catch(() => 0n)) < want; i++) await new Promise((res) => setTimeout(res, 1000));
+        }
       }
       // The network only accepts it if you hold the amount plus the most the fee could cost (gas limit × max fee), so
       // check that here and say it plainly in the right coin, instead of the node's "insufficient funds".
@@ -556,7 +563,17 @@ function evmEngine({ ethers, acct, N, dev }) {
         const f = (x) => Number(ethers.formatEther(x)).toLocaleString("en-US", { maximumSignificantDigits: 3 });
         throw new Error(`Not enough ${E.unit} on ${E.name} for the network fee: it can take up to ${f(gasLimit * maxFee)} ${E.unit} on top of what you swap, and you have ${f(bal)} ${E.unit}. ${value ? "Lower the amount, or tap Max: it keeps the fee aside." : `Add a little ${E.unit} to this Wallet first.`}`);
       }
-      const t = await wallet.sendTransaction({ to, data: tx.data, value, ...(gasLimit ? { gasLimit } : {}) });
+      let t;
+      try { t = await wallet.sendTransaction({ to, data: tx.data, value, ...(gasLimit ? { gasLimit } : {}) }); }
+      catch (e) {
+        // The swap failed its check before it was sent (a stale quote, or an approval not seen yet): say so plainly,
+        // and say when an approval already went through, so "nothing was sent" is never half true.
+        if (/CALL_EXCEPTION|missing revert data|execution reverted|UNPREDICTABLE_GAS_LIMIT|cannot estimate gas/i.test(String(e?.code || "") + " " + String(e?.shortMessage || e?.message || e))) {
+          const why = new Error(approved ? "Your approval went through, but the swap couldn't be prepared, so nothing was swapped. Try again: the approval is already done." : "The swap couldn't be prepared, so nothing was swapped. Get a new quote and try again.");
+          why.cause = e; throw why;
+        }
+        throw e;
+      }
       emitSent(t.hash); return t.hash;
     },
     /** Slow, normal or fast: the network fee you offer (normal = the network's own suggestion). */

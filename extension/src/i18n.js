@@ -952,3 +952,6 @@ Object.assign(FR, { "It stays in your Safe. To move it out again, a new withdraw
 // Send confirmed (Astra's confirmation for Send).
 Object.assign(FR, { "It's in the recipient's wallet now.": "C'est maintenant dans le portefeuille du destinataire." });
 FR_RE.unshift([/^It's in (.+)'s wallet now\.$/, "C'est maintenant dans le portefeuille de $1."]);
+// Swap that couldn't be prepared.
+Object.assign(FR, { "Your approval went through, but the swap couldn't be prepared, so nothing was swapped. Try again: the approval is already done.": "Votre autorisation est passée, mais l'échange n'a pas pu être préparé : rien n'a été échangé. Réessayez : l'autorisation est déjà faite.",
+  "The swap couldn't be prepared, so nothing was swapped. Get a new quote and try again.": "L'échange n'a pas pu être préparé : rien n'a été échangé. Obtenez un nouveau devis et réessayez." });

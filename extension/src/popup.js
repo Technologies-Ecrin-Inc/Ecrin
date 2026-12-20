@@ -4193,7 +4193,7 @@ const errText = (e, k = S.net) => { // k: the network the transaction was on (a 
   let m; try { m = ENG?.explain?.(e)?.message || raw; } catch (_) { m = raw; }
   // Anything still technical (codes, JSON, hex, stack traces) never reaches the screen: say what happened, plainly.
   if (/execution reverted|CALL_EXCEPTION|reverted|custom program error|instruction error/i.test(m) && m === raw) return "The network refused this transaction, so nothing was sent. Check the amount and your Safe's rules, then try again.";
-  if (m === raw && (/[{}\[\]]|0x[0-9a-f]{12,}|code[=:]|Error:|at .+\(/i.test(m) || m.length > 140)) { console.warn("unexplained error", raw); return "Something went wrong and nothing was sent. Try again in a moment."; }
+  if (m === raw && (/[{}\[\]]|0x[0-9a-f]{12,}|code[=:]|Error:|at .+\(/i.test(m) || m.length > 140)) { console.warn("unexplained error", raw); reportMessage(`unexplained error: ${raw}`); return "Something went wrong and nothing was sent. Try again in a moment."; }
   return m.length > 160 ? m.slice(0, 157) + "…" : m;
 };
 

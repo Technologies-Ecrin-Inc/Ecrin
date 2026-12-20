@@ -420,6 +420,8 @@ function liveSync() {
     const name = !own && d ? nameFor(x.r.k, d) : null, fr = S.lang === "fr";
     item = { amount: S.hide ? "•••" : `${amtOn(x.amount, x.a, x.r.k)} ${unit}`, network: N.name, dest: own ? (fr ? "votre Wallet" : "your Wallet") : name || (d.length > 12 ? `${d.slice(0, 6)}…${d.slice(-4)}` : d),
       destIsName: own || !!name, start: x.readyAt - (x.r.v.main.withdrawDelay || 86400), readyAt: x.readyAt, count: pend.length, link: `ecrin://cancel?net=${x.r.k}&id=${x.id}&asset=${x.a}` };
+    // the next one waiting, shown under the first on the Lock Screen
+    const y = pend[1]; if (y) { item.nextAmount = S.hide ? "•••" : `${amtOn(y.amount, y.a, y.r.k)} ${unitOfA(y.a, y.r.k)}`; item.nextReadyAt = y.readyAt; }
   }
   const key = JSON.stringify([item, S.lang]); if (key === liveKey) return; liveKey = key;
   LP.sync({ item, lang: S.lang === "fr" ? "fr" : "en", beta: !STORE }).catch(() => { liveKey = ""; });

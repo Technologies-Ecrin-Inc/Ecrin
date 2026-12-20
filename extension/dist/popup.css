@@ -6586,3 +6586,5 @@ html:root[data-skin="ecrin"] #panel .pfoot.snd-foot:not(#z):not(#y) { background
 .pr-what .pr-sub { display: inline-block; margin-top: 6px; font-size: 14.5px; color: var(--muted); }
 /* Home: "Net worth" and its eye scale with the diamond, like the number */
 .home .lz-in .hero-l { zoom: var(--lzk, 1); }
+/* Ecrin theme: no fade strip under the frosted header (it repainted the page gradient from its own top: a brighter band) */
+html:root[data-skin="ecrin"] #panel .pane.scrolled .phead::after { display: none; }

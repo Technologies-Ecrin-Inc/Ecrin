@@ -6586,6 +6586,8 @@ html:root[data-skin="ecrin"] #panel .pfoot.snd-foot:not(#z):not(#y) { background
 .pr-what .pr-sub { display: inline-block; margin-top: 6px; font-size: 15px; color: var(--muted); }
 /* Home: "Net worth" and its eye scale with the diamond, like the number */
 .home .lz-in .hero-l { zoom: var(--lzk, 1); }
+/* Ecrin theme: no fade strip under the frosted header (it repainted the page gradient from its own top: a brighter band) */
+html:root[data-skin="ecrin"] #panel .pane.scrolled .phead::after { display: none; }
 
 .device { padding: 0 !important; position: fixed !important; inset: 0; height: auto !important; max-width: none !important; }
 /* Down to the very bottom of the screen: as a home-screen app, an iPhone can report a viewport shorter than the screen,

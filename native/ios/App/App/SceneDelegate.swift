@@ -136,6 +136,7 @@ struct SafeWithdrawalAttributes: ActivityAttributes {
     public struct ContentState: Codable, Hashable {
         var amount: String; var network: String; var dest: String; var destIsName: Bool
         var start: Date; var readyAt: Date; var count: Int; var link: String
+        var nextAmount: String? = nil; var nextReadyAt: Date? = nil
     }
     var lang: String; var beta: Bool
 }
@@ -176,7 +177,8 @@ public class EcrinLivePlugin: CAPPlugin, CAPBridgedPlugin {
             destIsName: it["destIsName"] as? Bool ?? false,
             start: Date(timeIntervalSince1970: (it["start"] as? Double) ?? Date().timeIntervalSince1970),
             readyAt: Date(timeIntervalSince1970: (it["readyAt"] as? Double) ?? Date().timeIntervalSince1970),
-            count: it["count"] as? Int ?? 1, link: it["link"] as? String ?? "ecrin://safe")
+            count: it["count"] as? Int ?? 1, link: it["link"] as? String ?? "ecrin://safe",
+            nextAmount: it["nextAmount"] as? String, nextReadyAt: (it["nextReadyAt"] as? Double).map { Date(timeIntervalSince1970: $0) })
         let content = ActivityContent(state: st, staleDate: st.readyAt.addingTimeInterval(3600))
         Task {
             if let a = running.first(where: { $0.attributes.lang == lang && $0.attributes.beta == beta }) {

@@ -21,6 +21,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- This week (owner): send the promised 10 USDC on Arbitrum to the researcher who reported the trailing-dot phishing-shield
+  bypass (fixed in 0.30.159; their address is in the security@ email). If they want credit, add a thanks line on the Security page.
 - Until Thu Dec 24 (owner, Dec 20): usage is low (about 20% left this week). Only small fixes and store/review checks; no new
   features or restyling. Heavier work (Astra hand-offs, Solana trusted-wait, Safe v2 phase 3) resumes Thursday.
 - Thu Dec 24 (owner's pick, Dec 20): start (1) the multisig (owner brings 3 signer addresses), (2) the next Safe v2 phases

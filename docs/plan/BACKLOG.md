@@ -23,6 +23,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 ## Dated
 - Until Thu Dec 24 (owner, Dec 20): usage is low (about 20% left this week). Only small fixes and store/review checks; no new
   features or restyling. Heavier work (Astra hand-offs, Solana trusted-wait, Safe v2 phase 3) resumes Thursday.
+- Thu Dec 24 (owner's pick, Dec 20): start (1) the multisig (owner brings 3 signer addresses), (2) the next Safe v2 phases
+  (phase 3: Testnet app screens + rescue relay; then 4 and 5), (3) MoonPay or an alternative on/off ramp (compare options first).
 - Dec 19, 8–9 AM block (owner, ~25 min, P1): phone test of the redesign, 0.30.140–0.30.145, iPhone + Android,
   Testnet, English then French once. Done = each line OK or a screenshot of what's off.
   1. Home: everything above the bottom bar on your phone; airplane mode → "Balance unavailable" or last balance

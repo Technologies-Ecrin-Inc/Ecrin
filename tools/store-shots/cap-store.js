@@ -13,7 +13,6 @@ require('./flow.js')(async h=>{const p=h.p;
  await h.slide();await h.W(10000);
 
  await h.btn(T('View Safe','Voir le Safe'),2500);
- await h.act('[data-act=tb-go][data-p=vault], [data-act=panel][data-p=vault]',3000);
 
  await h.btn(T('Withdraw','Retirer'),2500);
  await h.act('[data-act=pct][data-v="25"]',800);

@@ -973,3 +973,34 @@ Object.assign(FR, {
   "This phone isn't registered for alerts. Turn them off and on again.": "Ce téléphone n'est pas inscrit aux alertes. Désactivez-les puis réactivez-les.",
 });
 Object.assign(FR, { "Coins received, Safe alerts and price alerts reach you even when Ecrin is closed. Coins sent show while Ecrin is open.": "Les cryptos reçues, les alertes du Safe et de prix vous parviennent même quand Ecrin est fermé. Les cryptos envoyées s'affichent quand Ecrin est ouvert." });
+// ---- 0.30.169: the Safe screen (Astra)
+Object.assign(FR, {
+  "Show balances": "Afficher les soldes", "Hide balances": "Masquer les soldes",
+  "Every network frozen": "Tous les réseaux gelés", "Delays vary by network": "Délais selon le réseau", "Funds can't leave": "Fonds bloqués", "Check the freeze in Rules.": "Consultez le gel dans les règles.", "View rules": "Voir les règles", "Frozen until": "Gelé jusqu'au",
+  "Withdraw": "Retirer", "Ready in": "Prêt dans", "Leaves in": "Part dans", "Requested": "Demandé", "Eligible for release": "Libération possible", "Original ready time": "Date initiale",
+  "Cancelled": "Annulé", "Released": "Libéré", "Funds stay in your Safe until you release them.": "Les fonds restent dans votre Safe jusqu'à leur libération.", "Funds protected": "Fonds protégés",
+  "Assets": "Actifs", "All networks": "Tous les réseaux", "Protection": "Protection", "Rules": "Règles", "Varies": "Variable", "On": "Activé", "Not set": "Non configuré", "Change in Rules": "Modifier dans les règles",
+  "Every withdrawal waits this long before you can release it. You can cancel until then.": "Chaque retrait attend ce délai avant de pouvoir être libéré. Vous pouvez l'annuler d'ici là.",
+  "The most that can leave your Safe in one day.": "Le maximum qui peut quitter votre Safe en une journée.", "Addresses you approved in your Safe rules.": "Les adresses que vous avez approuvées dans les règles du Safe.",
+  "12 words on paper that can move your Safe to a new wallet. Never share them.": "12 mots sur papier qui peuvent déplacer votre Safe vers un nouveau portefeuille. Ne les partagez jamais.",
+  "Your watcher can stop withdrawals. They can never move your funds.": "Votre veilleur peut arrêter des retraits. Il ne peut jamais déplacer vos fonds.",
+  "Trusted addresses": "Adresses de confiance", "Rescue key": "Clé de secours", "Released to Wallet": "Libéré vers le Wallet", "Kept after cancellations": "Conservé après annulation", "1 withdrawal": "1 retrait", "View all": "Tout voir",
+  "Give yourself time to reconsider.": "Prenez le temps de réfléchir.", "Choose a withdrawal delay. Cancel any time before release.": "Choisissez un délai de retrait. Annulez à tout moment avant la libération.",
+  "Your Safe is open. Move funds here to protect them.": "Votre Safe est ouvert. Déplacez-y des fonds pour les protéger.", "Protect funds": "Protéger des fonds", "On-chain · Code not audited": "On-chain · Code non audité",
+});
+FR_RE.unshift([/^(.+) withdrawal delay$/, (_, d) => `Délai de retrait de ${trText(d, "fr")}`], [/^(.+) frozen$/, "Gelé : $1"], [/^(\d+) days?$/, (_, n) => `${n} jour${n > 1 ? "s" : ""}`], [/^(\d+) networks$/, "$1 réseaux"], [/^(\d+) withdrawals$/, "$1 retraits"],
+  [/^added to your Safe on (.+)\.$/, "ajoutés à votre Safe sur $1."], [/^Your Safe is open\. Move funds here to protect them with a (.+) delay\.$/, (_, d) => `Votre Safe est ouvert. Protégez vos fonds avec un délai de ${trText(d, "fr")}.`]);
+Object.assign(FR, {
+  "Rescue a Safe": "Récupérer un Safe", "Safes you look after": "Safes sous votre garde", "You're their watcher": "Vous êtes son veilleur", "You'd inherit it": "Vous en hériteriez",
+  "Your Safe is being moved": "Votre Safe est en cours de transfert", "Stop it with my rescue key": "Arrêter avec ma clé de secours", "Your heir started a claim": "Votre héritier a fait une demande", "If you're here, one tap stops it.": "Si vous êtes là, une touche suffit à l'arrêter.",
+  "I'm still here": "Je suis toujours là", "Still here?": "Toujours là ?", "Your Safe is on its way": "Votre Safe est en route", "The wait is over. Finish the move to bring it into this wallet.": "L'attente est terminée. Terminez le transfert pour l'amener dans ce portefeuille.", "Finish the move": "Terminer le transfert",
+  "Upgrading your Safe": "Mise à niveau en cours", "The wait is over. Finish to move everything into your new Safe, with your rules.": "L'attente est terminée. Terminez pour tout déplacer dans votre nouveau Safe, avec vos règles.", "Finish the upgrade": "Terminer la mise à niveau", "Cancel the upgrade": "Annuler la mise à niveau",
+  "Upgrade your Safe": "Mettre votre Safe à niveau", "Upgrade": "Mettre à niveau",
+  "Get a quantum-ready rescue key, a watcher and lost access protection. Your coins move to the new Safe after your usual delay, and you can cancel until then.": "Obtenez une clé de secours prête pour le quantique, un veilleur et une protection en cas de perte d'accès. Vos cryptos passent dans le nouveau Safe après votre délai habituel, et vous pouvez annuler d'ici là.",
+});
+FR_RE.unshift(
+  [/^To (.+), with your rescue key\. Your wallet can't start withdrawals or loosen rules meanwhile\. Didn't ask for this\? Your watcher can stop it, or stop it yourself with your rescue key\.$/, "Vers $1, avec votre clé de secours. D'ici là, votre portefeuille ne peut ni lancer de retraits ni assouplir les règles. Ce n'est pas vous ? Votre veilleur peut l'arrêter, ou arrêtez-le vous-même avec votre clé de secours."],
+  [/^From (.+) on (.+)\. The old wallet is frozen meanwhile\.$/, "Depuis $1 sur $2. L'ancien portefeuille est gelé d'ici là."],
+  [/^Your lost access protection starts now\. Tap so your heir can't claim your Safe yet\.$/, "Votre protection en cas de perte d'accès commence maintenant. Touchez pour que votre héritier ne puisse pas encore demander votre Safe."],
+  [/^Your lost access protection starts in (\d+) days\. Tap so your heir can't claim your Safe yet\.$/, (_, n) => `Votre protection en cas de perte d'accès commence dans ${n} jour${n > 1 ? "s" : ""}. Touchez pour que votre héritier ne puisse pas encore demander votre Safe.`],
+  [/^Everything is on its way to your Wallet \((.+)\), waiting your usual delay\. You can cancel the whole time\.$/, "Tout est en route vers votre Wallet ($1) et attend votre délai habituel. Vous pouvez annuler à tout moment d'ici là."]);

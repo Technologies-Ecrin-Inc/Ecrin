@@ -12,8 +12,10 @@ cloud container (`require('playwright')`). Paths resolve from this folder; set E
    - `h.js` is the harness: serves app/ at localhost:7777 and opens /wallet/; env VW/VH (viewport), DSF (pixel
      ratio), LANG2=fr, THEME=light, ETHPX (mock price). `onboard.js` imports Hardhat's public test phrase.
      `chain.js`: time travel, funding, contract calls.
-   - `sb.js`: every Safe screen state (empty, protected, one, two, ready, frozen) with spacing checks. MINGAP is the
-     distance of the diamond's text from its edge and must be at least 24 px. TAG names the screenshots.
+   - `vt.js`: the Safe screen from the real contracts (no Safe, empty, protected, waiting, hidden, cancelled, ready,
+     released) with layout checks at four phone sizes. TAG names the shots, OUT is their folder, FAST=1 skips two states.
+   - `vt-states.js`: its rare states (frozen, rescue, heir, upgrade, several networks, unavailable) from made-up data.
+     Needs a debug build (see the top of the file), never committed.
    - `wf.js`: withdrawal flow, cancel, and History timeline alignment (dx/dy must be 0).
    - `solm.js`: Mainnet mode with Solana selected: Protect must say "The Safe isn't on Solana yet".
    Notes: if the chain stopped, every step fails with ECONNREFUSED: restart it and redeploy. After midnight the

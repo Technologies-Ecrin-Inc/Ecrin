@@ -2779,7 +2779,7 @@ function closePanel() { if (S.earnNet != null) earnLeave(); if (S.panel?.mo && (
 const HAS = [
   [".mv2", ".kp-foot", "x-kp"], [".amt", ".amt-pad", "x-pad"], [".pane", ".amt-pad", "x-pad"], [".srow", ".seg", "x-seg"], [".sv", ".tsw", "x-tsw"],
   [".cv-art", ".mv", "x-mv"], [".cv-art", ".sf", "x-sf"], [".pane", ".sf", "x-sf"], [".pane", ".pfoot.kp-foot", "x-kpf"], [".pane", ".pfoot.snd-foot", "x-snd"],
-  [".ar-t small", ".up, .dn", "x-ud"], [".pane", ".tk-page", "x-tk"], [".pane", ".sx3", "x-sx3"], [".pane", ".sx", "x-sx"],
+  [".ar-t small", ".up, .dn", "x-ud"], [".pane", ".tk-page", "x-tk"], [".pane", ".sx3", "x-sx3"], [".pane", ".sx", "x-sx"], [".pane", ".vt", "x-vt"],
   ["body", "#panel .pane.as-sheet", "x-sheet"], ["body", ".home-flight", "x-flight"], ["body", "#panel .ptx-foot", "x-ptx"], ["body", "#panel .pane", "x-pane"],
   [".sheet-body", ".sheet-body > .bx-pick", "x-bxpk", 1], ["b", "b > .ib", "x-ib", 1], [".tk-prev", ".tk-res", "x-res"], [".tk-prev", ".tk-none", "x-none"],
   [".sx-tl", "li:only-child", "x-one"], [".sheet", ".bx-search", "x-bxs"], [".sheet", ".bx-pick", "x-bxp"],
@@ -2923,7 +2923,7 @@ function renderPanel(enter = false) {
   globalThis.__pm?.("p:pre");bindHolds(el); depth(el); bxScroll(el); mountVault3d(el); bindTokChart(el); if (P.p === "worth") bindChart(el); globalThis.__pm?.("p:hooks");
   if (P.seal && P.step === "done") { if (P.sealDone) sealPose(420); else sealPlay(P); }
   // the top bar turns frosted once the page scrolls under it
-  const pane = el.querySelector(".pane"); stepIn(pane, P, enter); if (pane) { const sync = () => pane.classList.toggle("scrolled", pane.scrollTop > 6); pane.addEventListener("scroll", sync, { passive: true }); } // (a page just built is at the top: reading its scroll here forced a full layout mid-tap)
+  const pane = el.querySelector(".pane"); stepIn(pane, P, enter); if (pane) { const sync = () => { const y = pane.scrollTop; pane.classList.toggle("scrolled", y > 6); if (P.p === "vault") vtSync(pane, y); }; if (P.p === "vault" && was) vtSync(pane, was); pane.addEventListener("scroll", sync, { passive: true }); } // (a page just built is at the top: reading its scroll here forced a full layout mid-tap)
   const f = el.querySelector("[autofocus]"); if (f && enter) setTimeout(() => f.focus({ preventScroll: true }), 200);
   // a screen whose content fits never scrolls (no drift, no rubber band); re-checked on every redraw, so one that grows can
   // (checked just after the first frame is shown, so the measuring doesn't hold it)
@@ -3818,8 +3818,48 @@ function createVaultView(title) {
     ${same}<div class="pfoot">${P.step === "sending" ? hold("Opening…", true) : `<button class="btn primary xl" data-act="create-vault" ${S.bal && !S.bal.native ? "disabled" : ""}>Open my Safe</button>`}</div>`;
 }
 
-/** One Safe for everything: every network that has a vault, each in its own section, with its own delay, balances
- *  and withdrawals. Actions switch to that network first, so nothing depends on the network picker. */
+/** One Safe for everything (Astra's Safe screen, Dec 2026): the diamond and its total, two actions, each withdrawal in
+ *  its own card, the assets, the rules in force, the Safes you look after, and what happened. Everything shown is read
+ *  from the networks or this device's own record; what can't be known (a backup, an old request's time) isn't claimed. */
+const VT_PATH = {
+  back: "M15 5l-7 7 7 7", eye: "M2 12Q12 -2 22 12Q12 26 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0", closed: "M4 4l16 16M3 12q2-4 5-5M11 5q7 0 11 7l-3 4M3 12q5 8 12 6",
+  lock: "M6 10h12v10H6zM8 10V7a4 4 0 0 1 8 0v3M12 14v2", shield: "M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM9 12l2 2 4-5", down: "M12 3v17m-7-7 7 7 7-7", plus: "M5 12h14M12 5v14", go: "M10 6l6 6-6 6",
+  key: "M10 14a6 6 0 1 1 4 1l-2 2h-3v3H4v-4l5-5M16 8h.2", undo: "M4 10h10a5 5 0 0 1 0 10H9M9 5l-5 5 5 5", up: "M6 18 18 6M7 6h11v11", heir: "M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5",
+  clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2", limit: "M3 18h18M5 14v-3m7 3V7m7 7V3", check: "M4 12l5 5L20 6", diamond: "M12 1 21 12 12 23 3 12zM12 8l3 4-3 4-3-4z",
+  contacts: "M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-2q0-4 6-4t6 4v2M16 5q6 3 0 6M17 14q5 0 5 5",
+};
+const vtI = (k, w = 20) => `<svg class="vt-i" width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true"><path d="${VT_PATH[k]}"/></svg>`;
+const vtHead = (total) => `<header class="vt-hd"><i class="vt-hbg"></i><button data-act="close" aria-label="Back">${vtI("back", 23)}</button><h1>Safe</h1><div class="vt-cmp" aria-hidden="true">${total ? `${vtI("diamond", 19)}<span data-notr>${total}</span>` : ""}</div><button data-act="hide" aria-label="${S.hide ? "Show balances" : "Hide balances"}">${vtI(S.hide ? "closed" : "eye")}</button></header>`;
+// The light that passes once along the edge starts after the page has slid in, and picks up where it was if the page is
+// redrawn meanwhile (--vt = how long ago it started).
+const vtGem = `<svg class="vt-gem" viewBox="0 0 390 270" fill="none" aria-hidden="true"><defs><radialGradient id="vtBloom"><stop class="b0" stop-opacity=".21"/><stop class="b0" offset="1" stop-opacity="0"/></radialGradient><linearGradient id="vtEdge" x2=".9" y2=".7"><stop class="e0"/><stop class="e1" offset=".44"/><stop class="e0" offset=".8"/><stop class="e2" offset="1"/></linearGradient><path id="vtD" pathLength="100" d="M195 12Q202 12 210 21L302 120Q315 135 302 150L210 249Q195 267 180 249L88 150Q75 135 88 120L180 21Q188 12 195 12Z"/></defs><ellipse cx="195" cy="135" rx="180" ry="135" fill="url(#vtBloom)"/><g stroke="url(#vtEdge)"><use href="#vtD" opacity=".11" transform="translate(-15.6 -10.8) scale(1.08)"/><use href="#vtD" opacity=".22" transform="translate(-7.8 -5.4) scale(1.04)"/><use class="vt-face" href="#vtD" opacity=".09" stroke-width="4"/><use href="#vtD" stroke-width="1.15"/><use href="#vtD" opacity=".21" transform="translate(11.7 8.1) scale(.94)"/></g><use class="vt-tint" href="#vtD" stroke-width="1.15" stroke-dasharray="12 88" stroke-dashoffset="-43" opacity=".9"/><use class="vt-sp halo" href="#vtD"/><use class="vt-sp" href="#vtD"/><use class="vt-sp glint" href="#vtD"/></svg>`;
+const vtBtn = (label, act, { ic = "", pri = false, off = false } = {}) => `<button class="vt-b${pri ? " pri" : ""}" ${act}${off ? ` disabled aria-disabled="true"` : ""}>${ic ? vtI(ic, 17) : ""}<span>${label}</span></button>`;
+const vtActs = (h) => `<div class="vt-acts">${h}</div>`;
+/** A card that needs attention: title, what's going on, how long is left, and what can be done about it. */
+const vtNote = (title, body, btn = "", info = "", tone = "wait") => `<article class="vt-card vt-note"><div class="vt-ln"><b>${title}</b>${info ? `<span class="vt-t ${tone}">${info}</span>` : ""}</div><p>${body}</p>${btn ? vtActs(btn) : ""}</article>`;
+const vtLeft = (at, t) => at <= t ? "Ready" : `<span data-until="${at}" data-fmt="until">${untilTxt(at - t)}</span>`;
+const vtSec = (title, side, body, cls = "") => `<section class="vt-sec ${cls}"><div class="vt-ln vt-sh"><h2>${title}</h2>${side}</div>${body}</section>`;
+const vtRow = (icon, title, sub, act) => `<button class="vt-row" ${act}><span class="vt-bdg">${vtI(icon, 19)}</span><span class="vt-st"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="vt-ch">${vtI("go", 16)}</span></button>`;
+/** "24 h", "72 h", "7 days": a delay as people say it. */
+const vtDelay = (s) => s <= 259200 && s % 3600 === 0 ? `${s / 3600} h` : delay(s);
+const vtAt = (ms) => { const d = new Date(ms); return `${d.toLocaleDateString(numLoc(), { month: "short", day: "numeric" })} · ${d.toLocaleTimeString(numLoc(), { hour: "numeric", minute: "2-digit" })}`; };
+/** When a waiting withdrawal was asked for: only from this device's own record of it, and only when that record fits the
+ *  time it unlocks (so another withdrawal of the same amount is never mistaken for it). null = not known, so not shown. */
+function vtAsked(x) {
+  const dl = x.r.v.main.withdrawDelay; if (!dl) return null;
+  const hit = (S.activity || []).filter((e) => e.t === "withdraw" && e.k === x.r.k && (e.a || "native") === x.a && Number(e.n) === Number(x.amount) && Math.abs(e.at / 1000 + dl - x.readyAt) < 900);
+  return hit.length === 1 ? hit[0].at : null;
+}
+/** The header follows the scroll: the diamond steps back while its total settles in the title bar. */
+function vtSync(pane, y = pane.scrollTop) {
+  const root = pane.querySelector(":scope > .vt"); if (!root) return;
+  const st = root.querySelector(".vt-stage"), c = (v) => Math.min(1, Math.max(0, v)), fold = st ? c((y - 75) / 85) : c(y / 24);
+  if (st) { const q = c(y / Math.max(155, (S.vtH ||= st.offsetHeight || 256) * 0.78)); st.style.opacity = 1 - q; st.style.transform = q && !pressReduced.matches ? `translate3d(0, ${(62 * q).toFixed(1)}px, 0) scale(${(1 - 0.47 * q).toFixed(3)})` : ""; }
+  const cmp = root.querySelector(".vt-cmp"), h1 = root.querySelector(".vt-hd h1"), has = !!cmp?.firstChild;
+  root.querySelector(".vt-hbg").style.opacity = fold;
+  if (has) { cmp.style.opacity = fold; cmp.style.transform = `translate(-50%, ${(9 - 9 * fold).toFixed(1)}px)`; h1.style.opacity = 1 - fold; h1.style.transform = `translateY(${(-8 * fold).toFixed(1)}px)`; }
+}
+addEventListener("resize", () => { S.vtH = 0; });
 function vaultView() {
   if (noSafeHere()) return safeSoonView("Safe");
   const rows = S.all;
@@ -3827,163 +3867,117 @@ function vaultView() {
   // visit's copy and the networks that already answered, marked as updating until every network has.
   // Every network answered and none could be read, or they're all slow: say so, never a $0 or a page that shimmers forever
   const allDone = rows && !(S.allWait || new Set()).size, allSlow = !rows?.some((r) => r.ok) && S.allSlow?.size && [...(S.allWait || [])].every((k) => S.allSlow.has(k));
-  if (!rows?.some((r) => r.ok) && (allDone || allSlow)) return `${phead("Safe")}<div class="cv w-empty"><h2>Safe balance unavailable</h2><p class="sub">Ecrin couldn't reach the networks just now. Nothing in your Safe has changed.</p></div><div class="pfoot"><button class="btn xl ghost" data-act="bal-retry">Retry</button></div>`;
-  if (!rows || !rows.some((r) => r.ok)) return `${phead("Safe")}<div class="vcase safe-all"><div class="mv-top"><span class="mv-mark">${LOGO}<b>ECRIN</b></span><span class="mv-lvl">Every network</span></div><div class="sa-tot"><span class="lbl">Protected</span><b class="sk">&nbsp;</b></div></div>
-    <div class="sk-list">${[0, 1, 2].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div>`;
+  if (!rows?.some((r) => r.ok) && (allDone || allSlow)) return `<div class="vt">${vtHead("")}${vtNote("Safe balance unavailable", "Ecrin couldn't reach the networks just now. Nothing in your Safe has changed.", vtBtn("Retry", `data-act="bal-retry"`, { pri: true }))}</div>`;
+  if (!rows || !rows.some((r) => r.ok)) return `<div class="vt load">${vtHead("")}<div class="vt-stage">${vtGem}<div class="vt-in"><span class="vt-lbl">${vtI("lock", 14)}<span>In your Safe</span></span><b class="vt-sum sk">&nbsp;</b></div></div>
+    <div class="sk-list">${[0, 1, 2].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div></div>`;
   const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean);
   const isMine = (d) => mine.includes(String(d)) || mine.includes(String(d).toLowerCase());
   const t = now() + (S.clockOff || 0), px = (k) => S.prices[NETS[k].cg]?.usd;
   // a network's Safe from last visit (or one that couldn't be read just now) is shown, but marked stale: no buttons on it
   const live = rows.filter((r) => r.ok).map((r) => (r.k === S.net && S.vault !== undefined ? { ...r, v: S.vault, stale: false } : r.v ? r : r.sv?.main ? { ...r, v: r.sv, stale: true } : r));
   const stale = live.some((r) => r.v && r.stale), slowNames = [...(S.allSlow || [])].filter((k) => S.allWait?.has(k)).map((k) => NETS[k]?.name).filter(Boolean);
-  const safes = live.filter((r) => r.v), closed = Object.values(NETS).filter((N) => netKeys().includes(N.key) && canSafe(N.key) && !safes.some((r) => r.k === N.key));
+  const safes = live.filter((r) => r.v), w = worth();
   const usdOf = (r) => ((r.v.main.balance / BASE) * (px(r.k) || 0)) + ((r.v.usdc?.balance || 0) / USDC_BASE);
   // Every coin in the Safe counts: each network's own coin and USDC, plus any other token (ARB, LINK…) at its price.
-  const tokSav = worth().items.filter((i) => i.tok && i.sav > 0 && i.usd != null && i.chq + i.sav > 0).reduce((x, i) => x + (i.usd * i.sav) / (i.chq + i.sav), 0);
+  const tokSav = w.items.filter((i) => i.tok && i.sav > 0 && i.usd != null && i.chq + i.sav > 0).reduce((x, i) => x + (i.usd * i.sav) / (i.chq + i.sav), 0);
   const total = safes.reduce((x, r) => x + usdOf(r), 0) + tokSav;
-  const waiting = safes.reduce((x, r) => x + r.v.main.withdrawals.length + (r.v.usdc?.withdrawals?.length || 0), 0);
-  // ---- the Shield: brighter the more of your money is in the Safe
-  const w = worth(), share = w.total ? Math.min(1, total / w.total) : 0, pct = Math.round(share * 100);
-  const lvl = !safes.length ? ["off", "No shield yet"] : pct >= 70 ? ["max", "Fortress"] : pct >= 40 ? ["strong", "Strong"] : pct >= 15 ? ["mid", "Building"] : ["low", "Exposed"];
-  if (!S.shT0) S.shT0 = performance.now();
-  const el = performance.now() - S.shT0, intro = el < 2600 ? " intro" : "";
   const pend = safes.flatMap((r) => pendIn(r.v, r)).filter((x) => x.readyAt != null).sort((x, y) => x.readyAt - y.readyAt);
-  const next = pend[0], dl = safes[0]?.v.main.withdrawDelay;
-  const blocked = (S.activity || []).filter((e) => e.t === "cancel"), saved = blocked.reduce((t, e) => t + usdOfEntry(e), 0);
-  const hms = clockTxt;
-  const shield = `<svg class="sf-sh" viewBox="0 0 300 300" aria-hidden="true">
-    <defs><linearGradient id="sfg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6c4ff"/><stop offset=".45" stop-color="#4b74ff"/><stop offset="1" stop-color="#00c8ff"/></linearGradient>
-      <radialGradient id="sfc" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#3a5cff" stop-opacity=".55"/><stop offset=".6" stop-color="#1a2160" stop-opacity=".35"/><stop offset="1" stop-color="#0b0d1c" stop-opacity=".1"/></radialGradient></defs>
-    <g transform="rotate(45 150 150)">
-      <rect class="sf-tk" x="34" y="34" width="232" height="232" rx="52" pathLength="100"/>
-      <rect class="sf-base" x="52" y="52" width="196" height="196" rx="44"/>
-      <rect class="sf-arc" x="52" y="52" width="196" height="196" rx="44" pathLength="100" style="--p:${Math.max(pct, safes.length ? 2 : 0)}"/>
-      <rect class="sf-run" x="52" y="52" width="196" height="196" rx="44" pathLength="100"/>
-      <rect class="sf-core" x="66" y="66" width="168" height="168" rx="36"/>
-    </g></svg>`;
-  const ring = (left, d, until) => { const f = Math.max(0, Math.min(1, left / (d || 86400))); return `<i class="sf-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle class="p" cx="18" cy="18" r="15" pathLength="100" data-ru="${until}" data-rd="${d || 86400}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg></i>`; };
-  const section = (r) => {
-    const N = NETS[r.k], v = r.v, main = v.main;
-    const list = pend.filter((x) => x.r.k === r.k);
-    const line = (a, units) => `<span class="sn-l">${a === "usdc" ? coin("usdc") : coin(r.k)}<b>${mask(fig(amt(units, a)))}</b><small>${a === "usdc" ? "USDC" : N.unit}</small></span>`;
-    return `<section class="sf-net">
-      <div class="sn-h">${coin(r.k)}<span class="sn-t"><b>${N.name}</b><small>${delay(main.withdrawDelay)} delay</small></span><span class="sn-v">${px(r.k) != null || v.usdc ? mask(money(usdOf(r))) : ""}</span></div>
-      <div class="sn-b">${line("native", main.balance)}${N.usdc && (N.fam === "sol" || N.tokens) ? line("usdc", v.usdc?.balance || 0) : ""}${Object.entries(v.toks || {}).map(([ad, tk]) => `<span class="sn-l">${coin(`x:${r.k}:${ad}`)}<b>${mask(fig(amtOn(Number(rawOf(tk, "balance")), `tok:${ad}`, r.k)))}</b><small>${esc(unitOfA(`tok:${ad}`, r.k))}</small></span>`).join("")}</div>
-      ${list.map((x) => { const left = x.readyAt - t, ready = left <= 0, unit = esc(unitOfA(x.a, x.r.k));
-        return `<div class="sf-w ${ready ? "ready" : ""}">${ring(left, main.withdrawDelay, x.readyAt)}<span class="wr-t"><b>${amtOn(x.amount, x.a, x.r.k)} ${unit}</b><small><span>to ${isMine(x.dest) ? "your Wallet" : short(String(x.dest))}</span></small></span>
-          <span class="wr-r"><b class="cd" data-until="${x.readyAt}">${ready ? "Ready" : hms(left)}</b>${ready ? `<button class="btn sm primary" data-act="execute" data-n="${r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button>` : ""}<button class="btn sm danger" data-act="cancel-w" data-n="${r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button></span></div>`; }).join("")}
-      <div class="sn-a"><button class="btn sm" data-act="safe-go" data-n="${r.k}" data-p="protect">${I.protect}Protect</button><button class="btn sm" data-act="safe-go" data-n="${r.k}" data-p="withdraw">${I.out}Withdraw</button></div>
-    </section>`;
-  };
-  // ---- Safe, redesigned: one gem, the total, two actions, what is leaving, what is inside, settings, history
-  const first = S.sxOpen !== S.panel; if (first) S.sxOpen = S.panel;
+  const names = [...new Set(safes.map((r) => NETS[r.k].name))], netOf = (k) => esc(NETS[k]?.name || "");
+  const uniq = (l) => [...new Set(l)];
+
+  // ---- what just happened (this device's record of a confirmed transaction), kept in view for ten minutes
+  const recent = (S.activity || []).filter((e) => e.at && Date.now() - e.at < 600_000);
+  const done = recent.filter((e) => (e.t === "cancel" || e.t === "release") && e.w && !pend.some((x) => x.r.k === e.k && x.a === (e.a || "native") && x.id === e.w.id)).slice(0, 3);
+  const prot = recent.find((e) => e.t === "protect" && e.n && Date.now() - e.at < 120_000);
+
+  // ---- assets, by coin
   const by = {}; for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.noPx = g.noPx !== false && i.usd == null; g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; if (!g.nets.includes(i.net)) g.nets.push(i.net); }
   const coins = Object.values(by).sort((x, y) => y.val - x.val), cv = coins.reduce((a, c) => a + c.val, 0) || 1;
-  const nx = pend[0], nxF = nx ? Math.max(0, Math.min(1, (nx.readyAt - t) / (nx.r.v.main.withdrawDelay || 86400))) : 0;
-  // The hero: the Ecrin mark alone, bright, inside one faint hairline diamond (the mark's own shape, larger). The diamond
-  // shows what is inside (one segment per coin); while a withdrawal waits, it becomes that withdrawal's countdown, a line
-  // of light draining along the edge from the top.
-  const skin = document.documentElement.dataset.theme === "light" ? "l" : document.documentElement.dataset.skin === "ecrin" ? "e" : "d";
-  const PAL = { e: ["#ffffff", "#c9d4ff", "#8fa6ff", "#b9c6ff", "#6f86e8"], d: ["#c9d4ff", "#7d95e8", "#4d63c9", "#9fb3ff", "#3a4fae"], l: ["#1d33c9", "#5b7cff", "#8fa3ff", "#3a4fae", "#b9c6ff"] }[skin];
-  // Hairline style: a few faint concentric lines, 12 small hour dots, and one glowing line for what is inside
-  // the diamond: from the top, clockwise (the mark's proportions: 0.847 as wide as it is tall)
-  const DP = "M158 22 L273 158 L158 294 L43 158 Z", dia = (cls, extra = "") => `<path class="${cls}" d="${DP}" pathLength="100" ${extra}/>`;
-  const cdc = (k) => dia(`zd-cd${k}`, `data-ru="${nx.readyAt}" data-rd="${nx.r.v.main.withdrawDelay || 86400}" style="stroke-dasharray:${(nxF * 100).toFixed(2)} 100"`);
-  const track = nx ? cdc(" zd-gl") + cdc("") : "";
-  const gem = `<span class="zd zd-dia" aria-hidden="true"><svg class="zd-dial" viewBox="0 0 316 316"><defs><mask id="zdm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="356" height="356">${dia("zd-mk")}</mask></defs>${dia("zd-h h2")}<g class="zd-ring" mask="url(#zdm)">${track}</g><g class="zd-run">${[9, 5, 2.5, 1].map((l) => dia("zd-rn", `style="stroke-dasharray:0 ${100 - l} ${l} 0;animation-delay:-${((Date.now() % 8000) / 1000).toFixed(2)}s"`)).join("")}</g></svg>
-    <i class="zd-glow"></i>${first ? `<svg class="zd-mark zd-soft" viewBox="0 0 32 32"><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg>` : ""}<svg class="zd-mark" viewBox="0 0 32 32"><defs><linearGradient id="zdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="s1"/><stop offset=".55" class="s2"/><stop offset="1" class="s3"/></linearGradient></defs><polygon points="16,6.91 23.7,16 16,25.09 8.3,16" fill="none" stroke="url(#zdg)" stroke-width="1.15" stroke-linejoin="round"/><polygon points="16,12.19 19.23,16 16,19.81 12.77,16" fill="url(#zdg)"/></svg></span>`;
-  const day = (d) => new Date(d).toLocaleDateString(S.lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric" });
-  const leaving = pend.map((x, i) => { const N = NETS[x.r.k], d = x.r.v.main.withdrawDelay, left = x.readyAt - t, ready = left <= 0, f = Math.max(0, Math.min(1, left / (d || 86400))), unit = esc(unitOfA(x.a, x.r.k)), usd = usdOfEntry({ a: x.a, n: x.amount, k: x.r.k });
-    const when = new Date(x.readyAt * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
-    return `<article class="sx-card sz-out${ready ? " ready" : ""}" style="--d:${i}"><div class="sx-row"><span class="sx-k">Leaving your Safe</span><b class="sz-t${ready ? "" : " cd"}" ${ready ? "" : `data-until="${x.readyAt}"`}>${ready ? "Ready" : hms(left)}</b></div>
-      <div class="sx-row sz-amt"><b>${mask(amtOn(x.amount, x.a, x.r.k))} ${unit}</b>${usd >= 1 ? `<span class="sx-mut">${mask(money(usd))}</span>` : ""}</div>
-      <small class="sx-mut sz-when"><span>${ready ? "You can release it now" : `Ready ${when}`}</span> · <span>to ${(x.dest === undefined ? x.own : isMine(x.dest)) ? "your Wallet" : esc(x.dest === undefined ? x.ds || "" : short(String(x.dest)))}</span></small>
-      <svg class="sz-tr" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><line class="b" x1="0" y1="1" x2="100" y2="1"/><line class="p" x1="0" y1="1" x2="100" y2="1" pathLength="100" data-ru="${x.readyAt}" data-rd="${d}" style="stroke-dasharray:${(f * 100).toFixed(2)} 100"/></svg>
-      <div class="sx-row sz-foot"><span class="sz-two">${x.r.stale ? `<button class="sz-b off" disabled>Release</button><button class="sz-b off" disabled>Cancel</button>` : `<button class="sz-b${ready ? " pri" : " off"}" ${ready ? "" : "disabled"} data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}">Release</button><button class="sz-b${ready ? "" : " pri"}" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}">Cancel</button>`}</span></div></article>`; }).join("");
   const ageMin = S.snapAt ? Math.round((Date.now() - S.snapAt) / 60000) : 0;
-  const inside = coins.length ? coins.map((c) => `<button class="sx-coin" data-act="tok" data-u="${c.unit}">${coin(c.tok ? c.coin : c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="t"><b>${c.name}</b><small>${c.noPx ? esc(c.nets.join(" · ")) : c.nets.some((n) => slowNames.includes(n)) && ageMin >= 10 ? `<span class="sz-age">Updated ${ageMin} min ago</span>` : c.nets.length > 1 ? c.nets.join(" · ") : `${mask(c.sav.toLocaleString(numLoc(), { maximumFractionDigits: Math.min(4, c.dec || 4) }))} ${c.unit}`}</small></span><span class="v">${c.noPx ? `<b>${mask(c.sav.toLocaleString(numLoc(), { maximumFractionDigits: 4 }))}</b><small>${esc(c.unit)}</small>` : `<b>${mask(money(c.val))}</b><small>${c.val / cv < 0.01 ? "<1" : Math.round((c.val / cv) * 100)}%</small>`}</span></button>`).join("") : "";
-  const K = { vault: ["Safe opened", "a"], protect: ["Protected", "a"], auto: ["Protected automatically", "a"], withdraw: ["Withdrawal started", "b"], cancel: ["Withdrawal stopped", "c"], release: ["Released to your Wallet", "b"], freeze: ["Safe frozen", "c"] };
-  const ev = (S.activity || []).filter((e) => K[e.t]).slice(0, 6);
-  const hist = ev.map((e) => { const N = NETS[e.k] || NETS[S.net], unit = esc(e.sym || (e.a === "usdc" ? "USDC" : N.unit)); return `<li class="${K[e.t][1]}"><i></i><span><b>${K[e.t][0]}</b><small>${e.n ? `${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amtE(e))} ${unit} · ` : ""}${N.name}</small></span><em>${e.at ? day(e.at) : ""}</em></li>`; }).join("");
-  const sum = "Delay, limits, guardian";
-  // Rules at a glance (this network's Safe first): the pills open Safe settings.
-  const cur = [safes.find((r) => r.k === S.net && !r.stale), safes.find((r) => !r.stale), safes.find((r) => r.k === S.net), safes[0]].find((r) => r?.v.main.withdrawDelay != null), tr = cur?.v.main.trusted?.length ?? cur?.v.main.tn ?? 0, lim = cur?.v.main.dailyLimit;
-  // Rules at a glance, as three tiles that open Safe settings
-  const tiles = cur ? `<button class="zd-row" data-act="panel" data-p="rules" aria-label="Safe settings"><span><b>${delay(cur.v.main.withdrawDelay)}</b><small>to leave</small></span><i></i><span><b>${tr}</b><small>trusted</small></span><i></i><span><b>${lim == null ? "None" : `${mask(amt(lim, "native"))} ${NETS[cur.k].unit}`}</b><small>${lim == null ? "daily limit" : "a day, at most"}</small></span><em>${I.arrow}</em></button>` : "";
-  const kept = blocked.length ? `<p class="sz-kept"><b>${blocked.length === 1 ? "1 second chance" : `${blocked.length} second chances`}</b>${saved >= 1 ? ` · ${mask(money(saved))} stayed in your Safe` : ""}</p>` : "";
-  // ---- The Safe (design B): one diamond holding the state, the total and the networks; then what is leaving, each
-  // with its own Cancel right under it; then the two actions, the rules in one line, and what is inside.
-  if (first) setTimeout(() => haptic("light"), 120);
+  const assets = coins.map((c) => {
+    const n = `${mask(c.sav.toLocaleString(numLoc(), { maximumFractionDigits: c.noPx ? 4 : Math.min(4, c.dec || 4) }))} ${esc(c.unit)}`, old = c.nets.some((x) => slowNames.includes(x)) && ageMin >= 10;
+    const sub = old ? `Updated ${ageMin} min ago` : c.nets.length > 1 ? `<span data-notr>${n}</span> · <span>${c.nets.length} networks</span>` : `<span data-notr>${n}</span>`;
+    const sh = (c.val / cv) * 100, pc = `${sh < 1 ? "<1" : coins.length > 1 && sh > 99 ? ">99" : Math.round(sh)}${S.lang === "fr" ? "\u00a0" : ""}%`;
+    return `<button class="vt-row" data-act="tok" data-u="${c.unit}">${coin(c.tok ? c.coin : c.unit === "USDC" ? "usdc" : c.unit === "ETH" ? "eth" : c.k)}<span class="vt-st"><b>${c.name}</b><small>${sub}</small></span><span class="vt-st r"><b>${c.noPx ? "—" : mask(money(c.val))}</b>${coins.length > 1 && !c.noPx ? `<small>${mask(pc)}</small>` : ""}</span></button>`; }).join("");
+
+  // ---- state
   const frozen = safes.filter((r) => r.v.main.lockedUntil && r.v.main.lockedUntil > t), allFrozen = safes.length && frozen.length === safes.length;
-  const fzDate = (s2) => new Date(s2 * 1000).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
-  const sameFz = allFrozen && frozen.every((r) => Math.abs(r.v.main.lockedUntil - frozen[0].v.main.lockedUntil) < 60);
-  const anyReady = pend.some((x) => x.readyAt - t <= 0);
-  const state = !safes.length ? ["", "No Safe yet"] : sameFz ? ["fz", `Frozen · ${fzDate(frozen[0].v.main.lockedUntil)}`] : frozen.length ? ["fz", `Frozen on ${andList(frozen.map((r) => NETS[r.k].name))}`]
-    : anyReady ? ["ok", pend.length > 1 ? `${pend.filter((x) => x.readyAt - t <= 0).length} ready to release` : "Ready to release"] : pend.length ? ["wt", `Ready to release in ${untilTxt(Math.min(...pend.map((x) => x.readyAt)) - t)}`]
-    : total < 0.005 && !coins.length ? ["", "Empty Safe"] : ["", "All protected"];
-  const names = [...new Set(safes.map((r) => NETS[r.k].name))], netLine = names.length > 3 ? `${names.slice(0, 3).join(" · ")} +${names.length - 3}` : names.join(" · ");
-  const totTxt = mask(fig(money(total))), totLen = String(money(total)).length, totCls = totLen > 12 ? " xs" : totLen > 9 ? " sm" : "";
-  // the diamond: seven fading contours, the face, its rim, the mark, and the light that runs round it
-  const C = [195, 165], HH = 154, HW = 130.4, dP = (hh, hw) => `M${C[0]} ${C[1] - hh} L${C[0] + hw} ${C[1]} L${C[0]} ${C[1] + hh} L${C[0] - hw} ${C[1]} Z`;
-  const echoes = [1, 2].map((i) => `<path class="sb-echo" d="${dP(HH + 12 * i, HW + 10.16 * i)}" style="opacity:${(0.5 - 0.2 * i).toFixed(2)};--dz:${(1.6 * i).toFixed(1)}px"/>`).join("");
-  const face = dP(HH, HW);
-  const hero = `<section class="sb-hero sz-tilt${first ? " in" : ""}${pend.length ? " cmp" : ""}${S.eligAt && Date.now() - S.eligAt < 600 ? " elig" : ""}" aria-label="${esc(state[1])}, ${esc(mask(money(total)))}">
-    <svg class="sb-dia" viewBox="0 0 390 330" aria-hidden="true"><defs>
-      <radialGradient id="sbGlow" cx="50%" cy="50%" r="50%"><stop class="g1" offset="0"/><stop class="g2" offset="1"/></radialGradient>
-      <linearGradient id="sbRim" x1="0" y1="0" x2="1" y2="1"><stop class="r1" offset="0"/><stop class="r2" offset=".5"/><stop class="r3" offset="1"/></linearGradient>
-      <linearGradient id="sbFadeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".12" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-      <mask id="sbFade" maskUnits="userSpaceOnUse" x="0" y="0" width="390" height="330"><rect width="390" height="330" fill="url(#sbFadeG)"/></mask></defs>
-      <ellipse cx="195" cy="165" rx="160" ry="150" fill="url(#sbGlow)"/>
-      <g mask="url(#sbFade)"><g class="sb-echoes">${echoes}</g></g>
-      <g class="sb-face"><path class="sb-fill" d="${face}"/><path class="sb-rim" d="${face}" fill="none" stroke="url(#sbRim)" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
-        <path class="sb-inner" d="${dP(HH - 16, HW - 13.55)}" fill="none" vector-effect="non-scaling-stroke"/></g>
-    </svg>
-    <div class="sb-in"><span class="sb-lbl">In your Safe</span><b class="sb-tot${totCls}">${totTxt}</b></div>
-  </section>
-  <p class="sb-sub"><span class="sb-st ${state[0]}">${state[0] ? `<i class="sb-dot"></i>` : ""}${esc(state[1])}</span></p>`;
-  // what is leaving: one card each, Cancel right there; Release only once it's ready
-  const addr = (d) => { const a2 = String(d); return a2.length > 12 ? `<b>${esc(a2.slice(0, 6))}</b>…<b>${esc(a2.slice(-4))}</b>` : esc(a2); };
-  const multiNet = new Set(pend.map((x) => x.r.k)).size > 1;
-  const rowsW = pend.map((x, i) => { const N = NETS[x.r.k], left = x.readyAt - t, ready = left <= 0, unit = esc(unitOfA(x.a, x.r.k));
-    const own = x.dest === undefined ? x.own : isMine(x.dest), cname = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
-    const to = own ? "your Wallet" : cname ? `<b class="sb-cn">${esc(cname)}</b>` : x.dest === undefined ? esc(x.ds || "") : `<span class="mono">${addr(x.dest)}</span>`;
-    const off = x.r.stale ? " disabled" : "";
-    const dl = x.r.v.main.withdrawDelay || 86400, rem = ready ? 1 : Math.max(0, Math.min(1, left / dl));
-    // a token outside the main coins: its own logo (as in the coin list) on a dark diamond; the letter only if it has none
-    const ck = x.a === "usdc" ? "usdc" : unit === "ETH" ? "eth" : x.r.k, mk = isTokA(x.a) ? { bg: "#16224f", svg: `<span class="sq-tok">${coin(tokKey(x.r.k, x.a))}</span>` } : coinMark(ck);
-    const D = "M26 3L49 30L26 57L3 30Z";
-    const icon = `<span class="sq-ic" aria-hidden="true"><svg viewBox="0 0 52 60"><path d="${D}" fill="${mk.bg}" stroke="${mk.bg}" stroke-width="1" stroke-linejoin="round"/><path class="sq-dp" d="${D}" pathLength="100" ${ready ? "" : `data-ru="${x.readyAt}" data-rd="${dl}"`} style="stroke-dasharray:${(rem * 100).toFixed(2)} 100"/></svg><span class="sq-mk">${mk.svg}</span></span>`;
-    return `<li class="sq-r${ready ? " ready" : ""}" style="--d:${i}">${icon}<div class="sq-m">
-      <div class="sq-1"><b class="sq-a">${mask(amtOn(x.amount, x.a, x.r.k))} <span class="sq-u">${unit}</span></b><b class="sq-t">${ready ? "Ready" : `<span class="cd" data-fmt="dim" data-until="${x.readyAt}">${dimSec(clockTxt(left))}</span>`}</b></div>
-      ${(() => { const line = `<span>To ${to}${multiNet ? ` · ${esc(N.name)}` : ""}</span>`, cx = `<button class="sq-x" data-act="cancel-w" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"${off}>Cancel</button>`;
-        return `<div class="sq-2">${line}</div><div class="sq-acts${ready ? " two" : ""}">${cx}${ready ? `<button class="sq-x pri" data-act="execute" data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}" data-d="${esc(String(x.dest))}"${off}>Release</button>` : ""}</div>`; })()}</div></li>`; }).join("");
-  const leavingSec = pend.length ? `<div class="sb-h"><b>Leaving</b><span>${pend.length === 1 ? "1 withdrawal" : `${pend.length} withdrawals`}</span></div><ol class="sq-rows">${rowsW}</ol>${pend.some((x) => !isCo(x.r.k)) ? `<p class="sb-note">Until you release it, it stays in your Safe.</p>` : ""}` : "";
-  const fzCard = frozen.length ? `<article class="sb-card sb-fz"><div class="sb-fzh">${I.lock}<b>${allFrozen ? (safes.length === 1 ? `${esc(NETS[safes[0].k].name)} frozen` : safes.length === 2 ? "Both networks frozen" : `All ${safes.length === 3 ? "three" : safes.length} networks frozen`) : `${esc(andList(frozen.map((r) => NETS[r.k].name)))} frozen`}</b></div>
-    <p>${sameFz ? "" : frozen.map((r) => `${esc(NETS[r.k].name)} until ${fzDate(r.v.main.lockedUntil)}. `).join("")}Funds can't leave during the freeze. Check the freeze in Rules.</p>
-    <button class="sb-b" data-act="panel" data-p="rules">View rules</button></article>` : "";
-  const empty = safes.length && !pend.length && total < 0.005 && !coins.length;
-  const emptyCard = empty ? `<article class="sb-card sb-empty"><b>Add your first funds</b><p>Move funds here from your Wallet. You can cancel a withdrawal while it waits.</p><button class="sb-b pri" data-act="safe-pick" data-p="protect">${I.shield}Protect funds</button></article>` : "";
-  // the rules, in one line (the same on every network, or "Varies by network")
-  const delays = [...new Set(safes.map((r) => r.v.main.withdrawDelay).filter((d) => d != null))], trs = [...new Set(safes.map((r) => r.v.main.trusted?.length ?? r.v.main.tn ?? 0))];
-  const rulesSum = delays.length > 1 || trs.length > 1 ? "Varies by network" : `${delay(delays[0] ?? 86400)} delay · ${trs[0] || 0} trusted address${(trs[0] || 0) === 1 ? "" : "es"}`;
-  const rulesRow = safes.length ? `<button class="sb-rules" data-act="panel" data-p="rules"><b>Rules</b><span>${esc(rulesSum)}</span>${I.arrow}</button>` : "";
-  const acts = safes.length && !empty ? `<div class="sb-acts"><button class="sb-b pri" data-act="safe-pick" data-n="${S.net}" data-p="protect">${I.shield}Protect more</button><button class="sb-b" data-act="safe-pick" data-p="withdraw"${stale ? ` disabled aria-disabled="true"` : ""}>${I.recv}Withdraw</button></div>`
-    : safes.length ? "" : `<div class="sb-acts one"><button class="sb-b pri" data-act="safe-go" data-n="${S.net}" data-p="protect">${I.shield}Open my Safe</button></div>`;
-  return `${phead("Safe")}
-  <div class="sx sz sb${first ? " in" : ""}">
-    ${hero}
-    ${acts}
-    ${fzCard}${emptyCard}
-    ${leavingSec}
-    ${safes.length ? `<div class="sb-h"><b>In your Safe</b><span>All networks</span></div>${coins.length ? `<section class="sb-card sb-list">${inside}<button class="sx-coin add" data-act="safe-pick" data-p="protect"><i class="sx-plus">+</i><span class="t"><b>Protect on another network</b></span></button></section>` : `<p class="sb-none">No assets yet</p>`}` : ""}
-    ${rulesRow}
-    ${upgradeCard()}${ownerCards()}${rescueCards()}${peopleCards()}
-    ${rescueNets().length ? `<button class="sx-card sx-set" data-act="panel" data-p="rescue"><span class="sx-ic">${I.key}</span><span class="t"><b>Rescue a Safe</b><small>Move a Safe here with your rescue key</small></span><span class="sx-chev">${I.arrow}</span></button>` : ""}
-    ${hist ? `<div class="sb-h"><b>History</b></div><ol class="sx-tl">${hist}</ol>` : ""}
-    ${kept}
-    <p class="sx-foot">On-chain · not audited · only you can move it</p>
+  const noSafe = !safes.length, empty = !noSafe && !pend.length && total < 0.005 && !coins.length, intro = (noSafe || empty) && !done.length;
+  const delays = uniq(safes.map((r) => r.v.main.withdrawDelay).filter((d) => d != null));
+  const status = frozen.length ? (allFrozen && names.length > 1 ? "Every network frozen" : `${andList(uniq(frozen.map((r) => NETS[r.k].name)))} frozen`) : delays.length > 1 ? "Delays vary by network" : delays.length ? `${vtDelay(delays[0])} withdrawal delay` : "";
+  const tint = frozen.length ? "ice" : pend.some((x) => x.readyAt > t) ? "amber" : done.length || prot ? "mint" : "";
+  const totTxt = money(total), len = String(totTxt).length, totCls = S.hide ? " hid" : len > 15 ? " xxs" : len > 12 ? " xs" : len > 9 ? " sm" : "";
+  // the light passes along the edge once: when the page opens, when a withdrawal becomes releasable, after a confirmed move
+  if (S.sxOpen !== S.panel) { S.sxOpen = S.panel; S.panel.vtT0 = Date.now() + 380; setTimeout(() => haptic("light"), 120); }
+  const t0 = Math.max(S.panel.vtT0 || 0, S.eligAt || 0), since = Date.now() - t0, pass = since < 1700;
+  const stage = (inner) => `<div class="vt-stage${pass ? " pass" : ""}" style="--vt:${-since}ms">${vtGem}<div class="vt-in">${inner}</div></div>`;
+
+  // ---- what needs you first
+  const fzDate = (s2) => new Date(s2 * 1000).toLocaleString(numLoc(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const same = frozen.length && frozen.every((r) => Math.abs(r.v.main.lockedUntil - frozen[0].v.main.lockedUntil) < 60);
+  const fzNote = frozen.length ? vtNote("Funds can't leave", `${same ? `Frozen until <span data-notr>${fzDate(frozen[0].v.main.lockedUntil)}</span>.` : frozen.map((r) => `<span>${netOf(r.k)}</span> · <span data-notr>${fzDate(r.v.main.lockedUntil)}</span>`).join("<br>")}${same ? " " : "<br>"}<span>Check the freeze in Rules.</span>`, vtBtn("View rules", `data-act="panel" data-p="rules"`, { pri: true })) : "";
+  const urgent = `${fzNote}${ownerCards()}${rescueCards()}${upgradeCard("running")}`;
+  const acts = vtActs(vtBtn("Protect more", `data-act="safe-pick" data-n="${S.net}" data-p="protect"`, { ic: "shield", pri: true }) + vtBtn("Withdraw", `data-act="safe-pick" data-p="withdraw"`, { ic: "down", off: stale }));
+
+  // ---- withdrawals: one card each. Cancel is always there; Release only once it's ready.
+  const only1 = pend.length + done.length === 1, open = (key) => S.vtOpen?.[key] ?? only1;
+  const line = (l, v) => `<div class="vt-ln"><span>${l}</span><b data-notr>${v}</b></div>`;
+  const record = ({ key, ic, amount, label, tone, dest, track = "", lines, btns = "" }) => `<article class="vt-card vt-rec${open(key) ? " open" : ""}"><button class="vt-sm" data-act="vt-rec" data-k="${esc(key)}" aria-expanded="${open(key)}">${ic}<span class="vt-st"><span class="vt-ln"><b>${amount}</b><span class="vt-t ${tone}">${label}</span></span><small>${dest}</small></span><span class="vt-ch">${vtI("go", 14)}</span></button>${track}<div class="vt-det" ${open(key) ? "" : "inert"}><div>${lines}</div></div>${btns}</article>`;
+  const recs = pend.map((x) => {
+    const left = x.readyAt - t, ready = left <= 0, co = isCo(x.r.k), dl = x.r.v.main.withdrawDelay || 86400, asked = vtAsked(x), off = !!x.r.stale;
+    const own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
+    const to = own ? "<span>Your Wallet</span>" : `<span data-notr>${esc(nm || (x.dest === undefined ? x.ds || "" : short(String(x.dest))))}</span>`;
+    const at = `data-n="${x.r.k}" data-id="${x.id}" data-a="${x.a}"`;
+    return record({ key: pendKey(x), ic: assetCoinOn(x), amount: `${mask(amtOn(x.amount, x.a, x.r.k))} ${esc(unitOfA(x.a, x.r.k))}`, tone: ready ? "go" : "wait",
+      label: ready ? (co ? "Ready to leave" : "Ready to release") : `<span>${co ? "Leaves in" : "Ready in"}</span> <span data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`,
+      dest: `${to} · <span>${netOf(x.r.k)}</span>`,
+      track: ready ? "" : `<div class="vt-tr"><i data-tu="${x.readyAt}" data-td="${dl}" style="transform:translateX(${(-100 * Math.max(0, Math.min(1, left / dl))).toFixed(2)}%)"></i></div>`,
+      lines: `${asked ? line("Requested", vtAt(asked)) : ""}${line(co ? "Leaves" : "Eligible for release", vtAt(x.readyAt * 1000))}`,
+      btns: vtActs(vtBtn("Cancel", `data-act="cancel-w" ${at}`, { off }) + (ready && !co ? vtBtn("Release", `data-act="execute" ${at} data-d="${esc(String(x.dest))}"`, { pri: true, off }) : "")) });
+  }).join("");
+  const recsDone = done.map((e) => {
+    const c = e.t === "cancel", a = e.a || "native", x = { r: { k: e.k }, a }, own = isMine(e.w.dest);
+    return record({ key: `done:${e.k}:${a}:${e.w.id}`, ic: assetCoinOn(x), amount: `${mask(amtE({ ...e, n: e.n ?? e.w.n }))} ${esc(e.sym || unitOfA(a, e.k))}`, tone: "ok", label: c ? "Cancelled" : "Released",
+      dest: `${c ? "<span>Kept in your Safe</span>" : own ? "<span>Your Wallet</span>" : `<span data-notr>${esc(short(String(e.w.dest || "")))}</span>`} · <span>${netOf(e.k)}</span>`,
+      lines: `${e.w.at ? line(c ? "Original ready time" : "Eligible for release", vtAt(e.w.at * 1000)) : ""}${line(c ? "Cancelled" : "Released", vtAt(e.at))}` });
+  }).join("");
+  const stays = pend.some((x) => !isCo(x.r.k)) ? `<p class="vt-hint">Funds stay in your Safe until you release them.</p>` : "";
+  const protNote = prot ? vtNote("Funds protected", `<span data-notr>${mask(amtE(prot))} ${esc(prot.sym || (prot.a === "usdc" ? "USDC" : NETS[prot.k]?.unit || ""))}</span> <span>added to your Safe on ${netOf(prot.k)}.</span>`, "", vtI("check", 18), "ok") : "";
+
+  // ---- the rules in force. One value when every network has the same; otherwise "Varies", with each network inside.
+  const rule = (id, icon, title, vals, info) => { const u = uniq(vals.map((v) => v[1])), on = !!S.vtTip?.[id];
+    return `<div class="vt-rule"><button class="vt-row" data-act="vt-tip" data-k="${id}" aria-expanded="${on}"><span class="vt-bdg">${vtI(icon, 19)}</span><span class="vt-st"><b>${title}</b></span><span class="vt-v">${u.length > 1 ? "Varies" : u[0]}</span><span class="vt-ch">${vtI("go", 15)}</span></button><div class="vt-tip"${on ? "" : " hidden"}><p>${info}</p>${u.length > 1 ? vals.map(([k, v]) => `<div class="vt-ln"><span>${netOf(k)}</span><b>${v}</b></div>`).join("") : ""}<button class="vt-lk" data-act="panel" data-p="rules">Change in Rules</button></div></div>`; };
+  const v2s = safes.filter((r) => r.v.v2 && r.v.roles), known = safes.filter((r) => r.v.main.withdrawDelay != null), each = (l, f) => l.map((r) => [r.k, f(r)]);
+  const rules = known.length ? `<div class="vt-card vt-rules">${rule("delay", "clock", "Withdrawal delay", each(known, (r) => vtDelay(r.v.main.withdrawDelay)), "Every withdrawal waits this long before you can release it. You can cancel until then.")}${rule("limit", "limit", "Daily limit", each(known, (r) => (r.v.main.dailyLimit ? `${mask(amt(r.v.main.dailyLimit, "native"))} ${esc(NETS[r.k].unit)}` : "No limit")), "The most that can leave your Safe in one day.")}${rule("trust", "contacts", "Trusted addresses", each(known, (r) => String(r.v.main.trusted?.length ?? r.v.main.tn ?? 0)), "Addresses you approved in your Safe rules.")}${v2s.length ? rule("rescue", "key", "Rescue key", each(v2s, (r) => (r.v.roles.rescueKey ? "On" : "Not set")), "12 words on paper that can move your Safe to a new wallet. Never share them.") + rule("watch", "eye", "Watcher", each(v2s, (r) => (r.v.roles.watcher ? "On" : "Not set")), "Your watcher can stop withdrawals. They can never move your funds.") : ""}</div>` : "";
+  const rescue = rescueNets().length ? vtRow("key", "Rescue a Safe", "Move a Safe here with your rescue key", `data-act="panel" data-p="rescue"`) : "";
+  const protection = rules ? vtSec("Protection", `<button class="vt-lk" data-act="panel" data-p="rules">Rules</button>`, rules + rescue) : rescue ? `<section class="vt-sec">${rescue}</section>` : "";
+
+  // ---- history
+  const K = { vault: ["Safe opened", "lock"], protect: ["Protected", "shield"], auto: ["Protected automatically", "shield"], withdraw: ["Withdrawal started", "clock"], cancel: ["Withdrawal cancelled", "undo"], release: ["Released to Wallet", "up"], freeze: ["Safe frozen", "lock"] };
+  const ev = (S.activity || []).filter((e) => K[e.t]), more = !!S.panel.vtMore;
+  const hist = ev.slice(0, more ? 40 : 3).map((e) => { const n = e.n ?? e.w?.n, unit = esc(e.sym || unitOfA(e.a || "native", e.k)); return `<div class="vt-row"><span class="vt-bdg">${vtI(K[e.t][1], 17)}</span><span class="vt-st"><b>${e.t === "release" && e.w?.dest && !isMine(e.w.dest) ? "Released" : K[e.t][0]}</b><small>${n ? `<span data-notr>${e.t === "protect" || e.t === "auto" ? "+" : ""}${mask(amtE({ ...e, n }))} ${unit}</span> · ` : ""}<span>${netOf(e.k)}</span></small></span><small data-notr>${e.at ? dayLabel(e.at) : ""}</small></div>`; }).join("");
+  // Cancelled withdrawals add up here, but never to more than the Safe holds now (cancelling the same money twice isn't twice the money).
+  const cut = ev.filter((e) => e.t === "cancel"), saved = cut.reduce((x, e) => x + usdOfEntry(e), 0);
+  const kept = cut.length ? `<div class="vt-kept">${vtI("shield", 18)}<span>Kept after cancellations</span><b>${saved >= 1 && saved <= total && cut.every((e) => e.n) ? mask(money(saved)) : cut.length === 1 ? "1 withdrawal" : `${cut.length} withdrawals`}</b></div>` : "";
+
+  const people = peopleCards(), foot = `<p class="vt-foot">On-chain · Code not audited</p>`;
+  if (intro) return `<div class="vt intro ${tint}">${vtHead("")}${stage(vtI("shield", 52))}
+    <div class="vt-hero"><h2>Give yourself time to reconsider.</h2><p>${noSafe ? "Choose a withdrawal delay. Cancel any time before release." : delays.length === 1 ? `Your Safe is open. Move funds here to protect them with a ${vtDelay(delays[0])} delay.` : "Your Safe is open. Move funds here to protect them."}</p>
+    ${vtActs(noSafe ? vtBtn("Open my Safe", `data-act="safe-go" data-n="${S.net}" data-p="protect"`, { ic: "shield", pri: true }) : vtBtn("Protect funds", `data-act="safe-pick" data-p="protect"`, { ic: "shield", pri: true }))}</div>
+    ${urgent}${protection}${people}${foot}</div>`;
+  return `<div class="vt ${tint}">${vtHead(mask(totTxt))}
+    ${stage(`<span class="vt-lbl">${vtI("lock", 14)}<span>In your Safe</span></span><b class="vt-sum${totCls}" data-notr>${S.hide ? mask("") : fig(totTxt)}</b>`)}
+    <p class="vt-status">${vtI(frozen.length ? "lock" : "clock", 15)}<span>${status}</span></p>
+    ${urgent ? `${urgent}<div class="vt-late">${acts}</div>` : acts}
+    ${protNote}${recs}${recsDone}${stays}
+    ${vtSec("Assets", `<span class="vt-dim">All networks</span>`, `${assets || `<p class="vt-hint">No assets yet</p>`}<button class="vt-row add" data-act="safe-pick" data-p="protect"><span class="vt-bdg">${vtI("plus", 19)}</span><span class="vt-st"><b>Protect on another network</b></span><span class="vt-ch">${vtI("go", 16)}</span></button>`)}
+    ${protection}
+    ${upgradeCard("offer")}${people}
+    ${hist ? vtSec("History", ev.length > 3 ? `<button class="vt-lk" data-act="vt-more" aria-expanded="${more}">${more ? "Show less" : "View all"}</button>` : "", hist + kept, "hist") : ""}
+    ${foot}
   </div>`;
 }
+const assetCoinOn = (x) => coin(x.a === "usdc" ? "usdc" : isTokA(x.a) ? tokKey(x.r.k, x.a) : NETS[x.r.k]?.unit === "ETH" ? "eth" : x.r.k);
 /** The Safe's opening, one timeline (seconds): the ring draws from ZD_T0 for ZD_D on an ease-in-out curve, a point of
  *  light leading it; each hour dot lights as the point passes; the total counts in the same window and lands with it. */
 const ZD_T0 = 0.25, ZD_D = 1.2;
@@ -5498,6 +5492,10 @@ const actions = {
   "earn-reclaim": (el) => { const P = S.panel, x = (P.st?.items || []).find((y) => String(y.id) === el.dataset.id); if (!x) return;
     const to = el.dataset.to === "wallet" ? "wallet" : "safe"; P.kind = to === "wallet" ? "reclaimW" : "reclaim"; P.sent = x.amount;
     txRun(async () => (await eng()).staking.reclaim(x, to), () => { P.mode = "home"; P.st = undefined; }, { t: to === "wallet" ? "withdraw" : "reclaim", a: "native", n: x.amount }); },
+  // The Safe screen: a withdrawal's details and a rule's explanation open in place (nothing is redrawn)
+  "vt-rec": (el) => { const c = el.closest(".vt-rec"), on = c.classList.toggle("open"); (S.vtOpen ||= {})[el.dataset.k] = on; el.setAttribute("aria-expanded", on); c.querySelector(".vt-det").toggleAttribute("inert", !on); },
+  "vt-tip": (el) => { const p = el.nextElementSibling, on = p.hidden; p.hidden = !on; (S.vtTip ||= {})[el.dataset.k] = on; el.setAttribute("aria-expanded", on); },
+  "vt-more": () => { S.panel.vtMore = !S.panel.vtMore; renderPanel(); },
   "cancel-w": async (el) => {
     // Cancelling gets the same sheet as every other money move: live steps, then a clear receipt.
     const k = el.dataset.n, a = el.dataset.a, id = Number(el.dataset.id), N = NETS[k];
@@ -5507,7 +5505,7 @@ const actions = {
     const P = S.panel; motionStart(P, STEPS(N, "Kept in your Safe")); renderPanel(true);
     try {
       await useNet(k); const sig = await (await eng()).cancel(a, id); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P);
-      await logActivity({ t: "cancel", a, ...tokLog(a, k), sig: P.sig }); P.step = "done"; haptic("success");
+      await logActivity({ t: "cancel", a, n: w.amount, w: { id, dest: P.dest, at: w.readyAt }, ...tokLog(a, k), sig: P.sig }); P.step = "done"; haptic("success");
       renderPanel(); refresh().then(() => { loadActivity(); loadAll(); });
     } catch (e) { txEvents.sent = null; closePanel(); toast(errText(e), "err"); }
   },
@@ -5525,7 +5523,7 @@ const actions = {
     const P = S.panel; motionStart(P, STEPS(N, w.dest && String(w.dest) !== String((await eng()).address) ? "Sent" : "In your Wallet")); renderPanel(true);
     try {
       await useNet(k); const sig = await (await eng()).execute(a, id, el.dataset.d); P.sig = typeof sig === "string" ? sig : P.sig; motionEnd(P);
-      await logActivity({ t: "release", a, ...tokLog(a, k), sig: P.sig }); P.step = "done"; haptic("success");
+      await logActivity({ t: "release", a, w: { id, n: w.amount, dest: P.dest, at: w.readyAt }, ...tokLog(a, k), sig: P.sig }); P.step = "done"; haptic("success");
       renderPanel(); refresh().then(() => { loadActivity(); loadAll(); });
     } catch (e) { txEvents.sent = null; closePanel(); toast(errText(e), "err"); }
   },
@@ -5973,6 +5971,7 @@ setInterval(() => {
   document.querySelectorAll("[data-hu]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.hu) - t - 1) / Number(c.dataset.hd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
   if (S.panel?.p !== "vault") return;
   // the ring drains a little each second; a one-second linear transition joins the steps into one smooth motion
+  document.querySelectorAll("[data-tu]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.tu) - t) / Number(c.dataset.td))); c.style.transform = `translateX(${(-100 * f).toFixed(2)}%)`; });
   document.querySelectorAll("[data-ru]").forEach((c) => { const f = Math.max(0, Math.min(1, (Number(c.dataset.ru) - t - 1) / Number(c.dataset.rd))); c.style.strokeDasharray = `${(f * 100).toFixed(3)} 100`; });
 }, 1000);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.panel) closePanel(); });
@@ -7838,9 +7837,8 @@ async function sendRescue(e, k, owner, action, to, p, done) {
 function rescueCards() {
   const list = rescuesHere(); if (!list.length) return "";
   const t = now() + (S.clockOff || 0), at = Math.max(...list.map((x) => x.at)), ready = at <= t;
-  return `<article class="sx-card rs-card"><div class="sx-row"><span class="sx-k">Your Safe is on its way</span><b class="sz-t${ready ? "" : " cd"}" ${ready ? "" : `data-until="${at}"`}>${ready ? "Ready" : clockTxt(at - t)}</b></div>
-    <small class="sx-mut">${ready ? "The wait is over. Finish the move to bring it into this wallet." : `From ${esc(short(list[0].from))} on ${andList(list.map((x) => NETS[x.k].name))}. The old wallet is frozen meanwhile.`}</small>
-    ${ready ? `<div class="sx-row sz-foot"><button class="sz-b pri" data-act="rs-finish">Finish the move</button></div>` : ""}</article>`;
+  return vtNote("Your Safe is on its way", ready ? "The wait is over. Finish the move to bring it into this wallet." : `From ${esc(short(list[0].from))} on ${andList(list.map((x) => NETS[x.k].name))}. The old wallet is frozen meanwhile.`,
+    ready ? vtBtn("Finish the move", `data-act="rs-finish"`, { pri: true }) : "", vtLeft(at, t), ready ? "go" : "wait");
 }
 // ---- Safe v2: Safes you watch or would inherit (found from the contract's history, refreshed every few minutes)
 function loadPeople(force) {
@@ -7855,18 +7853,18 @@ function loadPeople(force) {
 /** Your own Safe v2, when something needs you: a rescue moving it, an heir's claim, or the "Still here?" reminder. */
 function ownerCards() {
   const vs = openVaults().filter((r) => r.v?.v2 && r.v.roles), t = now() + (S.clockOff || 0); if (!vs.length) return "";
-  const card = (cls, k, b, txt, btn) => `<article class="sx-card rs-card ${cls}"><div class="sx-row"><span class="sx-k">${k}</span>${b}</div><small class="sx-mut">${txt}</small>${btn ? `<div class="sx-row sz-foot">${btn}</div>` : ""}</article>`;
+  const card = (k, info, txt, btn) => vtNote(k, txt, btn, info);
   const out = [];
   const mv = vs.filter((r) => r.v.roles.rescueReadyAt);
   if (mv.length) { const r = mv[0].v.roles;
-    out.push(card("warn", "Your Safe is being moved", `<b class="sz-t cd" data-until="${r.rescueReadyAt}">${clockTxt(Math.max(0, r.rescueReadyAt - t))}</b>`,
+    out.push(card("Your Safe is being moved", vtLeft(r.rescueReadyAt, t),
       `To ${esc(short(String(r.rescueTo)))}, with your rescue key. Your wallet can't start withdrawals or loosen rules meanwhile. Didn't ask for this? Your watcher can stop it, or stop it yourself with your rescue key.`,
-      `<button class="sz-b pri" data-act="panel" data-p="rescue" data-k="stop">Stop it with my rescue key</button>`)); }
+      vtBtn("Stop it with my rescue key", `data-act="panel" data-p="rescue" data-k="stop"`, { pri: true }))); }
   const cl = vs.filter((r) => r.v.roles.claimReadyAt);
   if (cl.length) { const r = cl[0].v.roles;
-    out.push(card("warn", "Your heir started a claim", `<b class="sz-t cd" data-until="${r.claimReadyAt}">${clockTxt(Math.max(0, r.claimReadyAt - t))}</b>`, "If you're here, one tap stops it.", `<button class="sz-b pri" data-act="own-ping">I'm still here</button>`)); }
+    out.push(card("Your heir started a claim", vtLeft(r.claimReadyAt, t), "If you're here, one tap stops it.", vtBtn("I'm still here", `data-act="own-ping"`, { pri: true }))); }
   else { const due = vs.filter((r) => r.v.roles.heir && r.v.roles.inactivity).map((r) => r.v.roles.lastActive + r.v.roles.inactivity).sort((a, b) => a - b)[0];
-    if (due && due - t < 30 * 86400) out.push(card("", "Still here?", "", `Your lost access protection starts ${due <= t ? "now" : `in ${Math.max(1, Math.ceil((due - t) / 86400))} days`}. Tap so your heir can't claim your Safe yet.`, `<button class="sz-b pri" data-act="own-ping">I'm still here</button>`)); }
+    if (due && due - t < 30 * 86400) out.push(card("Still here?", "", `Your lost access protection starts ${due <= t ? "now" : `in ${Math.max(1, Math.ceil((due - t) / 86400))} days`}. Tap so your heir can't claim your Safe yet.`, vtBtn("I'm still here", `data-act="own-ping"`, { pri: true }))); }
   return out.join("");
 }
 // ---- Upgrading a v1 Safe to Safe v2 (where v2 is deployed). Nobody can move a Safe's money but its owner, and nothing
@@ -7874,27 +7872,22 @@ function ownerCards() {
 // cancel it the whole time), then one tap moves it into a new v2 Safe, with your rules.
 const upNets = () => openVaults().filter((r) => r.v && !r.v.v2 && r.v.v2avail && famOf(r.k) === "evm");
 const upsHere = () => (S.upgrades || []).filter((u) => u.owner?.toLowerCase() === ACCT?.evm?.address?.toLowerCase());
-function upgradeCard() {
+function upgradeCard(want) { // "running": an upgrade under way (it comes first); "offer": the optional upgrade
   if (globalThis.ECRIN_DEMO) return "";
   const t = now() + (S.clockOff || 0), ups = upsHere();
   if (ups.length) {
+    if (want !== "running") return "";
     const at = Math.max(...ups.map((u) => u.readyAt)), ready = at <= t;
-    return `<article class="sx-card rs-card up-card"><div class="sx-row"><span class="sx-k">Upgrading your Safe</span><b class="sz-t${ready ? "" : " cd"}" ${ready ? "" : `data-until="${at}"`}>${ready ? "Ready" : clockTxt(at - t)}</b></div>
-      <small class="sx-mut">${ready ? "The wait is over. Finish to move everything into your new Safe, with your rules." : `Everything is on its way to your Wallet (${andList(ups.map((u) => NETS[u.k].name))}), waiting your usual delay. You can cancel the whole time.`}</small>
-      <div class="sx-row sz-foot">${ready ? `<button class="sz-b pri" data-act="up-finish">Finish the upgrade</button>` : `<button class="sz-b" data-act="up-cancel">Cancel the upgrade</button>`}</div></article>`;
+    return vtNote("Upgrading your Safe", ready ? "The wait is over. Finish to move everything into your new Safe, with your rules." : `Everything is on its way to your Wallet (${andList(ups.map((u) => NETS[u.k].name))}), waiting your usual delay. You can cancel the whole time.`,
+      ready ? vtBtn("Finish the upgrade", `data-act="up-finish"`, { pri: true }) : vtBtn("Cancel the upgrade", `data-act="up-cancel"`), vtLeft(at, t), ready ? "go" : "wait");
   }
-  const nets = upNets();
-  if (!nets.length) { const vs = openVaults(); if (!vs.length || vs.some((r) => r.v?.v2)) return "";
-    const names = andList([...new Set(vs.map((r) => NETS[r.k].name))]);
-    return ""; }
-  return `<article class="sx-card rs-card up-card"><div class="sx-row"><span class="sx-k">Upgrade your Safe</span><i class="qr-badge">Safe v2</i></div>
-    <small class="sx-mut">Get a quantum-ready rescue key, a watcher and lost access protection. Your coins move to the new Safe after your usual delay, and you can cancel until then.</small>
-    <div class="sx-row sz-foot"><button class="sz-b pri" data-act="up-start">Upgrade</button></div></article>`;
+  if (want !== "offer" || !upNets().length) return "";
+  return vtNote("Upgrade your Safe", "Get a quantum-ready rescue key, a watcher and lost access protection. Your coins move to the new Safe after your usual delay, and you can cancel until then.", vtBtn("Upgrade", `data-act="up-start"`, { pri: true }), "Safe v2", "go");
 }
 function peopleCards() {
   loadPeople();
   const list = S.people?.list || []; if (!list.length) return "";
-  return `<div class="sx-h"><span class="sx-k">Safes you look after</span></div><section class="sx-card sx-list">${list.map((x) => `<button class="sx-coin" data-act="panel" data-p="watch" data-k="${x.k}" data-o="${esc(x.owner)}" data-as="${x.as}"><span class="sx-ic">${x.as === "watcher" ? I.eye : I.users}</span><span class="t"><b>${esc(short(x.owner))}</b><small>${x.as === "watcher" ? "You're their watcher" : "You'd inherit it"} · ${esc(NETS[x.k].name)}</small></span><span class="sx-chev">${I.arrow}</span></button>`).join("")}</section>`;
+  return vtSec("Safes you look after", "", list.map((x) => vtRow(x.as === "watcher" ? "eye" : "heir", esc(short(x.owner)), `<span>${x.as === "watcher" ? "You're their watcher" : "You'd inherit it"}</span> · <span>${esc(NETS[x.k].name)}</span>`, `data-act="panel" data-p="watch" data-k="${x.k}" data-o="${esc(x.owner)}" data-as="${x.as}"`)).join(""));
 }
 function watchView() {
   const P = S.panel, N = NETS[P.k], title = P.as === "watcher" ? "Watching a Safe" : "A Safe you'd inherit";

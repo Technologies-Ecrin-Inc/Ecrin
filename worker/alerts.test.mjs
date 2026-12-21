@@ -170,7 +170,7 @@ test("countdowns never read 60 minutes", () => {
 });
 test("alerts speak French to French subscribers", () => {
   const m = message({ type: "requested", id: 3, amount: "25500000", dest: base58(key(4)), readyAt: "1900003600", asset: USDC }, { net: "sol", owner: base58(key(1)), now: 1_900_000_000, lang: "fr" });
-  ok(m.text.includes("Retrait demandé") && m.text.includes("25,5 USDC") && m.text.includes("dans 1 h") && m.text.includes("Pas vous?"), m.text);
+  ok(m.text.includes("Retrait de 25,5 USDC lancé") && m.text.includes("25,5 USDC") && m.text.includes("dans 1 h") && m.text.includes("Pas vous?"), m.text);
   eq(alertLinks({ type: "requested", id: 3 }, "sol", undefined, "o", "fr").map((l) => l.label), ["Annuler", "Geler le Safe"]);
   ok(message({ type: "changed", kind: "SetWithdrawDelay", value: "259200" }, { net: "eth", owner: OWNER, lang: "fr" }).text.includes("Les retraits attendent 3 jours"));
 });
@@ -283,7 +283,19 @@ test("Tron and Sui alerts never mention a Freeze button they don't have", () => 
     ok(!/Freeze|Geler/.test(m.text), m.text);
   }
   ok(/0\.3 TRX/.test(message({ type: "deposit", amount: "300000" }, { net: "tron", owner: "T" }).text));
-  ok(/Freeze Safe/.test(message({ type: "requested", id: 1, amount: "1", dest: "0x" + "1".repeat(40), readyAt: 2_000_000_000 }, { net: "eth", owner: "0x1", now: 1_999_000_000 }).text));
+  ok(/freeze your Safe/.test(message({ type: "requested", id: 1, amount: "1", dest: "0x" + "1".repeat(40), readyAt: 2_000_000_000 }, { net: "eth", owner: "0x1", now: 1_999_000_000 }).text));
+});
+test("alerts are a title and one short line (the owner's own Safe)", () => {
+  const O = "0x" + "4".repeat(40), now = 1_999_000_000, net = "arbm";
+  const m = (e, lang) => message(e, { net, owner: O, now, lang }).text.replace(/<[^>]+>/g, "");
+  eq(m({ type: "requested", id: 1, amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: O, readyAt: now + 3 * 86400 }), "Withdrawal of 300 USDC started\nReady in 3d 0h · Arbitrum. Not you? Cancel it, or freeze your Safe.");
+  eq(m({ type: "cancelled", amount: "300000000", asset: { unit: "USDC", decimals: 6 } }), "300 USDC kept in your Safe\nWithdrawal cancelled · Arbitrum");
+  eq(m({ type: "sent", amount: "300000000", asset: { unit: "USDC", decimals: 6 }, dest: O }), "300 USDC left your Safe\nTo your Wallet · Arbitrum");
+  eq(m({ type: "deposit", amount: "300000000", asset: { unit: "USDC", decimals: 6 } }), "300 USDC protected\nAdded to your Safe · Arbitrum");
+  ok(/^Withdrawal of 1 ETH started\nTo 0x11…1111 · Ready in 1h 0m/.test(m({ type: "requested", id: 1, amount: "1000000000000000000", dest: "0x" + "1".repeat(40), readyAt: now + 3600 })), "another address is named");
+  eq(m({ type: "cancelled", amount: "300000000", asset: { unit: "USDC", decimals: 6 } }, "fr"), "300 USDC reste dans votre Safe\nRetrait annulé · Arbitrum");
+  const s = message({ type: "requested", id: 2, amount: "300000000000", readyAt: now + 86400, dest: "0xffb3" }, { net: "suim", owner: "0xffb3", now }).text.replace(/<[^>]+>/g, "");
+  eq(s, "Withdrawal of 300 SUI started\nReady in 1d 0h · Sui. Not you? Cancel it.");
 });
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

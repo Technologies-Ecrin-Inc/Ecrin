@@ -557,7 +557,9 @@ export class AlertHub extends DurableObject {
     const url = links?.[0]?.url || `${SITE}/app?net=${net}&tab=vault`;
     // a withdrawal or rule change that can be cancelled: the phone shows a Cancel button on the notification
     const category = /[?&]act=cancel-w/.test(url) ? "SAFE_W" : /[?&]act=cancel-c/.test(url) ? "SAFE_C" : "";
-    return { title: lines[1] || "Ecrin", body: lines.slice(2).join(" ").slice(0, 220), url, category };
+    // A message about someone else's Safe starts with its "Ecrin · network · Safe …" line; the others start with the title
+    const t = /^Ecrin · /.test(lines[0] || "") ? 1 : 0;
+    return { title: lines[t] || "Ecrin", body: lines.slice(t + 1).join(" ").slice(0, 220), url, category };
   }
 
   // --- Ecrin Wallet waitlist: double opt-in like email alerts (nothing is sent until the link is clicked).

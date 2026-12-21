@@ -417,34 +417,28 @@ export function alertLinks(event, net, site = "https://ecrinprotocol.app", owner
 }
 
 export function message(event, { net, owner, now = Math.floor(Date.now() / 1000), lang = "en" }) {
+  // As short as a phone notification: a bold first line that says what happened (the notification's title), then one
+  // line with when, where and what to do. "Withdrawal of 300 SUI started", "300 SUI kept in your Safe".
   const fr = lang === "fr", n = NETS[net] || NETS.eth, a = event.asset || n;
   const fmt = (u) => `${fr ? coin(u, a.decimals).replace(".", ",") : coin(u, a.decimals)} ${a.unit}`;
   if (event.asset) fmt.unit = a.unit;
-  const head = `<b>Ecrin · ${n.name}</b> · Safe <code>${esc(short(owner))}</code>\n\n`;
-  const e = event, cw = () => esc(changeWords(e.kind, e.value, fmt, fr));
-  if (fr) switch (e.type) {
-    case "requested": return { urgent: true, text: head + `<b>Retrait demandé</b>\n${e.amount ? fmt(e.amount) : "Des fonds"} vers <code>${esc(short(e.dest))}</code>\nIl peut sortir ${inTime(e.readyAt, now, fr)} (${when(e.readyAt, fr)}).\n\n<b>Pas vous?</b> Touchez Annuler ci-dessous (gratuit et instantané)${WALLET_NETS.has(net) ? "." : ", ou Geler le Safe pour tout arrêter le temps de vérifier."}` };
-    case "cancelled": return { text: head + `<b>Retrait annulé</b>${e.amount ? `\n${fmt(e.amount)} reste dans votre Safe.` : "\nLes fonds restent dans votre Safe."}` };
-    case "sent": return { text: head + `<b>Retrait envoyé</b>\n${fmt(e.amount)} est sorti du Safe vers <code>${esc(short(e.dest))}</code>.` };
-    case "sentAny": return { text: head + `<b>Des fonds sont sortis du Safe</b>\n${fmt(e.amount)} vers <code>${esc(short(e.dest))}</code>.` };
-    case "sentTrusted": return { text: head + `<b>Envoyé à une adresse de confiance</b>\n${fmt(e.amount)} est sorti du Safe.` };
-    case "deposit": return { text: head + `<b>Dépôt</b>\n${fmt(e.amount)} ajouté à votre Safe.` };
-    case "changeQueued": return { urgent: true, text: head + `<b>Changement de règle demandé</b>\n${cw()}\nIl s'applique ${inTime(e.readyAt, now, fr)} (${when(e.readyAt, fr)}).\n\n<b>Pas vous?</b> Touchez Annuler ci-dessous.` };
-    case "changed": return { text: head + `<b>Règle modifiée</b>\n${cw()}` };
-    case "changeCancelled": return { text: head + `<b>Changement de règle annulé</b>${e.kind ? `\n${cw()} : ça n'aura pas lieu.` : ""}` };
-    case "created": return { text: head + `<b>Safe créé</b>\nEcrin le surveille à partir de maintenant.` };
-  }
+  const e = event, cw = () => esc(changeWords(e.kind, e.value, fmt, fr)), net_ = esc(n.name), T = (en, f) => (fr ? f : en);
+  const mine = (d) => d && String(d).toLowerCase() === String(owner).toLowerCase();
+  const to = (d) => (!d || mine(d) ? T("To your Wallet", "Vers votre Wallet") : `${T("To", "Vers")} <code>${esc(short(d))}</code>`);
+  const notYou = WALLET_NETS.has(net) ? T("Not you? Cancel it.", "Pas vous? Annulez-le.") : T("Not you? Cancel it, or freeze your Safe.", "Pas vous? Annulez-le, ou gelez votre Safe.");
+  const L = (title, body, urgent) => ({ ...(urgent ? { urgent: true } : {}), text: `<b>${title}</b>\n${body}` });
   switch (e.type) {
-    case "requested": return { urgent: true, text: head + `<b>Withdrawal requested</b>\n${e.amount ? fmt(e.amount) : "Funds"} to <code>${esc(short(e.dest))}</code>\nIt can leave ${inTime(e.readyAt, now)} (${when(e.readyAt)}).\n\n<b>Not you?</b> Tap Cancel it below (free and instant)${WALLET_NETS.has(net) ? "." : ", or Freeze Safe to stop everything while you look into it."}` };
-    case "cancelled": return { text: head + `<b>Withdrawal cancelled</b>${e.amount ? `\n${fmt(e.amount)} stays in your Safe.` : "\nThe funds stay in your Safe."}` };
-    case "sent": return { text: head + `<b>Withdrawal sent</b>\n${fmt(e.amount)} left the Safe to <code>${esc(short(e.dest))}</code>.` };
-    case "sentAny": return { text: head + `<b>Funds left the Safe</b>\n${fmt(e.amount)} to <code>${esc(short(e.dest))}</code>.` };
-    case "sentTrusted": return { text: head + `<b>Sent to a trusted address</b>\n${fmt(e.amount)} left the Safe.` };
-    case "deposit": return { text: head + `<b>Deposit</b>\n${fmt(e.amount)} added to your Safe.` };
-    case "changeQueued": return { urgent: true, text: head + `<b>Rule change requested</b>\n${cw()}\nIt applies ${inTime(e.readyAt, now)} (${when(e.readyAt)}).\n\n<b>Not you?</b> Tap Cancel it below.` };
-    case "changed": return { text: head + `<b>Rule changed</b>\n${cw()}` };
-    case "changeCancelled": return { text: head + `<b>Rule change cancelled</b>${e.kind ? `\n${cw()} won't happen.` : ""}` };
-    case "created": return { text: head + `<b>Safe created</b>\nEcrin is watching it from now on.` };
+    case "requested": return L(e.amount ? T(`Withdrawal of ${fmt(e.amount)} started`, `Retrait de ${fmt(e.amount)} lancé`) : T("Withdrawal started", "Retrait lancé"),
+      `${mine(e.dest) || !e.dest ? "" : `${to(e.dest)} · `}${T("Ready", "Prêt")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${notYou}`, true);
+    case "cancelled": return L(e.amount ? T(`${fmt(e.amount)} kept in your Safe`, `${fmt(e.amount)} reste dans votre Safe`) : T("Withdrawal cancelled", "Retrait annulé"),
+      `${e.amount ? T("Withdrawal cancelled", "Retrait annulé") : T("The money stays in your Safe", "L'argent reste dans votre Safe")} · ${net_}`);
+    case "sent": case "sentAny": return L(T(`${fmt(e.amount)} left your Safe`, `${fmt(e.amount)} est sorti de votre Safe`), `${to(e.dest)} · ${net_}`);
+    case "sentTrusted": return L(T(`${fmt(e.amount)} sent to a trusted address`, `${fmt(e.amount)} envoyé à une adresse de confiance`), net_);
+    case "deposit": return L(T(`${fmt(e.amount)} protected`, `${fmt(e.amount)} protégé`), `${T("Added to your Safe", "Ajouté à votre Safe")} · ${net_}`);
+    case "changeQueued": return L(T("Safe rule change started", "Changement de règle lancé"), `${cw()} · ${T("applies", "s'applique")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${notYou}`, true);
+    case "changed": return L(T("Safe rule changed", "Règle du Safe modifiée"), `${cw()} · ${net_}`);
+    case "changeCancelled": return L(T("Rule change cancelled", "Changement de règle annulé"), `${e.kind ? `${cw()}${T(" won't happen", " n'aura pas lieu")} · ` : ""}${net_}`);
+    case "created": return L(T("Safe opened", "Safe ouvert"), `${T("Ecrin watches it from now on", "Ecrin le surveille dès maintenant")} · ${net_}`);
   }
   return null;
 }

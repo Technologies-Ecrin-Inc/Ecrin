@@ -78,7 +78,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   free RPCs allow 100 and HyperEVM's 1,000, and the failing range was retried forever, so Arbitrum and HyperEVM
   never alerted, and Base mainnet was ~90 days behind. Now read in accepted windows, health at
   /api/alerts/health (all networks ~0 behind; public-RPC rate limits delay a minute at times). Still to do:
-  confirm a real alert arrives (Telegram and iPhone push), then the short wording.
+  confirm a real alert arrives (Telegram and iPhone push; 0.30.167 has Settings › Safe alerts › Send a test
+  alert, which shows the push service's answer). Short wording done Dec 21 (title + one line, EN/FR).
+  Next (separate step, owner OK'd planning it): "700 SUI received" alerts for money arriving in the Wallet; the
+  bot watches only Safes today, so measure the RPC load first (Sui, Solana, Ethereum-style first).
   Wording as short as possible, e.g. "Withdrawal of 300 SUI started", "300 SUI kept in your Safe", "700 SUI received".
 - **[P2] In-app notifications as a signature interaction (owner's design, Dec 21; look is Astra's).** Three levels:
   routine pill (~2 s), transaction notice that evolves in place (diamond animating → check when confirmed; tap opens

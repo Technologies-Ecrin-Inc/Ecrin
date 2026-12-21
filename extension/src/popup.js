@@ -4034,6 +4034,7 @@ function salertsView() {
     <p class="p-intro">A note when a withdrawal starts on your Safe or a rule changes, on every network. If it wasn't you, open your Safe and cancel it.</p>
     <div class="sets">
       ${phonePush ? `<button class="srow" data-act="push-toggle"><span>${I.bell}This phone</span><span class="sv">${S.pushBusy ? `<i class="spin"></i>` : onOff(S.pushOn)}</span></button>` : ""}
+      ${phonePush && S.pushOn ? `<button class="srow" data-act="push-test"><span>${I.send}Send a test alert</span><span class="sv">${S.pushTesting ? `<i class="spin"></i>` : I.arrow}</span></button>` : ""}
       <button class="srow" data-act="al-tg"><span>${I.send}Telegram</span><span class="sv">Turn on ${I.ext}</span></button>
     </div>
     <label class="fld al-mail"><span>Email</span><input data-mail type="email" placeholder="you@example.com" autocomplete="email" inputmode="email"/></label>
@@ -5008,6 +5009,21 @@ const actions = {
     try { if (S.pushOn) { await pushStop(); toast("Safe alerts are off on this phone."); } else { await pushStart(); toast("Safe alerts are on. You'll see a withdrawal the moment it starts.", "win"); } }
     catch (e) { toast(e.message, "err"); }
     S.pushBusy = false; renderPanel();
+  },
+  // One real push through the same path as Safe alerts, and what the notification service answered
+  "push-test": async () => {
+    if (S.pushTesting) return; S.pushTesting = true; renderPanel();
+    try {
+      const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+      if (!sub) throw new Error("This phone isn't registered for alerts. Turn them off and on again.");
+      const r = await fetch("/api/push/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, lang: S.lang }) }).then((x) => x.json());
+      const say = { sent: ["Test alert sent. It should arrive in a few seconds.", "info"], wait: ["One test every 30 seconds. Try again in a moment.", "info"],
+        notsub: ["This phone isn't registered for alerts. Turn them off and on again.", "err"], expired: ["This phone's alert address expired. Turn alerts off and on again.", "err"],
+        auth: ["The notification service refused Ecrin's server.", "err"], noserver: ["Phone alerts aren't set up on Ecrin's server yet.", "err"] }[r.why] || ["The test alert couldn't be sent.", "err"];
+      if (!r.ok && r.detail) reportMessage(`push test ${r.why} ${r.status} ${r.detail}`);
+      toast(r.ok || r.why === "wait" ? say[0] : `${say[0]} Code: ${r.status || "—"}${r.detail ? ` ${String(r.detail).slice(0, 60)}` : ""}`, say[1]);
+    } catch (e) { toast(e.message, "err"); }
+    S.pushTesting = false; renderPanel();
   },
   "upd-hide": async () => { await local.set({ updHide: S.upd?.latest }); S.upd = null; render(); },
   "upd-go": () => { if (globalThis.ECRIN_WEB) location.reload(); else window.open("https://chromewebstore.google.com/detail/ecrin-wallet/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd", "_blank"); },

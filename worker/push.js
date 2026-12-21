@@ -51,7 +51,10 @@ export async function encrypt(payload, p256dh, auth) {
 
 // --- The iPhone/Android app: Firebase Cloud Messaging (HTTP v1). The service account comes from the worker secret
 // FCM_SERVICE_ACCOUNT (set once with setFcm); the short-lived Google access token it signs for is cached.
-let FCM = null, fcmTok = null;
+let FCM = null, fcmTok = null, lastErr = "";
+/** Why the last Firebase send failed, as Firebase said it (for the wallet's "Send a test alert"). */
+export const lastPushErr = () => lastErr;
+export const fcmReady = () => !!FCM;
 export function setFcm(json) { if (!json || FCM) return; try { const j = JSON.parse(json); if (j.client_email && j.private_key && j.project_id) FCM = j; } catch (_) {} }
 async function fcmToken() {
   if (fcmTok && fcmTok.exp > Date.now() + 60_000) return fcmTok.t;
@@ -71,6 +74,7 @@ async function sendFcm(token, payload) {
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${FCM.project_id}/messages:send`, { method: "POST", headers: { authorization: `Bearer ${await fcmToken()}`, "content-type": "application/json" }, body: JSON.stringify({ message }) });
   if (r.ok) return 201;
   const e = await r.json().catch(() => ({}));
+  lastErr = `${e?.error?.status || r.status} ${e?.error?.details?.find?.((d) => d.errorCode)?.errorCode || ""} ${String(e?.error?.message || "").slice(0, 140)}`.trim();
   return r.status === 404 || JSON.stringify(e).includes("UNREGISTERED") ? 410 : r.status;
 }
 

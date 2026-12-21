@@ -34,7 +34,7 @@ import { faucetSend } from "./faucet.js";
 import { relayRescue, relayFinish, relayAddress, checkRequest, RelayError } from "./relay.js";
 import { handlePrices } from "./prices.js";
 import { priceAlertInput, priceAlertDue, priceAlertText } from "./pricealert.js";
-import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm } from "./push.js";
+import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm, lastPushErr, fcmReady } from "./push.js";
 import { CoSafe } from "./cosafe/core.js";
 import { realChain } from "./cosafe/chain.js";
 import { RuleError } from "./cosafe/rules.js";
@@ -379,6 +379,7 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/rampget") { const r = this.sql.exec("SELECT data, at FROM ramp WHERE ext = ?", url.searchParams.get("ext") || "").toArray()[0]; return json(r ? { ...JSON.parse(r.data), at: r.at } : null); }
       if (url.pathname === "/pushkey") return json({ key: vapidPublic((await this.vapid()).publicJwk) });
       if (url.pathname === "/pushsub" && request.method === "POST") return this.pushSubscribe(await request.json());
+      if (url.pathname === "/pushtest" && request.method === "POST") return this.pushTest(await request.json());
       if (url.pathname === "/pushunsub" && request.method === "POST") { const { endpoint } = await request.json(); this.sql.exec("DELETE FROM push_subs WHERE endpoint = ?", String(endpoint || "")); return json({ ok: true }); }
     } catch (e) { console.error(e); return json({ error: "Something went wrong. Try again." }, 500); }
     return json({ error: "Not found" }, 404);
@@ -495,6 +496,24 @@ export class AlertHub extends DurableObject {
     for (const t of this.targets(net, owner, vault, also))
       this.sql.exec("INSERT OR REPLACE INTO push_subs (endpoint, net, owner, vault, p256dh, auth, lang, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", endpoint, t.net, t.owner, t.vault || "", p256dh, auth, lang === "fr" ? "fr" : "en", Date.now());
     return json({ ok: true });
+  }
+
+  /** "Send a test alert" in the wallet: one push to a device that's already subscribed (it proves that by knowing its
+   *  own address), at most every 30 seconds, through the same path as Safe alerts. Says what the push service answered. */
+  async pushTest({ endpoint, lang }) {
+    endpoint = String(endpoint || "");
+    const row = this.sql.exec("SELECT endpoint, MAX(p256dh) AS p256dh, MAX(auth) AS auth FROM push_subs WHERE endpoint = ? GROUP BY endpoint", endpoint).toArray()[0];
+    if (!row) return json({ ok: false, why: "notsub" });
+    const k = `pushtest:${endpoint.slice(-32)}`;
+    if (Date.now() - Number(this.get(k) || 0) < 30_000) return json({ ok: false, why: "wait" });
+    this.set(k, Date.now());
+    if (endpoint.startsWith("fcm:") && !fcmReady()) return json({ ok: false, why: "noserver" });
+    const fr = lang === "fr", body = fr ? "Alerte de test : les alertes de votre Safe arrivent sur ce téléphone." : "Test alert: your Safe alerts reach this phone.";
+    let status = 0, detail = "";
+    try { status = await sendPush(row, { title: "Ecrin", body, url: `${SITE}/wallet/` }, await this.vapid()); } catch (e) { detail = String(e?.message || e).slice(0, 160); }
+    if (status === 404 || status === 410) this.sql.exec("DELETE FROM push_subs WHERE endpoint = ?", endpoint);
+    const ok = status === 200 || status === 201;
+    return json({ ok, status, why: ok ? "sent" : status === 404 || status === 410 ? "expired" : status === 401 || status === 403 ? "auth" : status === 503 ? "noserver" : "fail", detail: ok ? "" : detail || lastPushErr() });
   }
 
   // --- Price alerts (phone wallet). Only coins Ecrin prices; a device keeps at most 20; each fires once.

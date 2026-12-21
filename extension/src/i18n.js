@@ -966,3 +966,9 @@ Object.assign(FR, {
   "Retry": "Réessayer",
 });
 Object.assign(FR, { "Device & backup": "Appareil et sauvegarde", "Safe rules": "Règles du Safe" });
+Object.assign(FR, {
+  "Send a test alert": "Envoyer une alerte de test",
+  "Test alert sent. It should arrive in a few seconds.": "Alerte de test envoyée. Elle devrait arriver dans quelques secondes.",
+  "One test every 30 seconds. Try again in a moment.": "Un test toutes les 30 secondes. Réessayez dans un instant.",
+  "This phone isn't registered for alerts. Turn them off and on again.": "Ce téléphone n'est pas inscrit aux alertes. Désactivez-les puis réactivez-les.",
+});

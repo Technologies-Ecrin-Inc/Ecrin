@@ -62,11 +62,12 @@ Help: https://ecrinprotocol.app/support/
 **Store icon:** 128×128, already in the package (`icons/128.png`). The dashboard may ask for it again: use `extension/icons/128.png`.
 
 **Screenshots (1280×800, in this order):**
-1. `screenshot-1-home.png`: Crypto has no undo button. Ecrin adds one. (home, with a withdrawal leaving and its Cancel button)
-2. `screenshot-2-safe.png`: Every withdrawal waits. (the Safe with a live countdown)
-3. `screenshot-3-cancel.png`: Cancel it. It stays in your Safe. (the cancelled sheet)
-4. `screenshot-4-lookalike.png`: Look-alike addresses, caught. (the warning before a send)
-5. `screenshot-5-alerts.png`: Know the moment money moves. (rules and alerts)
+1. `screenshot-1-home.png`: Self-custody, with a seatbelt. (home, with a withdrawal waiting and its Cancel button)
+2. `screenshot-2-safe.png`: Every withdrawal waits. Cancel any time. (the Safe)
+3. `screenshot-3-activity.png`: Know what's leaving, and stop it. (Activity, pending first)
+4. `screenshot-4-shield.png`: Scams stopped before you sign. (a blocked scam site)
+5. `screenshot-5-review.png`: Fee and arrival time, before you send. (the send review)
+   Made with tools/store-shots (cap-store.js, then compose-wide.js).
 
 **Small promo tile (440×280):** `promo-small-440x280.png`
 

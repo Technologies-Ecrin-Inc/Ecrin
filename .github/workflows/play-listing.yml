@@ -44,7 +44,7 @@ jobs:
               e.images().deleteall(packageName=pkg, editId=eid, language=l, imageType="featureGraphic").execute()
               e.images().upload(packageName=pkg, editId=eid, language=l, imageType="featureGraphic", media_body=MediaFileUpload(f"store/graphics/play-feature-{k}.png", mimetype="image/png")).execute()
               print(f"{l}: uploaded {len(shots)} phone screenshots and the feature graphic")
-          # Saved only: it waits in Play Console's "changes not yet sent for review" with the rest, never sent on its own.
-          r = e.commit(packageName=pkg, editId=eid, changesNotSentForReview=True).execute()
+          # The app is published: Google sends listing changes for review by itself and refuses changesNotSentForReview.
+          r = e.commit(packageName=pkg, editId=eid).execute()
           print("Committed edit", r.get("id"))
           PY

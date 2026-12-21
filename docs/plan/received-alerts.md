@@ -1,0 +1,20 @@
+# "700 SUI received" alerts: plan (Dec 21, waiting for the owner's OK)
+
+**How:** every minute, read many wallets' balances in one request per network and compare with the last reading. A
+balance that went up is an alert: "700 SUI received" / "In your Wallet · Sui".
+
+**Measured (public RPCs, Dec 21):** Multicall3 reads the coin + USDC of 200 wallets in one call on all 8 Ethereum-style
+mainnets (0.5-2.9 s; 500 too, except Polygon's size limit). Solana: 100 accounts a call. Sui: 20 addresses a GraphQL query
+(5,000-byte limit). So about 1 request a minute per network up to 200 wallets.
+
+**Limits:**
+- Cloudflare's per-run request cap is already nearly used by Safe alerts: this runs in its own Durable Object and run.
+- Solana's public server refuses Cloudflare's addresses: mainnet needs a private node key (Helius or similar) as a secret.
+- Balances don't say who sent it. Sending and receiving within the same minute shows only the difference.
+- Coins and USDC first; other tokens later, from the known list only (spam tokens must never notify).
+
+**Quiet by design:** no alert for money coming from your own Safe (that has its own alert), for your own swap's result, or
+for dust (under $1, unless the coin has no price). First reading of a wallet never alerts.
+
+**Blocks:** A. watcher + Ethereum-style networks, tests. B. Sui, Solana. C. wallet switch "Money received" under alerts
+(on with This phone), EN/FR, phone test. Tron, Bitcoin and XRP after.

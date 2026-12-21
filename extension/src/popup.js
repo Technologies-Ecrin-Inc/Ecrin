@@ -469,6 +469,7 @@ function pushTargets() {
 async function pushCheck() {
   if (!pushPossible() || Notification.permission !== "granted") { S.pushOn = false; return; }
   try { const reg = await navigator.serviceWorker.getRegistration("/"); S.pushOn = !!(await reg?.pushManager.getSubscription()) && !!(await local.get("pushOn")).pushOn; } catch (_) { S.pushOn = false; }
+  recvSoon();
 }
 async function pushSub() {
   if ((await Notification.requestPermission()) !== "granted") throw new Error(/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? "On iPhone, add Ecrin to your Home Screen first (Share → Add to Home Screen), then turn this on from there." : "Notifications are blocked for this site. Allow them in your browser's settings, then try again.");
@@ -504,9 +505,33 @@ async function pushStart() {
   reg.active?.postMessage({ type: "ecrin-open", app: "wallet" }); // taps open the wallet's Safe screen
   await local.set({ pushOn: true }); S.pushOn = true;
 }
+/** "Coins received" with Ecrin closed: the server watches this wallet's public addresses on the main networks and pushes
+ *  what arrives. On only where the person chose it: the switch turned on, or phone alerts already on. Each account
+ *  opened on this phone is followed. Called whenever something it depends on changes; it only sends what's new. */
+const recvAddrs = () => [ACCT?.evm && { fam: "evm", addr: ACCT.evm.address.toLowerCase() }, ACCT?.sui && { fam: "sui", addr: suiOf(ACCT).toLowerCase() }, ACCT?.sol && { fam: "sol", addr: ACCT.sol.publicKey.toBase58() }].filter(Boolean);
+const recvWanted = () => S.recvNotify !== false && (S.recvNotify === true || !!S.pushOn);
+const recvPost = (body) => fetch("/api/push/received", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+async function recvSync() {
+  if (!globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO || !pushPossible() || Notification.permission !== "granted" || !ACCT) return;
+  const st = await local.get(["recvWallets", "recvSig"]), on = recvWanted();
+  if (!on && !st.recvSig) return;
+  const list = on ? [...new Map([...(st.recvWallets || []), ...recvAddrs()].map((x) => [x.fam + x.addr, x])).values()].slice(-30) : [];
+  const sub = on ? await pushSub() : await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  const sig = on ? JSON.stringify([sub.endpoint, S.lang, !!S.hide, list, Math.floor(Date.now() / 604_800_000)]) : ""; if (sig === (st.recvSig || "")) return; // (renewed weekly)
+  if (sub) { const r = await recvPost({ sub: sub.toJSON(), wallets: list, lang: S.lang, quiet: !!S.hide }); if (!r.ok) throw new Error("Alerts aren't available right now. Try again in a minute."); }
+  await local.set({ recvWallets: list, recvSig: sig });
+}
+const recvSoon = () => recvSync().catch((e) => console.warn("received alerts", e));
+/** You're looking at Ecrin and it just showed this arrival: the server doesn't push the same money a minute later. */
+async function recvSeen(got) {
+  if (document.hidden || !recvWanted() || !(await local.get("recvSig")).recvSig) return;
+  const seen = got.filter((x) => x.i.a === "usdc" || x.i.a === "native").map((x) => { const fam = NETS[x.i.k]?.fam, dec = x.i.a === "usdc" ? 6 : fam === "evm" ? 18 : 9;
+    return { net: x.i.k, addr: recvAddrs().find((y) => y.fam === fam)?.addr, asset: x.i.a === "usdc" ? "usdc" : "nat", amount: String(toRaw(x.d.toFixed(Math.min(dec, 9)), dec)) }; }).filter((x) => x.addr && x.amount !== "0");
+  if (seen.length) await recvPost({ sub: { endpoint: (await pushSub()).endpoint }, seen });
+}
 async function pushStop() {
   try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
-    if (sub) { await fetch("/api/push/unsubscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); if (!S.pxAl?.length && !Object.values(S.palerts || {}).some(Boolean)) await sub.unsubscribe().catch(() => {}); } } catch (_) {}
+    if (sub) { await fetch("/api/push/unsubscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); if (!S.pxAl?.length && !Object.values(S.palerts || {}).some(Boolean) && S.recvNotify !== true) await sub.unsubscribe().catch(() => {}); } } catch (_) {}
   await local.set({ pushOn: false }); S.pushOn = false;
 }
 async function offerBio() {
@@ -4056,7 +4081,7 @@ function notifsView() {
       ${row("panel", I.shield, "Safe alerts", phonePush ? "This phone, Telegram or email" : "By Telegram or email", `${phonePush ? (S.pushOn ? "On" : "Off") : ""} ${I.arrow}`, 'data-p="salerts"')}
       ${row("panel", I.spark, "Price alerts", "The prices you chose", `${pa ? `${pa} on` : "Off"} ${I.arrow}`, 'data-p="alerts"')}
     </div>
-    <p class="fine pad nf-note">${phonePush ? "Safe alerts and price alerts reach you even when Ecrin is closed. Coins received and sent show while Ecrin is open." : "Coins received and sent show while Ecrin is open or in the background."}</p>`;
+    <p class="fine pad nf-note">${phonePush ? (recvWanted() ? "Coins received, Safe alerts and price alerts reach you even when Ecrin is closed. Coins sent show while Ecrin is open." : "Safe alerts and price alerts reach you even when Ecrin is closed. Coins received and sent show while Ecrin is open.") : "Coins received and sent show while Ecrin is open or in the background."}</p>`;
 }
 function settingsView() {
   if (sideOk() && S.sideOn === undefined) { S.sideOn = false; sideOn().then((v) => { S.sideOn = v; if (S.panel?.p === "settings") renderPanel(); }); }
@@ -4583,7 +4608,7 @@ const actions = {
     const a = S.accts.find((x) => x.id === el.dataset.id); if (!a) return;
     if (a.kind === "key" && !(await ask(`Its coins stay on the blockchain, but you'll need its private key to get them back.`, { title: `Remove ${a.name}?`, ok: "Remove", danger: true }))) return;
     if (a.kind === "phrase" && !(await ask(`Its coins stay on the blockchain, but you'll need its own recovery phrase to get them back.`, { title: `Remove ${a.name}?`, ok: "Remove", danger: true }))) return;
-    S.accts = S.accts.filter((x) => x.id !== a.id); await saveAccts();
+    S.accts = S.accts.filter((x) => x.id !== a.id); await saveAccts(); await local.set({ recvWallets: [] }); recvSoon(); // its arrivals aren't announced any more
     if (a.kind === "key" || a.kind === "phrase") { const st = await local.get("keysBox"); const m = await openKeys(st.keysBox, PHRASE).catch(() => ({})); delete m[a.id]; await local.set({ keysBox: await sealKeys(m, PHRASE) }); }
     if (a.id === S.sel) return switchAccount(S.accts[0].id);
     if (S.panel?.p === "acctEdit") return goBack(); // removed from its own editor: back to Accounts
@@ -4967,6 +4992,7 @@ const actions = {
         const perm = Notification.permission === "default" ? await Notification.requestPermission().catch(() => "denied") : Notification.permission;
         if (perm !== "granted") { S[k] = false; toast("Notifications are blocked for Ecrin. Allow them in your phone's settings, then try again.", "err"); }
       }
+      if (k === "recvNotify") { await local.set({ recvNotify: S.recvNotify }); recvSync().catch((e) => toast(e.message, "err")); }
     }
     else if (k === "earlySafe" && !S.earlySafe && !confirm("Turn on the Safe on mainnet?\n\nIt holds real coins and has not been audited yet.")) { renderPanel(); return; }
     else S[k] = !S[k];
@@ -4987,7 +5013,7 @@ const actions = {
     if (notifOn()) {
       S.recvNotify = false; S.sentNotify = false; await local.set({ recvNotify: false, sentNotify: false });
       if (S.pushOn) { S.pushBusy = true; renderPanel(); try { await pushStop(); } catch (_) {} S.pushBusy = false; }
-      renderPanel(); return toast("Notifications are off.");
+      recvSoon(); renderPanel(); return toast("Notifications are off.");
     }
     if (globalThis.ECRIN_WEB && window.Notification) {
       const perm = Notification.permission === "default" ? await Notification.requestPermission().catch(() => "denied") : Notification.permission;
@@ -5000,6 +5026,7 @@ const actions = {
       try { await pushStart(); } catch (e) { safeMsg = e.message; }
       S.pushBusy = false;
     }
+    recvSoon();
     if (paOk() && window.Notification?.permission === "granted") for (const [cg, v] of Object.entries(S.palerts || {})) if (v) await paSyncMove(cg, v);
     renderPanel();
     if (safeMsg) toast(`Notifications are on. Safe alerts: ${safeMsg}`, "err"); else toast("Notifications are on.", "win");
@@ -5008,7 +5035,7 @@ const actions = {
     if (S.pushBusy) return; await flipSwitch(el); S.pushBusy = true; renderPanel();
     try { if (S.pushOn) { await pushStop(); toast("Safe alerts are off on this phone."); } else { await pushStart(); toast("Safe alerts are on. You'll see a withdrawal the moment it starts.", "win"); } }
     catch (e) { toast(e.message, "err"); }
-    S.pushBusy = false; renderPanel();
+    S.pushBusy = false; recvSoon(); renderPanel();
   },
   // One real push through the same path as Safe alerts, and what the notification service answered
   "push-test": async () => {
@@ -5231,7 +5258,7 @@ const actions = {
     const b = document.querySelector("#panel .rc-copy"); if (!copied(b)) { haptic("light"); toast("Address copied", "win"); }
   },
   "copy-addr": async (el) => { await navigator.clipboard.writeText(ENG.address); if (!copied(el)) toast("Address copied", "win"); },
-  hide: async () => { S.hide = !S.hide; await local.set({ hide: S.hide }); render(); if (S.panel) renderPanel(); },
+  hide: async () => { S.hide = !S.hide; await local.set({ hide: S.hide }); render(); if (S.panel) renderPanel(); recvSoon(); }, // (hidden balances: no amounts in notifications either)
   panel: async (el) => {
     const p = el.dataset.p;
     // Right after unlocking, balances can still be last visit's: Safe screens wait for the live Safe (never act on old data).
@@ -5531,7 +5558,7 @@ const actions = {
   forget: async () => { if (await ask("You'll need your recovery phrase to use it again. Your money stays on the blockchain.", { title: "Remove this wallet from this device?", ok: "Remove wallet", danger: true })) forget(); },
 };
 
-async function forget() { await chrome.storage.local.clear(); await session.clear(); location.reload(); }
+async function forget() { S.recvNotify = false; await Promise.race([recvSync(), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); await chrome.storage.local.clear(); await session.clear(); location.reload(); }
 
 async function saveWallet(phrase, pw) {
   await local.set({ box: await seal(phrase, pw) });
@@ -6862,6 +6889,7 @@ async function checkIncomingNow() {
   const g = got[0], n = (x) => x.toLocaleString(numLoc(), { maximumFractionDigits: g.i.dec });
   const label = `+${n(g.d)} ${g.i.unit}${got.length > 1 ? ` · +${got.length - 1} more` : ""}`;
   for (const x of got) if (["evm", "sui"].includes(NETS[x.i.k]?.fam)) logActivity({ t: "recv", a: x.i.a, n: Math.round(x.d * (x.i.a === "usdc" ? USDC_BASE : BASE)), k: x.i.k }).then(loadActivity);
+  recvSeen(got).catch(() => {});
   notifyHere(`Received ${n(g.d)} ${g.i.unit} on ${g.i.net}`, `Received ${g.i.unit} on ${g.i.net}`);
   // one animation at a time: a newer arrival replaces one that hasn't played yet, and nothing replays on re-render
   // what arrived, in dollars: the net worth counts up by that much, and that coin's part of the diamond glows

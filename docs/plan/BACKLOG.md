@@ -77,11 +77,12 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 5. **[P1] Chrome Web Store**: 0.30.147 is the store version (checked Dec 20). Next: publish the latest (0.30.153) after the owner's go.
 
 ## Next
-- **[P1] New pictures (Dec 21), waiting for the owner's OK:** Google Play banner (store/graphics), link preview
-  (store/graphics/og-new.png replaces app/og.png), Chrome Web Store set (extension/store; uploaded by hand in the dashboard).
+- **[P1] Chrome Web Store pictures (owner):** upload the new set by hand (extension/store/*.png). Link preview live; Google
+  Play banner sent for review Dec 21.
+- **[P1] Safe alerts on Solana mainnet:** the server follows devnet Safes only (found Dec 21). BNB alerts: find a reliable RPC.
 - **[P1] Google Play production:** store build 0.30.167 is on the internal track since Dec 21; after the owner's Android test,
   promote it to production.
-- **[P1] Received alerts:** plan in docs/plan/received-alerts.md, waiting for the owner's OK.
+- **[P1] Received alerts:** built in 0.30.168 (docs/plan/received-alerts.md). Next: owner's phone test; then other tokens, BTC, XRP, Tron.
 - **[P1] Emails: check in real inboxes (owner).** Astra's design is live since Dec 21 (572b64f4). Ask for alerts with a
   new address, screenshot Gmail and Apple Mail (light and dark), and one real alert email.
 - **[P1] Notifications, right after Astra's visual work (owner, Dec 21).** Push alerts don't reach the owner's phone:

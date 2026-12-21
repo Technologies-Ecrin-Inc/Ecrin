@@ -1,0 +1,35 @@
+// The whole path of "money received" on the real AlertHub with a real SQLite: subscribe, read, notify. Run: node worker/received-hub.test.mjs
+import { register } from "node:module"; import { DatabaseSync } from "node:sqlite";
+register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { if (s === "cloudflare:workers") return { url: "data:text/javascript,export class DurableObject { constructor(c, e) { this.ctx = c; this.env = e; } }", shortCircuit: true }; return n(s, c); }`));
+const { AlertHub } = await import("./hub.js"), { RECV } = await import("./received.js");
+import { createRequire } from "node:module"; import { generateKeyPairSync } from "node:crypto";
+const { ethers } = createRequire(new URL("../evm/package.json", import.meta.url))("ethers");
+const I = new ethers.Interface(["function getEthBalance(address) view returns (uint256)", "function balanceOf(address) view returns (uint256)", "function aggregate3((address target,bool allowFailure,bytes callData)[]) view returns ((bool success,bytes returnData)[])"]);
+let passed = 0, failed = 0; const test = async (n, f) => { try { await f(); passed++; } catch (e) { failed++; console.log("FAIL", n, "\n ", e.stack.split("\n").slice(0, 3).join("\n  ")); } };
+const eq = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`expected ${JSON.stringify(b)}\n  got ${JSON.stringify(a)}`); };
+const W = "0x" + "ab".repeat(20), W2 = "0x" + "cd".repeat(20), DEV = "fcm:" + "a".repeat(150), DEV2 = "fcm:" + "b".repeat(150), sub = (e) => ({ endpoint: e, keys: { p256dh: "fcm", auth: "fcm" } });
+const n = (v) => ethers.AbiCoder.defaultAbiCoder().encode(["uint256"], [v]);
+let bal = {}, sent = [], down = new Set(), gone = new Set(); // bal["arbm:0x…:usdc"] = units
+const byRpc = Object.fromEntries(Object.entries(RECV).filter(([, x]) => x.fam === "evm").flatMap(([k, x]) => [[x.rpc, k], [x.rpc2, k]]));
+globalThis.fetch = async (u, init) => { u = String(u?.url || u); const R = (j, s = 200) => new Response(JSON.stringify(j), { status: s });
+  if (u.includes("oauth2")) return R({ access_token: "t", expires_in: 3600 });
+  if (u.includes("fcm.googleapis")) { const m = JSON.parse(init.body).message; if (gone.has("fcm:" + m.token)) return R({ error: { status: "NOT_FOUND" } }, 404); sent.push(`${m.token[0]}: ${m.notification.title} / ${m.notification.body}`); return R({ name: "x" }); }
+  if (/coingecko|coinbase|kraken|binance/i.test(u)) return R({ ethereum: { usd: 3000 }, sui: { usd: 3 }, solana: { usd: 170 } });
+  const net = byRpc[u]; if (!net || down.has(net)) throw new Error("down");
+  const calls = I.decodeFunctionData("aggregate3", JSON.parse(init.body).params[0].data)[0];
+  return R({ jsonrpc: "2.0", result: I.encodeFunctionResult("aggregate3", [calls.map((c) => { const usdc = c.target.toLowerCase() !== "0xca11bde05977b3631167028862be2a173976ca11"; return [true, n(BigInt(bal[`${net}:0x${c.callData.slice(-40)}:${usdc ? "usdc" : "nat"}`] || 0))]; })]) }); };
+const make = () => { const db = new DatabaseSync(":memory:"), sql = { exec: (q, ...a) => { if (!a.length && q.trim().replace(/;\s*$/, "").includes(";")) { db.exec(q); return { toArray: () => [] }; } const st = db.prepare(q), rows = /^\s*(SELECT|DELETE.*RETURNING)/is.test(q) ? st.all(...a) : (st.run(...a), []); return { toArray: () => rows.map((r) => ({ ...r })), one: () => ({ ...rows[0] }) }; } };
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
+  return new AlertHub({ storage: { sql } }, { FCM_SERVICE_ACCOUNT: JSON.stringify({ client_email: "a", private_key: privateKey, project_id: "p" }) }); };
+const hub = make(), evm = (a) => ({ fam: "evm", addr: a }), minute = async () => { sent = []; await hub.tickReceived(); return sent; }, put = async (b) => (await hub.recvSubscribe(b)).json();
+await test("subscribe: only valid addresses, only a real device", async () => { eq(await put({ sub: sub(DEV), wallets: [evm(W.toUpperCase().replace("0X", "0x")), evm("nope"), { fam: "x", addr: "y" }] }), { ok: true, following: 1 }); eq((await hub.recvSubscribe({ sub: { endpoint: "https://evil.example/x" }, wallets: [evm(W)] })).status, 400); });
+await test("300 USDC arrives on Arbitrum: one notification, once", async () => { eq(await minute(), []); bal[`arbm:${W}:usdc`] = 300e6; eq(await minute(), []); eq(await minute(), ["a: 300 USDC received / In your Wallet · Arbitrum"]); eq(await minute(), []); });
+await test("two phones follow the wallet, one in French with balances hidden", async () => { await put({ sub: sub(DEV2), wallets: [evm(W)], lang: "fr", quiet: true }); bal[`basem:${W}:nat`] = 5n * 10n ** 17n; await minute(); eq((await minute()).sort(), ["a: 0.5 ETH received / In your Wallet · Base", "b: ETH : de l'argent est arrivé / Dans votre Wallet · Base"]); });
+await test("a network that's down: nothing false, and the arrival is told when it's back", async () => { down.add("polm"); bal[`polm:${W}:usdc`] = 20e6; eq([...await minute(), ...await minute()], []); down.clear(); await minute(); eq((await minute()).length, 2); });
+await test("a release from the owner's own Safe isn't announced twice", async () => { hub.noteRelease("arbm", W, { type: "sent", amount: "50000000", dest: W, asset: { unit: "USDC" } }); bal[`arbm:${W}:usdc`] = 350e6; eq([...await minute(), ...await minute()], []); });
+await test("the app was open and showed it: not pushed again", async () => { bal[`arbm:${W}:usdc`] = 360e6; await minute(); await put({ sub: { endpoint: DEV }, seen: [{ net: "arbm", addr: W, asset: "usdc", amount: "10000000" }] }); eq(await minute(), []); });
+await test("a stranger can't silence someone's alerts", async () => { bal[`arbm:${W}:usdc`] = 370e6; await minute(); await put({ sub: { endpoint: "fcm:" + "z".repeat(150) }, seen: [{ net: "arbm", addr: W, asset: "usdc", amount: "10000000" }] }); eq((await minute()).length, 2); });
+await test("turned off, then on a month later: what came meanwhile isn't announced", async () => { await put({ sub: sub(DEV), wallets: [] }); await put({ sub: sub(DEV2), wallets: [] }); bal[`arbm:${W}:usdc`] = 9999e6; await minute(); await put({ sub: sub(DEV), wallets: [evm(W)] }); eq([...await minute(), ...await minute(), ...await minute()], []); });
+await test("a phone that deleted the app is forgotten", async () => { gone.add(DEV); bal[`arbm:${W}:usdc`] = 10999e6; await minute(); await minute(); eq(hub.sql.exec("SELECT COUNT(*) AS n FROM recv_subs").one().n, 0); });
+await test("health shows it, without any address", async () => { await put({ sub: sub(DEV2), wallets: [evm(W2)] }); await minute(); const h = hub.get("health:received"); eq([JSON.parse(h).requests, /0x|fcm/.test(h)], [8, false]); });
+console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

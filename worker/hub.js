@@ -38,6 +38,7 @@ import { relayRescue, relayFinish, relayAddress, checkRequest, RelayError } from
 import { handlePrices } from "./prices.js";
 import { priceAlertInput, priceAlertDue, priceAlertText } from "./pricealert.js";
 import { emailFrom, emailPage, webPage } from "./email.js";
+import { RECV, goodAddr, readBalances, step as recvStep, receivedText } from "./received.js";
 import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm, lastPushErr, fcmReady } from "./push.js";
 import { CoSafe } from "./cosafe/core.js";
 import { realChain } from "./cosafe/chain.js";
@@ -133,6 +134,12 @@ export class AlertHub extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS price_alerts (endpoint TEXT, p256dh TEXT, auth TEXT, lang TEXT, cg TEXT, dir TEXT, price REAL, created INTEGER, PRIMARY KEY (endpoint, cg, dir, price))");
     try { this.sql.exec("ALTER TABLE price_alerts ADD COLUMN last TEXT"); } catch (_) {}
     this.sql.exec("CREATE TABLE IF NOT EXISTS cosafes (id TEXT PRIMARY KEY, data TEXT)");
+    // Money received in the Wallet (received.js): which devices follow which wallets, each wallet's last balances on each
+    // network, and what a Safe just released to its own owner (that has its own alert, so it isn't announced twice).
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS recv_subs (endpoint TEXT, fam TEXT, addr TEXT, p256dh TEXT, auth TEXT, lang TEXT, quiet INTEGER, created INTEGER, PRIMARY KEY (endpoint, fam, addr));
+      CREATE INDEX IF NOT EXISTS recv_subs_addr ON recv_subs (fam, addr);
+      CREATE TABLE IF NOT EXISTS recv_bal (net TEXT, addr TEXT, data TEXT, PRIMARY KEY (net, addr));
+      CREATE TABLE IF NOT EXISTS recv_out (net TEXT, addr TEXT, asset TEXT, amount TEXT, at INTEGER)`);
     // MoonPay purchases and sales, as MoonPay's signed webhooks report them (kept a week): see buy.js
     this.sql.exec("CREATE TABLE IF NOT EXISTS ramp (ext TEXT PRIMARY KEY, data TEXT, at INTEGER)");
   }
@@ -221,7 +228,7 @@ export class AlertHub extends DurableObject {
         if (!m) continue;
         const status = await sendPush(p, AlertHub.pushPayload(m.text, m.links, net), keys).catch(() => 0);
         // The browser unsubscribed or the subscription expired: forget it.
-        if (status === 404 || status === 410) this.sql.exec("DELETE FROM push_subs WHERE endpoint = ?", p.endpoint);
+        if (status === 404 || status === 410) this.forgetDevice(p.endpoint);
       }
     }
   }
@@ -345,6 +352,8 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/email" && request.method === "POST") return mail ? await this.subscribeEmail(await request.json()) : json({ error: "Email alerts aren't switched on yet." }, 503);
       if (url.pathname === "/confirm") return this.confirmEmail(url.searchParams.get("t") || "", request);
       if (url.pathname === "/unsub") return await this.unsubscribe(url.searchParams.get("t") || "", request);
+      if (url.pathname === "/recv") { await this.tickReceived(); return json({ ok: true }); }
+      if (url.pathname === "/recvsub" && request.method === "POST") return this.recvSubscribe(await request.json());
       if (url.pathname === "/tick") { await this.tick(); return json({ ok: true }); }
       if (url.pathname === "/report" && request.method === "POST") return await this.report(request);
       if (url.pathname === "/waitlist" && request.method === "POST") return mail ? await this.joinWaitlist(await request.json()) : json({ error: "The waitlist isn't open yet." }, 503);
@@ -496,9 +505,68 @@ export class AlertHub extends DurableObject {
     const fr = lang === "fr", body = fr ? "Alerte de test : les alertes de votre Safe arrivent sur ce téléphone." : "Test alert: your Safe alerts reach this phone.";
     let status = 0, detail = "";
     try { status = await sendPush(row, { title: "Ecrin", body, url: `${SITE}/wallet/` }, await this.vapid()); } catch (e) { detail = String(e?.message || e).slice(0, 160); }
-    if (status === 404 || status === 410) this.sql.exec("DELETE FROM push_subs WHERE endpoint = ?", endpoint);
+    if (status === 404 || status === 410) this.forgetDevice(endpoint);
     const ok = status === 200 || status === 201;
     return json({ ok, status, why: ok ? "sent" : status === 404 || status === 410 ? "expired" : status === 401 || status === 403 ? "auth" : status === 503 ? "noserver" : "fail", detail: ok ? "" : detail || lastPushErr() });
+  }
+
+  forgetDevice(endpoint) { for (const t of ["push_subs", "recv_subs"]) this.sql.exec(`DELETE FROM ${t} WHERE endpoint = ?`, endpoint); }
+
+  // --- Money received in the Wallet (received.js)
+  /** "Money received" on one device: replaces the wallets it follows (its accounts, real-money networks only). None: off. */
+  recvSubscribe({ sub, wallets, lang, quiet, seen }) {
+    // The app was open and already said it: the same money isn't pushed a minute later (matched like a Safe's release)
+    if (Array.isArray(seen)) {
+      const mine = this.sql.exec("SELECT fam, addr FROM recv_subs WHERE endpoint = ?", String(sub?.endpoint || "")).toArray();
+      for (const x of seen.slice(0, 10)) { const n = RECV[x?.net], to = mine.find((m) => m.fam === n?.fam && m.addr.toLowerCase() === String(x.addr || "").toLowerCase()); if (to && (x.asset === "nat" || x.asset === "usdc") && /^\d{1,40}$/.test(x.amount)) this.sql.exec("INSERT INTO recv_out (net, addr, asset, amount, at) VALUES (?, ?, ?, ?, ?)", x.net, to.addr.toLowerCase(), x.asset, x.amount, Date.now()); }
+      return json({ ok: true });
+    }
+    const endpoint = String(sub?.endpoint || ""), p256dh = String(sub?.keys?.p256dh || ""), auth = String(sub?.keys?.auth || "");
+    if (!allowedEndpoint(endpoint) || (endpoint.startsWith("fcm:") ? p256dh !== "fcm" || auth !== "fcm" : !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth))) return json({ error: "That device can't receive notifications." }, 400);
+    const list = (Array.isArray(wallets) ? wallets : []).slice(0, 30).map((x) => ({ fam: String(x?.fam || ""), addr: x?.fam === "sol" ? String(x?.addr || "") : String(x?.addr || "").toLowerCase() })).filter((x) => goodAddr(x.fam, x.addr));
+    if (this.sql.exec("SELECT COUNT(*) AS n FROM recv_subs").one().n > 50_000) return json({ error: "Too many devices right now." }, 429);
+    this.sql.exec("DELETE FROM recv_subs WHERE endpoint = ?", endpoint);
+    for (const x of list) this.sql.exec("INSERT OR REPLACE INTO recv_subs (endpoint, fam, addr, p256dh, auth, lang, quiet, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", endpoint, x.fam, x.addr, p256dh, auth, lang === "fr" ? "fr" : "en", quiet ? 1 : 0, Date.now());
+    return json({ ok: true, following: list.length });
+  }
+  /** Remembers a Safe's release to its own owner's wallet (kept 20 minutes). */
+  noteRelease(net, owner, e) {
+    if (!RECV[net] || !["sent", "sentAny", "sentTrusted"].includes(e.type) || !e.amount || (e.dest && String(e.dest).toLowerCase() !== String(owner).toLowerCase())) return;
+    const asset = !e.asset ? "nat" : e.asset.unit === "USDC" ? "usdc" : null; if (!asset) return;
+    this.sql.exec("INSERT INTO recv_out (net, addr, asset, amount, at) VALUES (?, ?, ?, ?, ?)", net, String(owner).toLowerCase(), asset, String(e.amount), Date.now());
+  }
+  /** Every minute, in its own run: read each followed wallet's balances, announce what arrived. */
+  async tickReceived() {
+    this.sql.exec("DELETE FROM recv_out WHERE at < ?", Date.now() - 1200_000);
+    // A wallet nobody follows any more is forgotten: turning alerts on again starts from that day's balance
+    this.sql.exec("DELETE FROM recv_bal WHERE addr NOT IN (SELECT addr FROM recv_subs)");
+    const byFam = {}; for (const x of this.sql.exec("SELECT DISTINCT fam, addr FROM recv_subs ORDER BY fam, addr").toArray()) (byFam[x.fam] ||= []).push(x.addr);
+    const jobs = [], minute = Math.floor(Date.now() / 60_000);
+    for (const [net, n] of Object.entries(RECV)) {
+      const all = byFam[n.fam] || [], parts = []; for (let i = 0; i < all.length; i += n.batch) parts.push(all.slice(i, i + n.batch));
+      // At most two requests a network a minute (one run's cap): with more wallets than that, they take turns
+      for (const p of parts.length <= 2 ? parts : [parts[(minute * 2) % parts.length], parts[(minute * 2 + 1) % parts.length]]) jobs.push([net, p]);
+    }
+    if (!jobs.length) return;
+    let prices = null; const priceNow = () => (prices ||= handlePrices(new Request("https://hub/api/prices"), this.env).then((r) => r.json()).then((j) => j?.prices || {}).catch(() => ({})));
+    const keys = await this.vapid(), bad = [];
+    await Promise.all(jobs.map(async ([net, addrs]) => {
+      let cur; try { cur = await readBalances(net, addrs, this.env.SOL_MAINNET_RPC || "https://api.mainnet-beta.solana.com"); } catch (e) { bad.push(`${net}: ${String(e?.message || e).slice(0, 60)}`); return; }
+      for (let i = 0; i < addrs.length; i++) {
+        const addr = addrs[i], row = this.sql.exec("SELECT data FROM recv_bal WHERE net = ? AND addr = ?", net, addr).toArray()[0], prev = row ? JSON.parse(row.data) : null;
+        const same = prev && !Object.keys(prev.p || {}).length && Object.keys(cur[i]).every((k) => cur[i][k] == null || cur[i][k] === prev.b[k]); if (same) continue;
+        const outs = this.sql.exec("SELECT rowid AS id, asset, amount FROM recv_out WHERE net = ? AND addr = ?", net, addr.toLowerCase()).toArray();
+        const { next, say, used } = recvStep(net, prev, cur[i], { prices: prev ? await priceNow() : {}, outs });
+        // saved before sending: a push that fails is not worth announcing the same money twice
+        this.sql.exec("INSERT INTO recv_bal (net, addr, data) VALUES (?, ?, ?) ON CONFLICT (net, addr) DO UPDATE SET data = excluded.data", net, addr, JSON.stringify(next));
+        for (const id of used) this.sql.exec("DELETE FROM recv_out WHERE rowid = ?", id);
+        for (const g of say) for (const s of this.sql.exec("SELECT endpoint, p256dh, auth, lang, quiet FROM recv_subs WHERE fam = ? AND addr = ?", RECV[net].fam, addr).toArray()) {
+          const status = await sendPush(s, { ...receivedText(net, g, s.lang, s.quiet), url: `${SITE}/wallet/?net=${net}` }, keys).catch(() => 0);
+          if (status === 404 || status === 410) this.forgetDevice(s.endpoint);
+        }
+      }
+    }));
+    this.set("health:received", JSON.stringify({ net: "received", behind: 0, at: Date.now(), ok: bad.length ? 0 : Date.now(), err: bad.join("; ").slice(0, 300) || null, requests: jobs.length, skipped: 0 }));
   }
 
   // --- Price alerts (phone wallet). Only coins Ecrin prices; a device keeps at most 20; each fires once.
@@ -782,6 +850,7 @@ export class AlertHub extends DurableObject {
       for (const ev of diffSol(prev, next)) {
         if (asset) ev.asset = asset;
         const who = next?.owner || prev?.owner || owner || vault;
+        this.noteRelease(net, who, ev);
         await this.notify(net, { col: "vault", val: vault }, (lang) => { const m = message(ev, { net, owner: who, now, lang }); return m && { ...m, links: alertLinks(ev, net, SITE, who, lang) }; });
       }
     }
@@ -842,6 +911,7 @@ export class AlertHub extends DurableObject {
         if (d.event.asset?.token) d.event.asset = await tokenAsset(E.rpc, d.event.asset); // its real symbol and decimals
         const shown = tron ? await toTronAddr(d.owner) : d.owner; // what the alert shows (Tron: T…)
         if (tron && d.event.dest) d.event.dest = await toTronAddr(d.event.dest);
+        this.noteRelease(net, d.owner, d.event);
         const key = `wd:${d.owner}:${d.event.id}`;
         // Remember queued amounts so a cancel can say how much stayed (ids are unique across coins).
         if (d.event.type === "requested") this.sql.exec("INSERT OR REPLACE INTO snaps (net, k, data) VALUES (?, ?, ?)", net, key, JSON.stringify(d.event));

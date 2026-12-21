@@ -1,4 +1,4 @@
-# "700 SUI received" alerts: plan (Dec 21, waiting for the owner's OK)
+# "700 SUI received" alerts: plan (approved and built Dec 21: 0.30.168)
 
 **How:** every minute, read many wallets' balances in one request per network and compare with the last reading. A
 balance that went up is an alert: "700 SUI received" / "In your Wallet · Sui".
@@ -18,3 +18,10 @@ for dust (under $1, unless the coin has no price). First reading of a wallet nev
 
 **Blocks:** A. watcher + Ethereum-style networks, tests. B. Sui, Solana. C. wallet switch "Money received" under alerts
 (on with This phone), EN/FR, phone test. Tron, Bitcoin and XRP after.
+
+## Built (Dec 21)
+worker/received.js (reading, rules, wording), hub.js (recv_subs, recv_bal, recv_out; /recv every minute in its own call),
+POST /api/push/received. App: Settings › Notifications › Coins received; on by itself only for phones with phone alerts
+already on. Solana needed no key: the server's Solana connection answers mainnet. Sui: 10 wallets a request (21 balances max).
+Not yet: other tokens, USDT, USDC on BNB, Tron, Bitcoin, XRP, Telegram and email.
+**Gap found:** the alerts server follows Solana devnet Safes only; a Solana mainnet Safe has no Safe alerts yet.

@@ -972,3 +972,4 @@ Object.assign(FR, {
   "One test every 30 seconds. Try again in a moment.": "Un test toutes les 30 secondes. Réessayez dans un instant.",
   "This phone isn't registered for alerts. Turn them off and on again.": "Ce téléphone n'est pas inscrit aux alertes. Désactivez-les puis réactivez-les.",
 });
+Object.assign(FR, { "Coins received, Safe alerts and price alerts reach you even when Ecrin is closed. Coins sent show while Ecrin is open.": "Les cryptos reçues, les alertes du Safe et de prix vous parviennent même quand Ecrin est fermé. Les cryptos envoyées s'affichent quand Ecrin est ouvert." });

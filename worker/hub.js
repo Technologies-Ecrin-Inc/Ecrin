@@ -6,6 +6,14 @@ import { CONFIG } from "../app/config.js";
 import { EVM_NETS, EVM_MAIN } from "../app/config-evm.js";
 // Every Safe contract alerts follow: the test networks', and the early-access ones on main networks (read only).
 const WATCH_EVM = { ...EVM_NETS, ...Object.fromEntries(Object.entries(EVM_MAIN).filter(([, n]) => n.address)) };
+// The most blocks a network's RPC returns logs for in one request (2,000 where not listed). Arbitrum's public RPCs
+// (publicnode, dRPC free) stop at 100; HyperEVM's at 1,000.
+const LOG_SPAN = { arb: 100, arbm: 100, hypem: 1000, hype: 1000 };
+// Requests a minute per network (8 where not listed): HyperEVM's RPC rate-limits quick bursts (it makes ~60 blocks a minute).
+const LOG_REQS = { hypem: 2, hype: 2 };
+// Networks whose logs are read through their second RPC: publicnode's Arbitrum answers only the last few blocks
+// ("Archive requests require a personal token"), dRPC answers any depth in 100-block windows.
+const LOG_RPC2 = { arbm: true };
 // Tron: the Safe (EcrinVaultTron) logs the same events, and TronGrid answers the same JSON-RPC (eth_getLogs, eth_call).
 // Followed by the owner's address in hex; shown in Tron's T… form.
 const WATCH_TRON = Object.fromEntries(Object.entries({ tron: ["nile", "https://nile.trongrid.io/jsonrpc"], tronm: ["mainnet", "https://api.trongrid.io/jsonrpc"] })
@@ -347,6 +355,7 @@ export class AlertHub extends DurableObject {
     try {
       if (url.pathname === "/start" && request.method === "POST") return tg ? await this.start(await request.json()) : json({ error: "Telegram alerts aren't switched on yet." }, 503);
       if (url.pathname === "/status") return this.status(url.searchParams.get("code") || "");
+      if (url.pathname === "/health") return json({ at: Date.now(), watchers: this.sql.exec("SELECT k, v FROM kv WHERE k LIKE 'health:%'").toArray().map((r) => ({ id: r.k.slice(7).replace(/_0x[0-9a-f]+$/i, " (v2)"), ...JSON.parse(r.v) })) });
       if (url.pathname === "/telegram" && request.method === "POST") return tg ? await this.telegram(request) : json({ ok: false }, 503);
       if (url.pathname === "/email" && request.method === "POST") return mail ? await this.subscribeEmail(await request.json()) : json({ error: "Email alerts aren't switched on yet." }, 503);
       if (url.pathname === "/confirm") return this.confirmEmail(url.searchParams.get("t") || "");
@@ -772,15 +781,11 @@ export class AlertHub extends DurableObject {
   async tickEvmV2(net, now) {
     const E = WATCH_EVM[net], V = E?.safeV2;
     if (!V?.address || E.real) return;
-    const head = parseInt(await rpc(E.rpc, "eth_blockNumber", []), 16) - 2;
     const ck = `cursor2_${net}_${V.address.toLowerCase()}`; // a new contract starts from its own fresh cursor
-    const cursor = Number(this.get(ck) || 0);
-    if (!cursor) { this.set(ck, head); return; }
-    const from = cursor + 1, to = Math.min(head, from + 1999);
-    if (from > to) return;
     const subs = new Set(this.watched(net, "owner").map((a) => String(a).toLowerCase()));
+    await this.scan(net, E, ck, async (from, to, url) => {
     if (subs.size) {
-      const logs = await rpc(E.rpc, "eth_getLogs", [{ address: V.address, fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16) }]);
+      const logs = await rpc(url, "eth_getLogs", [{ address: V.address, fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16) }]);
       const cache = {};
       const rolesOf = async (o) => (o in cache ? cache[o] : (cache[o] = decodeRoles(await rpc(E.rpc, "eth_call", [{ to: V.address, data: GET_ROLES + o.slice(2).padStart(64, "0") }, "latest"]).catch(() => null))));
       for (const log of logs) {
@@ -804,22 +809,18 @@ export class AlertHub extends DurableObject {
         }
       }
     }
-    this.set(ck, to);
+    });
   }
 
   /** Reads new contract events on one Ethereum-style network for the owners someone watches. */
   async tickEvm(net, now) {
     const E = WATCH_EVM[net] || WATCH_TRON[net], tron = net in WATCH_TRON;
     if (!E?.address) return;
-    const head = parseInt(await rpc(E.rpc, "eth_blockNumber", []), 16) - 2; // a couple of confirmations
     const ck = net === "eth" ? "eth_cursor" : `cursor_${net}`;
-    const cursor = Number(this.get(ck) || 0);
-    if (!cursor) { this.set(ck, head); return; }
     const owners = this.watched(net, "owner");
-    const from = cursor + 1, to = Math.min(head, from + 1999);
-    if (from > to) return;
+    await this.scan(net, E, ck, async (from, to, url) => {
     if (owners.length) {
-      const logs = await rpc(E.rpc, "eth_getLogs", [{ address: E.address, fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16), topics: [null, owners.map(ownerTopic)] }]);
+      const logs = await rpc(url, "eth_getLogs", [{ address: E.address, fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16), topics: [null, owners.map(ownerTopic)] }]);
       for (const log of logs) {
         const d = decodeEvmLog(log, E.usdc);
         if (!d) continue;
@@ -836,6 +837,39 @@ export class AlertHub extends DurableObject {
         await this.notify(net, { col: "owner", val: d.owner }, (lang) => { const m = message(d.event, { net, owner: shown, now, lang }); return m && { text: m.text, links: alertLinks(d.event, net, SITE, d.owner, lang) }; });
       }
     }
-    this.set(ck, to);
+    });
+  }
+
+  /**
+   * Walks one network's new blocks in windows its RPC accepts, saving progress after each one. Arbitrum's free RPCs
+   * answer 100 blocks at most and HyperEVM's 1,000: asking for 2,000 failed every time, and the same range was retried
+   * forever, so no Safe event on those networks ever alerted. A window the RPC calls too large is halved and tried
+   * again; up to 8 windows a minute, so fast networks keep up (Arbitrum makes about 240 blocks a minute). A network
+   * far behind skips to its recent blocks: an alert about something days old helps no one, and the app shows it.
+   */
+  async scan(net, E, ck, run) {
+    const url = (LOG_RPC2[net] && E.rpc2) || E.rpc;
+    const head = parseInt(await rpc(url, "eth_blockNumber", []), 16) - 2; // a couple of confirmations
+    let cursor = Number(this.get(ck) || 0), span = LOG_SPAN[net] || 2000, err = null, skipped = 0;
+    const reqs = LOG_REQS[net] || 8;
+    if (!cursor) { this.set(ck, head); return this.health(ck, net, head, head, null, 0); }
+    const keep = span * reqs * 20; // about 20 minutes of reading
+    if (head - cursor > keep) { skipped = head - keep - cursor; cursor = head - keep; this.set(ck, cursor); console.warn(net, "far behind, skipped", skipped, "blocks"); }
+    for (let n = 0; cursor < head && n < reqs; n++) {
+      const from = cursor + 1, to = Math.min(head, from + span - 1);
+      try { await run(from, to, url); cursor = to; this.set(ck, to); err = null; }
+      catch (e) {
+        err = String(e?.message || e).slice(0, 160);
+        if (/rate.?limit|too many requests|429/i.test(err)) break; // busy: carry on next minute
+        if (span > 10 && /range|block|archive|limit|exceed|too large|plan/i.test(err)) { span = Math.max(10, Math.floor(span / 2)); continue; }
+        break;
+      }
+    }
+    this.health(ck, net, cursor, head, err, skipped);
+  }
+  /** What /health shows for one watcher: how far behind it is and its last error (no addresses, nothing personal). */
+  health(ck, net, cursor, head, err, skipped) {
+    const was = JSON.parse(this.get(`health:${ck}`) || "{}");
+    this.set(`health:${ck}`, JSON.stringify({ net, behind: Math.max(0, head - cursor), at: Date.now(), err, ok: err ? was.ok || 0 : Date.now(), skipped: (was.skipped || 0) + skipped }));
   }
 }

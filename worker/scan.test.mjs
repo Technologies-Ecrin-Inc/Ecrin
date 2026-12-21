@@ -69,6 +69,7 @@ await test("Base refused all day (Dec 21): the second RPC reads every block, non
 await test("The first RPC doesn't answer at all: the second still reads", async () => { const h = hub(head - 50); pair(() => "service unavailable"); await two(h, "ethm"); ok(Number(h.kv.get("c")) === head); });
 await test("A second RPC that's a few blocks behind never marks unread blocks as read", async () => { const h = hub(head - 50); pair(() => "Rate limit exceeded", HEAD - 20); await two(h, "basem"); ok(Number(h.kv.get("c")) === head - 20, h.kv.get("c")); });
 await test("An hour behind on Base: nothing skipped, back to current in one read", async () => { const h = hub(head - 1800); pair(() => null); await two(h, "basem"); ok(Number(h.kv.get("c")) === head && hl(h).skipped === 0); });
+await test("Too old for the first RPC: straight to the second, window size untouched", async () => { const h = hub(head - 150); pair((m) => (m === "eth_getLogs" ? "Archive requests require a personal token" : null)); await two(h, "opm"); ok(Number(h.kv.get("c")) === head && !h.kv.has("span:c")); });
 await test("Both refuse: the cursor stays put and the error shows", async () => { globalThis.fetch = async () => ({ json: async () => ({ error: { message: "Rate limit exceeded" } }) }); const h = hub(head - 50); await two(h, "basem"); ok(Number(h.kv.get("c")) === head - 50 && /Rate/.test(hl(h).err)); });
 await test("First run on a network: starts at the head", async () => {
   fakeRpc(100); const h = hub(0); await reader(h, "arbm"); ok(Number(h.kv.get("c")) === head);

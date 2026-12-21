@@ -16,7 +16,8 @@ const LOG_REQS = { arb: 4, arbm: 4 };
 // Seconds per block, and how many hours behind a network may be before it skips ahead (6 where not listed). Skipped
 // blocks are never read, so an alert in them is lost: only skip what's too old to help. Arbitrum catches up slowly.
 const BLOCK_SEC = { eth: 12, ethm: 12, hoodi: 12, arb: 0.25, arbm: 0.25, bnbm: 0.45, hypem: 1, hype: 1, tron: 3 };
-const KEEP_H = { arb: 2, arbm: 2 };
+// BNB's and Optimism's RPCs answer about 1 and 2 hours back, then "Archive requests require a personal token".
+const KEEP_H = { arb: 2, arbm: 2, bnbm: 1, opm: 2 };
 // Networks whose logs are read through their second RPC: publicnode's Arbitrum answers only the last few blocks
 // ("Archive requests require a personal token"), dRPC answers any depth in 100-block windows.
 const LOG_RPC2 = { arbm: true };
@@ -875,9 +876,9 @@ export class AlertHub extends DurableObject {
         try { await run(from, to, u); cursor = to; this.set(ck, to); err = null; n++; }
         catch (e) {
           err = String(e?.message || e).slice(0, 160);
-          if (/rate.?limit|too many requests|429|subrequests/i.test(err)) return false; // busy
+          if (/rate.?limit|too many requests|429|subrequests|archive/i.test(err)) return false; // busy, or too old for this RPC (a smaller window wouldn't help)
           // too large: halve and try again now (this doesn't use up the minute's requests); the size that works is remembered
-          if (span > 10 && /range|block|archive|limit|exceed|too large|plan/i.test(err)) { span = Math.max(10, Math.floor(span / 2)); if (learn) this.set(`span:${ck}`, span); continue; }
+          if (span > 10 && /range|block|limit|exceed|too large|plan/i.test(err)) { span = Math.max(10, Math.floor(span / 2)); if (learn) this.set(`span:${ck}`, span); continue; }
           return false;
         }
       }

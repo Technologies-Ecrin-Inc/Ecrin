@@ -71,6 +71,20 @@ await test("A second RPC that's a few blocks behind never marks unread blocks as
 await test("An hour behind on Base: nothing skipped, back to current in one read", async () => { const h = hub(head - 1800); pair(() => null); await two(h, "basem"); ok(Number(h.kv.get("c")) === head && hl(h).skipped === 0); });
 await test("Too old for the first RPC: straight to the second, window size untouched", async () => { const h = hub(head - 150); pair((m) => (m === "eth_getLogs" ? "Archive requests require a personal token" : null)); await two(h, "opm"); ok(Number(h.kv.get("c")) === head && !h.kv.has("span:c")); });
 await test("Both refuse: the cursor stays put and the error shows", async () => { globalThis.fetch = async () => ({ json: async () => ({ error: { message: "Rate limit exceeded" } }) }); const h = hub(head - 50); await two(h, "basem"); ok(Number(h.kv.get("c")) === head - 50 && /Rate/.test(hl(h).err)); });
+// Three sources: publicnode refuses, 48 Club answers its latest 250 blocks, dRPC mostly refuses
+const bnb = (h, answers) => { const seen = []; globalThis.fetch = async (u, init) => { const { method, params } = JSON.parse(init.body), who = u.includes("48.club") ? "near" : u.includes("two") ? "two" : "one";
+  const R = (x) => ({ json: async () => x }); if (!answers[who]) return R({ error: { message: "You reached Public endpoint rate limit, please upgrade to paid plan" } });
+  if (method === "eth_blockNumber") return R({ result: "0x" + HEAD.toString(16) }); const a = parseInt(params[0].fromBlock, 16), b = parseInt(params[0].toBlock, 16);
+  if (who === "near" && a < HEAD - 250) return R({ error: { message: `only the latest 250 blocks are served: fromBlock must be >= ${HEAD - 250}` } });
+  if (who === "two" && b - a >= 100) return R({ error: { message: "ranges over 100 blocks are not supported on free plan" } }); seen.push([who, a, b]); return R({ result: [] }); }; return two(h, "bnbm").then(() => seen); };
+await test("BNB refused by the first RPC: 48 Club reads that same minute, and health says so", async () => { const h = hub(head - 134), seen = await bnb(h, { near: true });
+  ok(Number(h.kv.get("c")) === head && seen.length === 1 && seen[0][0] === "near", JSON.stringify(seen)); ok(hl(h).err === null && hl(h).via === 2 && /rate limit/.test(hl(h).refused), JSON.stringify(hl(h))); });
+await test("BNB further behind than 48 Club goes: nothing skipped, the next source reads on", async () => { const h = hub(head - 700), seen = await bnb(h, { near: true, two: true });
+  ok(hl(h).skipped === 0 && seen[0][0] === "two" && seen[0][1] === head - 699, JSON.stringify(seen)); ok(Number(h.kv.get("c")) === head - 700 + 300, h.kv.get("c")); });
+await test("BNB answered by the first RPC: the others aren't asked", async () => { const h = hub(head - 134), seen = await bnb(h, { one: true, near: true, two: true }); ok(seen.length === 1 && seen[0][0] === "one" && hl(h).via === 1); });
+await test("BNB refused everywhere: the cursor stays put", async () => { const h = hub(head - 134); await bnb(h, {}); ok(Number(h.kv.get("c")) === head - 134 && /rate limit/.test(hl(h).err)); });
+await test("Base refused for good (300 blocks a minute): the second RPC gains on it, no block skipped", async () => { const h = hub(head - 4200), seen = pair(() => "Rate limit exceeded"); await two(h, "basem");
+  ok(Number(h.kv.get("c")) === head - 4200 + 600 && hl(h).skipped === 0, h.kv.get("c")); ok(seen[0][0] === head - 4199 && seen.every((x, i) => !i || x[0] === seen[i - 1][1] + 1), "contiguous"); });
 await test("First run on a network: starts at the head", async () => {
   fakeRpc(100); const h = hub(0); await reader(h, "arbm"); ok(Number(h.kv.get("c")) === head);
 });

@@ -79,7 +79,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 ## Next
 - **[P1] Chrome Web Store pictures (owner):** upload the new set by hand (extension/store/*.png). Link preview live; Google
   Play banner sent for review Dec 21.
-- **[P1] BNB alerts:** find a reliable RPC (the public one refuses some requests).
+- Safe alerts, Dec 21: BNB reads 48 Club then dRPC when publicnode refuses; Base (300 blocks a minute) keeps up on its
+  backup; test networks run in their own call. /api/alerts/health shows via (1 = usual source) and refused. Watch both a day.
 - **[P1] Google Play production:** store build 0.30.167 is on the internal track since Dec 21; after the owner's Android test,
   promote it to production.
 - **[P1] Received alerts:** built in 0.30.168 (docs/plan/received-alerts.md). Next: owner's phone test; then other tokens, BTC, XRP, Tron.

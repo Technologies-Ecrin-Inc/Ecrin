@@ -6,8 +6,10 @@ import { coin, findPda, unbase58 } from "./alerts.js";
 
 const SUI_USDC = "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC";
 /** Networks read: family (whose address), names, the coin, USDC's decimals and how many wallets fit in one request. */
+// dRPC's free plan refuses most BNB requests: BNB Chain's own public server is the backup there.
+const BACKUP = { bnbm: "https://bsc-dataseed.bnbchain.org" };
 export const RECV = {
-  ...Object.fromEntries(Object.entries(EVM_MAIN).map(([k, n]) => [k, { fam: "evm", name: n.name, unit: n.unit, dec: 18, cg: n.cg, usdc: n.usdc || null, rpc: n.rpc, rpc2: n.rpc2, batch: 150 }])),
+  ...Object.fromEntries(Object.entries(EVM_MAIN).map(([k, n]) => [k, { fam: "evm", name: n.name, unit: n.unit, dec: 18, cg: n.cg, usdc: n.usdc || null, rpc: n.rpc, rpc2: BACKUP[k] || n.rpc2, batch: 150 }])),
   suim: { fam: "sui", name: "Sui", unit: "SUI", dec: 9, cg: "sui", usdc: SUI_USDC, rpc: "https://graphql.mainnet.sui.io/graphql", batch: 10 },
   solm: { fam: "sol", name: "Solana", unit: "SOL", dec: 9, cg: "solana", usdc: SOL_USDC.mainnet, batch: 50 },
 };

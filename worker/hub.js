@@ -15,12 +15,16 @@ const LOG_SPAN = { arb: 100, arbm: 100, hypem: 1000, hype: 1000 };
 const LOG_REQS = { arb: 6, arbm: 4 }; // (Arbitrum Sepolia is read every other minute)
 // Seconds per block, and how many hours behind a network may be before it skips ahead (6 where not listed). Skipped
 // blocks are never read, so an alert in them is lost: only skip what's too old to help. Arbitrum catches up slowly.
-const BLOCK_SEC = { eth: 12, ethm: 12, hoodi: 12, arb: 0.25, arbm: 0.25, bnbm: 0.45, hypem: 1, hype: 1, tron: 3 };
+const BLOCK_SEC = { eth: 12, ethm: 12, hoodi: 12, arb: 0.25, arbm: 0.25, bnbm: 0.45, base: 0.2, basem: 0.2, avaxm: 1, polm: 1.5, hypem: 1, hype: 1, tron: 3 };
 // BNB's and Optimism's RPCs answer about 1 and 2 hours back, then "Archive requests require a personal token".
 const KEEP_H = { arb: 2, arbm: 2, bnbm: 1, opm: 2 };
 // Networks whose logs are read through their second RPC: publicnode's Arbitrum answers only the last few blocks
 // ("Archive requests require a personal token"), dRPC answers any depth in 100-block windows.
 const LOG_RPC2 = { arbm: true };
+// Read before the second RPC when the first refuses. BNB: publicnode turns this server away for minutes at a time, and
+// dRPC's free plan refuses most BNB requests. 48 Club (a BNB Chain validator) answers its latest 250 blocks, about two
+// minutes: enough when it's asked every minute. Checked Dec 21 against publicnode: same logs.
+const LOG_NEAR = { bnbm: { url: "https://rpc-bsc.48.club", span: 240 } };
 // Tron: the Safe (EcrinVaultTron) logs the same events, and TronGrid answers the same JSON-RPC (eth_getLogs, eth_call).
 // Followed by the owner's address in hex; shown in Tron's T… form.
 const WATCH_TRON = Object.fromEntries(Object.entries({ tron: ["nile", "https://nile.trongrid.io/jsonrpc"], tronm: ["mainnet", "https://api.trongrid.io/jsonrpc"] })
@@ -87,7 +91,7 @@ async function tokenAsset(url, asset) {
   TOK_ASSET.set(key, out); return out;
 }
 async function rpc(url, method, params) {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(8000) }); // one that hangs doesn't hold up the others
   const j = await r.json();
   if (j.error) throw new Error(`${method}: ${j.error.message}`);
   return j.result;
@@ -354,6 +358,7 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/unsub") return await this.unsubscribe(url.searchParams.get("t") || "", request);
       if (url.pathname === "/recv") { await this.tickReceived(); return json({ ok: true }); }
       if (url.pathname === "/recvsub" && request.method === "POST") return this.recvSubscribe(await request.json());
+      if (url.pathname === "/ticktest") { await this.tickTest(); return json({ ok: true }); }
       if (url.pathname === "/tick") { await this.tick(); return json({ ok: true }); }
       if (url.pathname === "/report" && request.method === "POST") return await this.report(request);
       if (url.pathname === "/waitlist" && request.method === "POST") return mail ? await this.joinWaitlist(await request.json()) : json({ error: "The waitlist isn't open yet." }, 503);
@@ -770,12 +775,16 @@ export class AlertHub extends DurableObject {
     if (now % 300 < 60) await this.tickPrices().catch((e) => console.error("prices", e)); // every 5 minutes
     await this.tickSol(now).catch((e) => console.error("sol", e));
     for (const net of Object.keys(SUI_GQL)) await this.tickSui(net, now).catch((e) => console.error(net, e));
-    // One run may make only so many requests (Cloudflare's cap): real-money networks go first, every minute; the test
-    // networks take turns, the v1 Safes on even minutes and the v2 ones on odd minutes.
-    const nets = Object.keys(WATCH_EVM), even = Math.floor(now / 60) % 2 === 0;
+    // One run may make only so many requests (Cloudflare's cap): real-money networks here, every minute; the test
+    // networks in tickTest, taking turns: the v1 Safes on even minutes and the v2 ones on odd minutes.
+    const nets = Object.keys(WATCH_EVM);
     for (const net of nets.filter((k) => WATCH_EVM[k].real)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
-    if (even) for (const net of nets.filter((k) => !WATCH_EVM[k].real)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
     for (const net of Object.keys(WATCH_TRON)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
+  }
+  /** The test networks, in their own call: real-money networks never wait for them or share their allowance of requests. */
+  async tickTest() {
+    const now = Math.floor(Date.now() / 1000), nets = Object.keys(WATCH_EVM), even = Math.floor(now / 60) % 2 === 0;
+    if (even) for (const net of nets.filter((k) => !WATCH_EVM[k].real)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
     if (!even) for (const net of nets) await this.tickEvmV2(net, now).catch((e) => console.error(net, "v2", e));
     await this.tickRelay(now).catch((e) => console.error("relay", e));
   }
@@ -950,7 +959,7 @@ export class AlertHub extends DurableObject {
         try { await run(from, to, u); cursor = to; this.set(ck, to); err = null; n++; }
         catch (e) {
           err = String(e?.message || e).slice(0, 160);
-          if (/rate.?limit|too many requests|429|subrequests|archive/i.test(err)) return false; // busy, or too old for this RPC (a smaller window wouldn't help)
+          if (/rate.?limit|too many requests|429|subrequests|archive|only the latest/i.test(err)) return false; // busy, or too old for this RPC (a smaller window wouldn't help)
           // too large: halve and try again now (this doesn't use up the minute's requests); the size that works is remembered
           if (span > 10 && /range|block|limit|exceed|too large|plan/i.test(err)) { span = Math.max(10, Math.floor(span / 2)); if (learn) this.set(`span:${ck}`, span); continue; }
           return false;
@@ -960,19 +969,24 @@ export class AlertHub extends DurableObject {
       if (learn && cursor < head && span < top) this.set(`span:${ck}`, Math.min(top, span * 2));
       return true;
     };
-    let done = false;
-    try { start(await headOf(url)); done = await read(url, Math.min(top, Number(this.get(`span:${ck}`)) || top), reqs, true); }
-    catch (e) { err = String(e?.message || e).slice(0, 160); }
-    // The first RPC refused or didn't answer: read through the second one, this same minute (dRPC takes 100 blocks at a time)
-    if (!done && spare) {
-      try { start(await headOf(spare)); await read(spare, Math.min(top, 100), 2, false); } catch (e) { err = String(e?.message || e).slice(0, 160); }
+    // Each source in turn, this same minute, until one reads to the end of its share. dRPC takes 100 blocks at a time, so
+    // it gets enough requests for two minutes of the network's blocks: Base makes 300 a minute, and a fixed 200 fell
+    // further behind every minute while health showed no error (Dec 21).
+    const near = LOG_NEAR[net], catchUp = Math.min(8, Math.max(2, Math.ceil(120 / (BLOCK_SEC[net] || 2) / 100)));
+    const sources = [[url, Math.min(top, Number(this.get(`span:${ck}`)) || top), reqs, true], near && [near.url, near.span, 1, false], spare && [spare, Math.min(top, 100), catchUp, false]].filter(Boolean);
+    let via = 0, refused = null;
+    for (const [u, span, max, learn] of sources) {
+      via++;
+      try { start(await headOf(u)); if (await read(u, span, max, learn)) break; } catch (e) { err = String(e?.message || e).slice(0, 160); }
+      refused ||= err;
     }
     // (no answer from either: it keeps showing how far behind it was, never "0")
-    this.health(ck, net, cursor, head || cursor + (JSON.parse(this.get(`health:${ck}`) || "{}").behind || 0), err, skipped);
+    this.health(ck, net, cursor, head || cursor + (JSON.parse(this.get(`health:${ck}`) || "{}").behind || 0), err, skipped, via, refused);
   }
-  /** What /health shows for one watcher: how far behind it is and its last error (no addresses, nothing personal). */
-  health(ck, net, cursor, head, err, skipped) {
+  /** What /health shows for one watcher: how far behind it is, its last error, which source
+   *  answered (via: 1 is the usual one) and why the usual one didn't (no addresses, nothing personal). */
+  health(ck, net, cursor, head, err, skipped, via = 1, refused = null) {
     const was = JSON.parse(this.get(`health:${ck}`) || "{}");
-    this.set(`health:${ck}`, JSON.stringify({ net, behind: Math.max(0, head - cursor), at: Date.now(), err, ok: err ? was.ok || 0 : Date.now(), skipped: (was.skipped || 0) + skipped }));
+    this.set(`health:${ck}`, JSON.stringify({ net, behind: Math.max(0, head - cursor), at: Date.now(), err, ok: err ? was.ok || 0 : Date.now(), skipped: (was.skipped || 0) + skipped, via, refused }));
   }
 }

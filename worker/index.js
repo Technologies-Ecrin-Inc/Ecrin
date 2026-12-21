@@ -143,6 +143,7 @@ const worker = {
   async scheduled(_event, env, ctx) {
     // Telegram and email need their secrets; phone notifications need nothing, so the check always runs.
     ctx.waitUntil(hub(env).fetch("https://hub/tick", { method: "POST" }));
+    ctx.waitUntil(hub(env).fetch("https://hub/ticktest", { method: "POST" })); // test networks: their own allowance of requests
     // Money received in Wallets: its own call, so it has its own allowance of requests
     ctx.waitUntil(hub(env).fetch("https://hub/recv", { method: "POST" }));
   },

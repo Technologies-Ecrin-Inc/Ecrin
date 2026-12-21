@@ -66,7 +66,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Decided Dec 17: the 8 AM plan stays in the long session (owner's choice).
 
 ## Now (this week)
-0. **[P1] Google Play production review** (sent Dec 19): store build 0.30.146 (version code 1003146, mainnet only), App access filled in, new screenshots (EN; the listing has no French yet). Check daily; answer Google the same day. Feature graphic still the old one.
+0. **[P1] Google Play: LIVE (approved Dec 21, store build 0.30.146).** Next, after the owner's go: send the latest version
+   to production (0.30.146 lacks the 0.30.159 phishing-shield fix and everything since), add Google Play to the site's
+   download window. The upload flag that failed on Dec 19 (changesNotSentForReview) is removed: Google now sends every
+   upload for review by itself. French listing still missing.
 0b. **[P2] Any token in the Safe**: shipped in 0.30.129 (Dec 18). Phone test on Testnet: add a test token, Protect
    with Max, withdraw, cancel, check Safe and History. On a new device, Safe tokens appear once the token is in the
    Wallet or added by address (the background scan of past deposits is slow on long chains).

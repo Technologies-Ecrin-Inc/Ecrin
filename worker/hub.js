@@ -6,7 +6,18 @@ import { CONFIG } from "../app/config.js";
 import { EVM_NETS, EVM_MAIN } from "../app/config-evm.js";
 // Every Safe contract alerts follow: the test networks', and the early-access ones on main networks (read only).
 const WATCH_EVM = { ...EVM_NETS, ...Object.fromEntries(Object.entries(EVM_MAIN).filter(([, n]) => n.address)) };
+// Tron: the Safe (EcrinVaultTron) logs the same events, and TronGrid answers the same JSON-RPC (eth_getLogs, eth_call).
+// Followed by the owner's address in hex; shown in Tron's T… form.
+const WATCH_TRON = Object.fromEntries(Object.entries({ tron: ["nile", "https://nile.trongrid.io/jsonrpc"], tronm: ["mainnet", "https://api.trongrid.io/jsonrpc"] })
+  .filter(([, [k]]) => TRON_DEPLOYED[k]?.hex).map(([net, [k, rpcUrl]]) => [net, { rpc: rpcUrl, address: TRON_DEPLOYED[k].hex, usdc: null, real: k === "mainnet" }]));
+/** A 0x… Ethereum-style address as Tron shows it (T…: base58check of 0x41 and the 20 bytes). */
+async function toTronAddr(hex) {
+  const b = Uint8Array.from([0x41, ...String(hex).replace(/^0x/, "").padStart(40, "0").match(/../g).map((x) => parseInt(x, 16))]);
+  const h1 = new Uint8Array(await crypto.subtle.digest("SHA-256", b)), h2 = new Uint8Array(await crypto.subtle.digest("SHA-256", h1));
+  return base58(Uint8Array.from([...b, ...h2.slice(0, 4)]));
+}
 import { SOL_USDC } from "../app/config-tokens.js";
+import { TRON_DEPLOYED } from "../app/deployments-tron.js";
 import { faucetSend } from "./faucet.js";
 import { relayRescue, relayFinish, relayAddress, checkRequest, RelayError } from "./relay.js";
 import { handlePrices } from "./prices.js";
@@ -15,16 +26,19 @@ import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm } from "./
 import { CoSafe } from "./cosafe/core.js";
 import { realChain } from "./cosafe/chain.js";
 import { RuleError } from "./cosafe/rules.js";
-import { alertLinks, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC, decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES } from "./alerts.js";
+import { alertLinks, base58, b64, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, tokenVaultAddresses, tokenAmount, diffSol, decodeEvmLog, message, ownerTopic, short, esc, NETS, USDC, suiSnap, decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES } from "./alerts.js";
 
 const SITE = "https://ecrinprotocol.app";
 // The Bitcoin and XRP Safes (kept by the co-signer, ./cosafe): alerts follow each Safe's own address on its own network.
 const COSAFE_NAME = { btc: "Bitcoin Testnet4", btcm: "Bitcoin", xrp: "XRP Ledger Testnet", xrpm: "XRP Ledger" };
 const NET_NAME = { ...Object.fromEntries(Object.entries(NETS).map(([k, n]) => [k, n.name])), ...COSAFE_NAME };
 const isCoSafe = (net) => net in COSAFE_NAME;
-const isEvm = (net) => net !== "sol" && !isCoSafe(net);
+// Sui and Tron: each network's Safes are followed on their own (an address there isn't an Ethereum address)
+const OWN_NETS = new Set(["sui", "suim", "tron", "tronm"]);
+const isEvm = (net) => net !== "sol" && !isCoSafe(net) && !OWN_NETS.has(net);
 /** One switch covers every network of a family: a Solana wallet's alerts, or an Ethereum address on all EVM networks. */
-const famWhere = (net) => (isCoSafe(net) ? `net = '${net}'` : isEvm(net) ? "net != 'sol' AND net NOT IN ('btc', 'btcm', 'xrp', 'xrpm')" : "net = 'sol'");
+const famWhere = (net) => (isCoSafe(net) || OWN_NETS.has(net) ? `net = '${net}'` : isEvm(net) ? "net != 'sol' AND net NOT IN ('btc', 'btcm', 'xrp', 'xrpm', 'sui', 'suim', 'tron', 'tronm')" : "net = 'sol'");
+const SUI_ADDR = /^0x[0-9a-fA-F]{64}$/, SUI_GQL = { sui: "https://graphql.testnet.sui.io/graphql", suim: "https://graphql.mainnet.sui.io/graphql" };
 const SOL_ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/, ETH_ADDR = /^0x[0-9a-fA-F]{40}$/, EMAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const token = (n = 24) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
@@ -36,6 +50,23 @@ async function sha256hex(s) {
 /** The secret Telegram echoes back on every webhook call, derived from the bot token so there is nothing else to configure. */
 export const webhookSecret = async (tok) => (await sha256hex("ecrin-webhook:" + tok)).slice(0, 48);
 
+/** A token's symbol and decimals, read once from the token (symbol as a string or as bytes32; cleaned for display). */
+const TOK_ASSET = new Map();
+async function tokenAsset(url, asset) {
+  const key = `${url}|${String(asset.token).toLowerCase()}`; if (TOK_ASSET.has(key)) return TOK_ASSET.get(key);
+  const call = (data) => rpc(url, "eth_call", [{ to: asset.token, data }, "latest"]).catch(() => "0x");
+  const [s, d] = await Promise.all([call("0x95d89b41"), call("0x313ce567")]);
+  let sym = "";
+  try {
+    const h = String(s).slice(2);
+    if (h.length > 128) { const len = parseInt(h.slice(64, 128), 16); sym = new TextDecoder().decode(Uint8Array.from(h.slice(128, 128 + len * 2).match(/../g) || [], (b) => parseInt(b, 16))); }
+    else if (h.length === 64) sym = new TextDecoder().decode(Uint8Array.from(h.match(/../g), (b) => parseInt(b, 16))).replace(/\0+$/, "");
+  } catch (_) {}
+  sym = sym.replace(/[^\p{L}\p{N}._-]/gu, "").slice(0, 12);
+  const dec = parseInt(String(d).slice(2) || "", 16);
+  const out = sym && Number.isFinite(dec) && dec <= 36 ? { unit: sym, decimals: dec, token: asset.token } : asset; // unknown: keep "tokens (0x…)"
+  TOK_ASSET.set(key, out); return out;
+}
 async function rpc(url, method, params) {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
   const j = await r.json();
@@ -92,6 +123,14 @@ export class AlertHub extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT, net TEXT, owner TEXT, vault TEXT, p256dh TEXT, auth TEXT, lang TEXT, created INTEGER, PRIMARY KEY (endpoint, owner));
       INSERT OR IGNORE INTO push_subs SELECT endpoint, net, owner, vault, p256dh, auth, lang, created FROM pushes;
       DELETE FROM pushes;`);
+    // Dec 2026: one device follows a Safe per network (the same Sui address on Testnet and mainnet), so the key adds the
+    // network. Moved once; an Ethereum address on several networks still pushes once (notify groups by device).
+    if (!/PRIMARY KEY \(endpoint, net, owner\)/.test(this.sql.exec("SELECT sql FROM sqlite_master WHERE name = 'push_subs'").one().sql)) {
+      this.sql.exec(`ALTER TABLE push_subs RENAME TO push_subs_old;
+        CREATE TABLE push_subs (endpoint TEXT, net TEXT, owner TEXT, vault TEXT, p256dh TEXT, auth TEXT, lang TEXT, created INTEGER, PRIMARY KEY (endpoint, net, owner));
+        INSERT OR IGNORE INTO push_subs SELECT endpoint, net, owner, vault, p256dh, auth, lang, created FROM push_subs_old;
+        DROP TABLE push_subs_old;`);
+    }
     try { this.sql.exec("ALTER TABLE pending ADD COLUMN also TEXT"); } catch (_) {}
     this.sql.exec("CREATE TABLE IF NOT EXISTS faucet (addr TEXT, ip TEXT, at INTEGER)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS relay_log (k TEXT, at INTEGER)");
@@ -125,11 +164,13 @@ export class AlertHub extends DurableObject {
     const coin = s.net.startsWith("btc") ? "BTC" : "XRP", div = coin === "BTC" ? 1e8 : 1e6, amt = (a) => `${Number(BigInt(a)) / div} ${coin}`;
     const when = (t) => { const h = Math.max(0, Math.round((t - Date.now() / 1000) / 3600)); return h >= 48 ? `${Math.round(h / 24)} d` : `${h} h`; };
     const text = (fr) => {
-      const head = `🛡 <b>${fr ? "Coffre" : "Safe"} ${esc(short(s.address))}</b> · ${NET_NAME[s.net]}\n`;
+      const head = `<b>Safe ${esc(short(s.address))}</b> · ${NET_NAME[s.net]}\n`;
       if (kind === "request") return head + (fr ? `Retrait demandé : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code>. Il pourra partir dans ${when(d.readyAt)}.\nCe n'est pas vous ? Annulez-le dans Ecrin.` : `Withdrawal requested: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code>. It can leave in ${when(d.readyAt)}.\nNot you? Cancel it in Ecrin.`);
-      if (kind === "cancel") return head + (fr ? "Un retrait a été annulé. L'argent reste dans le coffre." : "A withdrawal was cancelled. The money stays in the Safe.");
+      if (kind === "cancel") return head + (fr ? "Un retrait a été annulé. L'argent reste dans le Safe." : "A withdrawal was cancelled. The money stays in the Safe.");
       if (kind === "change") return head + (fr ? "Un changement de règle a été demandé. Il attend avant de s'appliquer.\nCe n'est pas vous ? Annulez-le dans Ecrin." : "A rule change was requested. It waits before it applies.\nNot you? Cancel it in Ecrin.");
-      if (kind === "rescue") return head + (fr ? "Votre clé de récupération déplace tout vers un nouveau coffre." : "Your recovery key is moving everything to a new Safe.");
+      if (kind === "sent") return head + (fr ? `Retrait libéré : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code> sort du Safe.` : `Withdrawal released: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code> is leaving the Safe.`);
+      if (kind === "trusted") return head + (fr ? `Envoyé à une adresse de confiance : ${amt(d.amount)} vers <code>${esc(short(d.dest))}</code>.` : `Sent to a trusted address: ${amt(d.amount)} to <code>${esc(short(d.dest))}</code>.`);
+      if (kind === "rescue") return head + (fr ? "Votre clé de récupération déplace tout vers un nouveau Safe." : "Your recovery key is moving everything to a new Safe.");
       return null;
     };
     await this.notify(s.net, { col: "owner", val: s.address }, (lang) => { const t = text(lang === "fr"); return t ? { text: t, links: [] } : null; }).catch((e) => console.error(e));
@@ -140,7 +181,7 @@ export class AlertHub extends DurableObject {
 
   // --- Telegram
   async tg(method, body) {
-    const r = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/${method}`, { signal: AbortSignal.timeout(10000), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     return r.json().catch(() => ({ ok: false }));
   }
   async say(chat, text, net, links, lang) {
@@ -156,7 +197,7 @@ export class AlertHub extends DurableObject {
   async mail(to, subject, html, unsub) {
     const headers = unsub ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined;
     const r = await fetch("https://api.resend.com/emails", {
-      method: "POST", headers: { authorization: `Bearer ${this.env.RESEND_API_KEY}`, "content-type": "application/json" },
+      signal: AbortSignal.timeout(10000), method: "POST", headers: { authorization: `Bearer ${this.env.RESEND_API_KEY}`, "content-type": "application/json" },
       body: JSON.stringify({ from: this.env.ALERTS_FROM || "Ecrin Alerts <alerts@ecrinprotocol.app>", to: [to], subject, html, headers }),
     });
     if (!r.ok) {
@@ -333,18 +374,21 @@ export class AlertHub extends DurableObject {
   validVault(net, owner, vault) {
     if (!(net in NET_NAME)) return "Unknown network";
     if (isCoSafe(net)) return this.sql.exec("SELECT 1 FROM cosafes WHERE id = ?", `${net}:${owner}`).toArray().length ? null : "There's no Safe at this address";
+    if (net in SUI_GQL) return SUI_ADDR.test(owner || "") && SUI_ADDR.test(vault || "") ? null : "That address isn't valid";
+    if (net in WATCH_TRON) return ETH_ADDR.test(owner || "") ? null : "That address isn't valid"; // the owner in hex (0x…)
+    if (OWN_NETS.has(net)) return "Alerts for this network aren't open yet";
     if (net === "sol" ? !(SOL_ADDR.test(owner || "") && SOL_ADDR.test(vault || "")) : !ETH_ADDR.test(owner || "")) return "That address isn't valid";
     return null;
   }
 
   /** The wallet asked about, plus up to two more the same device follows (its Solana and Ethereum wallets). */
   targets(net, owner, vault, also) {
-    const list = [{ net, owner, vault }, ...(Array.isArray(also) ? also.slice(0, 2) : [])].map((t) => ({ net: String(t?.net || ""), owner: String(t?.owner || ""), vault: t?.vault ? String(t.vault) : "" }));
+    const list = [{ net, owner, vault }, ...(Array.isArray(also) ? also.slice(0, 8) : [])].map((t) => ({ net: String(t?.net || ""), owner: String(t?.owner || ""), vault: t?.vault ? String(t.vault) : "" }));
     const out = [];
     for (const t of list) {
       if (this.validVault(t.net, t.owner, t.vault)) continue;
-      t.owner = isEvm(t.net) ? t.owner.toLowerCase() : t.owner;
-      if (!out.some((o) => isEvm(o.net) === isEvm(t.net) && o.owner === t.owner)) out.push(t);
+      t.owner = isEvm(t.net) || t.net in SUI_GQL || t.net in WATCH_TRON ? t.owner.toLowerCase() : t.owner; if (t.net in SUI_GQL) t.vault = t.vault.toLowerCase();
+      if (!out.some((o) => (isEvm(o.net) && isEvm(t.net) ? true : o.net === t.net) && o.owner === t.owner && o.vault === t.vault)) out.push(t);
     }
     return out;
   }
@@ -357,7 +401,7 @@ export class AlertHub extends DurableObject {
     this.sql.exec("DELETE FROM pending WHERE created < ?", now - 3600_000);
     if (this.sql.exec("SELECT COUNT(*) AS n FROM pending").one().n > 5000) return json({ error: "Too many requests right now. Try again in a minute." }, 429);
     const code = token(12);
-    this.sql.exec("INSERT INTO pending (code, net, owner, vault, created, lang, also) VALUES (?, ?, ?, ?, ?, ?, ?)", code, net, isEvm(net) ? owner.toLowerCase() : owner, vault || "", now, lang === "fr" ? "fr" : "en", JSON.stringify(this.targets(net, owner, vault, also).slice(1)));
+    this.sql.exec("INSERT INTO pending (code, net, owner, vault, created, lang, also) VALUES (?, ?, ?, ?, ?, ?, ?)", code, net, isEvm(net) || net in SUI_GQL || net in WATCH_TRON ? owner.toLowerCase() : owner, net in SUI_GQL ? String(vault || "").toLowerCase() : vault || "", now, lang === "fr" ? "fr" : "en", JSON.stringify(this.targets(net, owner, vault, also).slice(1)));
     let bot = this.get("bot");
     if (!bot) { const me = await this.tg("getMe", {}); bot = me.result?.username; if (!bot) return json({ error: "The Telegram bot isn't reachable." }, 503); this.set("bot", bot); }
     await this.ensureWebhook();
@@ -376,7 +420,7 @@ export class AlertHub extends DurableObject {
     if (bad) return json({ error: bad }, 400);
     email = String(email || "").trim().toLowerCase();
     if (!EMAIL.test(email)) return json({ error: "That email address doesn't look right." }, 400);
-    owner = isEvm(net) ? owner.toLowerCase() : owner;
+    owner = isEvm(net) || net in SUI_GQL || net in WATCH_TRON ? owner.toLowerCase() : owner; if (net in SUI_GQL) vault = String(vault || "").toLowerCase();
     const all = this.targets(net, owner, vault, also);
     const have = (t) => this.sql.exec("SELECT confirmed, created FROM emails WHERE email = ? AND net = ? AND owner = ?", email, t.net, t.owner).toArray()[0];
     const todo = all.filter((t) => !have(t)?.confirmed);
@@ -388,10 +432,10 @@ export class AlertHub extends DurableObject {
     // Every wallet in this request shares one moment, so one click confirms them all.
     const now = Date.now(), t = token();
     todo.forEach((x, i) => this.sql.exec("INSERT OR REPLACE INTO emails (email, net, owner, vault, token, confirmed, created, lang) VALUES (?, ?, ?, ?, ?, 0, ?, ?)", email, x.net, x.owner, x.vault || "", i ? token() : t, now, lang));
-    const fr = lang === "fr", what = todo.map((x) => `<b>${esc(short(x.owner))}</b> (${isCoSafe(x.net) ? NET_NAME[x.net] : isEvm(x.net) ? (fr ? "tous les réseaux Ethereum" : "every Ethereum network") : "Solana"})`).join(fr ? " et " : " and ");
+    const fr = lang === "fr", what = todo.map((x) => `<b>${esc(short(x.owner))}</b> (${isCoSafe(x.net) || x.net in SUI_GQL ? NET_NAME[x.net] : isEvm(x.net) ? (fr ? "tous les réseaux Ethereum" : "every Ethereum network") : "Solana"})`).join(fr ? " et " : " and ");
     const ok = await this.mail(email, fr ? "Confirmez vos alertes Ecrin" : "Confirm your Ecrin alerts", emailPage({
-      body: fr ? `Confirmez que vous voulez un courriel dès qu'il se passe quelque chose dans ${todo.length > 1 ? "les coffres" : "le coffre"} ${what} : retraits, dépôts et changements de règles.<br><br>Si vous n'avez rien demandé, ignorez ce courriel et rien ne sera envoyé.`
-        : `Confirm that you want an email the moment anything happens to ${todo.length > 1 ? "vaults" : "vault"} ${what}: withdrawals, deposits and rule changes.<br><br>If you didn't ask for this, ignore this email and nothing will be sent.`,
+      body: fr ? `Confirmez que vous voulez un courriel dès qu'il se passe quelque chose dans ${todo.length > 1 ? "les Safes" : "le Safe"} ${what} : retraits, dépôts et changements de règles.<br><br>Si vous n'avez rien demandé, ignorez ce courriel et rien ne sera envoyé.`
+        : `Confirm that you want an email the moment anything happens to ${todo.length > 1 ? "the Safes" : "the Safe"} ${what}: withdrawals, deposits and rule changes.<br><br>If you didn't ask for this, ignore this email and nothing will be sent.`,
       button: [fr ? "Confirmer les alertes" : "Confirm alerts", `${SITE}/api/alerts/confirm?t=${t}`], lang,
     }));
     return ok ? json({ ok: true, sent: true }) : json({ error: "We couldn't send the email. Try again in a minute." }, 502);
@@ -401,7 +445,7 @@ export class AlertHub extends DurableObject {
     const row = this.sql.exec("SELECT email, net, owner, lang, created FROM emails WHERE token = ?", t).toArray()[0];
     if (!row) return page("Link expired", "This confirmation link isn't valid anymore. Ask for alerts again from your vault in Ecrin.");
     this.sql.exec("UPDATE emails SET confirmed = 1 WHERE email = ? AND created = ?", row.email, row.created);
-    if (row.lang === "fr") return page("Les alertes par courriel sont activées", `Nous écrirons à <b>${esc(row.email)}</b> en moins d'une minute à chaque retrait, dépôt ou changement de règle sur le coffre <b>${esc(short(row.owner))}</b>. Chaque courriel a un lien pour se désabonner.`);
+    if (row.lang === "fr") return page("Les alertes par courriel sont activées", `Nous écrirons à <b>${esc(row.email)}</b> en moins d'une minute à chaque retrait, dépôt ou changement de règle sur le Safe <b>${esc(short(row.owner))}</b>. Chaque courriel a un lien pour se désabonner.`);
     return page("Email alerts are on", `We'll email <b>${esc(row.email)}</b> within a minute of any withdrawal, deposit or rule change on vault <b>${esc(short(row.owner))}</b>. Every email has an unsubscribe link.`);
   }
 
@@ -413,13 +457,13 @@ export class AlertHub extends DurableObject {
     const fr = who?.lang === "fr";
     if (request.method !== "POST") {
       if (!who) return page(fr ? "Déjà désabonné" : "Already unsubscribed", "Ecrin doesn't email this address anymore.");
-      return page(fr ? "Arrêter les alertes?" : "Stop email alerts?", `${fr ? `Ecrin n'écrira plus à <b>${esc(who.email)}</b>. Les retraits qui se préparent dans votre coffre ne vous seront plus signalés par courriel.` : `Ecrin will stop emailing <b>${esc(who.email)}</b>. Withdrawals getting ready in your vault won't reach you by email anymore.`}
+      return page(fr ? "Arrêter les alertes?" : "Stop email alerts?", `${fr ? `Ecrin n'écrira plus à <b>${esc(who.email)}</b>. Les retraits qui se préparent dans votre Safe ne vous seront plus signalés par courriel.` : `Ecrin will stop emailing <b>${esc(who.email)}</b>. Withdrawals getting ready in your vault won't reach you by email anymore.`}
         <form method="post" style="margin-top:20px"><button style="height:44px;padding:0 22px;border:0;border-radius:999px;background:#101114;color:#fff;font:600 15px inherit;cursor:pointer">${fr ? "Me désabonner" : "Unsubscribe"}</button></form>`);
     }
     // One link stops every alert to that address: emails cover a wallet on all its networks, so stop them all.
     const gone = who ? this.sql.exec("DELETE FROM emails WHERE email = ? RETURNING email", who.email).toArray().length : 0;
     if (!(request.headers.get("content-type") || "").includes("form") || (await request.clone().text()).includes("List-Unsubscribe")) return json({ ok: true });
-    return page(gone ? (fr ? "Vous êtes désabonné" : "You're unsubscribed") : fr ? "Déjà désabonné" : "Already unsubscribed", fr ? "Ecrin ne vous écrira plus. Vous pouvez réactiver les alertes depuis votre coffre en tout temps." : "Ecrin won't email you anymore. You can turn alerts back on from your vault any time.");
+    return page(gone ? (fr ? "Vous êtes désabonné" : "You're unsubscribed") : fr ? "Déjà désabonné" : "Already unsubscribed", fr ? "Ecrin ne vous écrira plus. Vous pouvez réactiver les alertes depuis votre Safe en tout temps." : "Ecrin won't email you anymore. You can turn alerts back on from your vault any time.");
   }
 
   // --- phone and browser notifications (Web Push). The signing keys are made here on first use and never leave.
@@ -496,7 +540,7 @@ export class AlertHub extends DurableObject {
     const t = token();
     this.sql.exec("INSERT OR REPLACE INTO waitlist (email, lang, token, confirmed, created) VALUES (?, ?, ?, 0, ?)", email, lang, t, Date.now());
     const ok = await this.mail(email, fr ? "Confirmez votre place sur la liste Ecrin Wallet" : "Confirm your spot on the Ecrin Wallet list", emailPage({
-      body: fr ? "Confirmez que vous voulez être averti quand Ecrin Wallet ouvre : le portefeuille où votre épargne est dans un coffre par défaut.<br><br>Si vous n'avez rien demandé, ignorez ce courriel."
+      body: fr ? "Confirmez que vous voulez être averti quand Ecrin Wallet ouvre : le portefeuille où votre épargne est dans un Safe par défaut.<br><br>Si vous n'avez rien demandé, ignorez ce courriel."
         : "Confirm that you want to hear when Ecrin Wallet opens: the wallet where your savings sit in a vault by default.<br><br>If you didn't ask for this, ignore this email.",
       button: [fr ? "Confirmer" : "Confirm", `${SITE}/api/waitlist/confirm?t=${t}`], lang,
     }));
@@ -572,16 +616,16 @@ export class AlertHub extends DurableObject {
       for (const t of [{ net: p.net, owner: p.owner, vault: p.vault }, ...extra].slice(0, 3))
         this.sql.exec("INSERT OR REPLACE INTO subs (chat, net, owner, vault, created, lang) VALUES (?, ?, ?, ?, ?, ?)", String(chat), t.net, t.owner, t.vault || "", Date.now(), p.lang || "en");
       this.sql.exec("UPDATE pending SET chat = ? WHERE code = ?", String(chat), arg);
-      await this.say(chat, pf ? `🛡 <b>Les alertes sont activées</b>\nEcrin vous écrira ici en moins d'une minute à chaque retrait, dépôt ou changement de règle sur le coffre <code>${esc(short(p.owner))}</code> (${NET_NAME[p.net]}).\n\nEnvoyez /list pour voir ce que vous suivez, /stop pour désactiver les alertes.`
-        : `🛡 <b>Alerts are on</b>\nEcrin will message you here within a minute of any withdrawal, deposit or rule change on vault <code>${esc(short(p.owner))}</code> (${NET_NAME[p.net]}).\n\nSend /list to see what you follow, /stop to turn alerts off.`, p.net, null, p.lang);
+      await this.say(chat, pf ? `<b>Les alertes sont activées</b>\nEcrin vous écrira ici en moins d'une minute à chaque retrait, dépôt ou changement de règle sur le Safe <code>${esc(short(p.owner))}</code> (${NET_NAME[p.net]}).\n\nEnvoyez /list pour voir ce que vous suivez, /stop pour désactiver les alertes.`
+        : `<b>Alerts are on</b>\nEcrin will message you here within a minute of any withdrawal, deposit or rule change on vault <code>${esc(short(p.owner))}</code> (${NET_NAME[p.net]}).\n\nSend /list to see what you follow, /stop to turn alerts off.`, p.net, null, p.lang);
     } else if (cmd === "/stop") {
       this.sql.exec("DELETE FROM subs WHERE chat = ?", String(chat));
       await this.say(chat, fr ? "Les alertes sont désactivées. Ouvrez Ecrin pour les réactiver en tout temps." : "Alerts are off. Open Ecrin to turn them on again any time.");
     } else if (cmd === "/list") {
       const rows = this.sql.exec("SELECT net, owner FROM subs WHERE chat = ?", String(chat)).toArray();
-      await this.say(chat, rows.length ? (fr ? "Vous suivez :\n" : "You follow:\n") + rows.map((r) => `• <code>${esc(short(r.owner))}</code> · ${NET_NAME[r.net]}`).join("\n") : fr ? "Vous ne suivez aucun coffre. Ouvrez Ecrin et touchez <b>Recevoir les alertes sur Telegram</b>." : "You don't follow any vault yet. Open Ecrin and tap <b>Get alerts on Telegram</b>.");
+      await this.say(chat, rows.length ? (fr ? "Vous suivez :\n" : "You follow:\n") + rows.map((r) => `• <code>${esc(short(r.owner))}</code> · ${NET_NAME[r.net]}`).join("\n") : fr ? "Vous ne suivez aucun Safe. Ouvrez Ecrin et touchez <b>Recevoir les alertes sur Telegram</b>." : "You don't follow any vault yet. Open Ecrin and tap <b>Get alerts on Telegram</b>.");
     } else {
-      await this.say(chat, fr ? "Ceci est le bot d'alertes Ecrin. Ouvrez Ecrin, allez dans votre coffre et touchez <b>Recevoir les alertes sur Telegram</b> pour le connecter.\n\n/list · ce que vous suivez\n/stop · désactiver les alertes"
+      await this.say(chat, fr ? "Ceci est le bot d'alertes Ecrin. Ouvrez Ecrin, allez dans votre Safe et touchez <b>Recevoir les alertes sur Telegram</b> pour le connecter.\n\n/list · ce que vous suivez\n/stop · désactiver les alertes"
         : "This is the Ecrin alert bot. Open Ecrin, go to your vault and tap <b>Get alerts on Telegram</b> to connect it.\n\n/list · what you follow\n/stop · turn alerts off");
     }
     return json({ ok: true });
@@ -593,14 +637,14 @@ export class AlertHub extends DurableObject {
     const fr = /^fr/i.test(lang || ""), x = /^https:\/\/(x|twitter)\.com\/\w+\/?$/.test(this.env.X_URL || "") ? this.env.X_URL : null;
     const store = "https://chromewebstore.google.com/detail/nmehcocofmbhkjgjhbhbnfmhcbjpcpbd";
     const noToken = fr
-      ? "⚠️ <b>Ecrin n'a pas de jeton.</b>\nIl n'y a ni adresse de contrat (CA), ni graphique, ni prévente, ni airdrop. Toute adresse de contrat qui circule au nom d'Ecrin est une arnaque : n'achetez rien et ne connectez pas votre portefeuille.\n\nNous ne vous écrirons jamais en privé pour vous demander de l'argent ou votre phrase de récupération."
-      : "⚠️ <b>Ecrin has no token.</b>\nThere is no contract address (CA), no chart, no presale and no airdrop. Any contract address shared in Ecrin's name is a scam: don't buy it and don't connect your wallet.\n\nWe will never DM you asking for money or your recovery phrase.";
+      ? "<b>Ecrin n'a pas de jeton.</b>\nIl n'y a ni adresse de contrat (CA), ni graphique, ni prévente, ni airdrop. Toute adresse de contrat qui circule au nom d'Ecrin est une arnaque : n'achetez rien et ne connectez pas votre portefeuille.\n\nNous ne vous écrirons jamais en privé pour vous demander de l'argent ou votre phrase de récupération."
+      : "<b>Ecrin has no token.</b>\nThere is no contract address (CA), no chart, no presale and no airdrop. Any contract address shared in Ecrin's name is a scam: don't buy it and don't connect your wallet.\n\nWe will never DM you asking for money or your recovery phrase.";
     const lines = {
       x: x ? `𝕏 ${x}` : null,
-      website: `🌐 ${SITE}`,
-      wallet: fr ? `🛡 Portefeuille Ecrin\n• Extension Chrome : ${store}\n• Sur téléphone : ${SITE}/wallet` : `🛡 Ecrin Wallet\n• Chrome extension: ${store}\n• On your phone: ${SITE}/wallet`,
-      app: fr ? `🔐 Application du coffre : ${SITE}/app` : `🔐 Safe app: ${SITE}/app`,
-      faucet: fr ? `🚰 SOL de test gratuits : ouvrez le portefeuille Ecrin (Testnet) et touchez <b>Obtenir des SOL de test</b>.\n${SITE}/wallet` : `🚰 Free test SOL: open Ecrin Wallet (Testnet) and tap <b>Get free test SOL</b>.\n${SITE}/wallet`,
+      website: `${SITE}`,
+      wallet: fr ? `Portefeuille Ecrin\n• Extension Chrome : ${store}\n• Sur téléphone : ${SITE}/wallet` : `Ecrin Wallet\n• Chrome extension: ${store}\n• On your phone: ${SITE}/wallet`,
+      app: fr ? `Application du Safe : ${SITE}/app` : `Safe app: ${SITE}/app`,
+      faucet: fr ? `SOL de test gratuits : ouvrez le portefeuille Ecrin (Testnet) et touchez <b>Obtenir des SOL de test</b>.\n${SITE}/wallet` : `Free test SOL: open Ecrin Wallet (Testnet) and tap <b>Get free test SOL</b>.\n${SITE}/wallet`,
     };
     const all = () => [fr ? "<b>Liens officiels Ecrin</b>" : "<b>Official Ecrin links</b>", lines.website, lines.x, lines.wallet, lines.app, "", fr ? "Ecrin n'a pas de jeton : /ca" : "Ecrin has no token: /ca"].filter((l) => l !== null).join("\n");
     switch (cmd) {
@@ -637,7 +681,9 @@ export class AlertHub extends DurableObject {
     const now = Math.floor(Date.now() / 1000);
     if (now % 300 < 60) await this.tickPrices().catch((e) => console.error("prices", e)); // every 5 minutes
     await this.tickSol(now).catch((e) => console.error("sol", e));
+    for (const net of Object.keys(SUI_GQL)) await this.tickSui(net, now).catch((e) => console.error(net, e));
     for (const net of Object.keys(WATCH_EVM)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
+    for (const net of Object.keys(WATCH_TRON)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
     for (const net of Object.keys(WATCH_EVM)) await this.tickEvmV2(net, now).catch((e) => console.error(net, "v2", e));
     await this.tickRelay(now).catch((e) => console.error("relay", e));
   }
@@ -687,9 +733,24 @@ export class AlertHub extends DurableObject {
     }
   }
 
+  /** Sui Safes someone follows: each one's state, compared with the last reading (one object read per Safe). */
+  async tickSui(net, now) {
+    const rows = [...this.sql.exec("SELECT DISTINCT owner, vault FROM subs WHERE net = ?", net).toArray(), ...this.sql.exec("SELECT DISTINCT owner, vault FROM emails WHERE net = ? AND confirmed = 1", net).toArray(), ...this.sql.exec("SELECT DISTINCT owner, vault FROM push_subs WHERE net = ?", net).toArray()];
+    const safes = [...new Map(rows.filter((r) => SUI_ADDR.test(r.vault || "")).map((r) => [r.vault.toLowerCase(), r.owner])).entries()];
+    for (let i = 0; i < safes.length; i += 8) {
+      await Promise.all(safes.slice(i, i + 8).map(async ([vault, owner]) => {
+        const r = await fetch(SUI_GQL[net], { method: "POST", signal: AbortSignal.timeout(10000), headers: { "content-type": "application/json" }, body: JSON.stringify({ query: "query($a:SuiAddress!){object(address:$a){asMoveObject{contents{json}}}}", variables: { a: vault } }) });
+        if (!r.ok) return; // unread this time: compared next minute, never counted as empty
+        const j = await r.json().catch(() => null); if (!j?.data) return;
+        await this.snapDiff(net, vault, vault, suiSnap(j.data.object?.asMoveObject?.contents?.json), now, null, owner);
+      }).map((p) => p.catch((e) => console.error(net, e))));
+    }
+  }
+
   /** Compares one snapshot with the last one stored under `key` and alerts everyone watching `vault`. */
-  async solDiff(key, vault, next, now, asset, owner) {
-    const row = this.sql.exec("SELECT data FROM snaps WHERE net = 'sol' AND k = ?", key).toArray()[0];
+  async solDiff(key, vault, next, now, asset, owner) { return this.snapDiff("sol", key, vault, next, now, asset, owner); }
+  async snapDiff(net, key, vault, next, now, asset, owner) {
+    const row = this.sql.exec("SELECT data FROM snaps WHERE net = ? AND k = ?", net, key).toArray()[0];
     if (row) {
       let prev = JSON.parse(row.data);
       // A token vault that just appeared: diff against an empty one, so its first deposit is reported.
@@ -697,10 +758,10 @@ export class AlertHub extends DurableObject {
       for (const ev of diffSol(prev, next)) {
         if (asset) ev.asset = asset;
         const who = next?.owner || prev?.owner || owner || vault;
-        await this.notify("sol", { col: "vault", val: vault }, (lang) => { const m = message(ev, { net: "sol", owner: who, now, lang }); return m && { text: m.text, links: alertLinks(ev, "sol", SITE, who, lang) }; });
+        await this.notify(net, { col: "vault", val: vault }, (lang) => { const m = message(ev, { net, owner: who, now, lang }); return m && { text: m.text, links: alertLinks(ev, net, SITE, who, lang) }; });
       }
     }
-    this.sql.exec("INSERT OR REPLACE INTO snaps (net, k, data) VALUES ('sol', ?, ?)", key, JSON.stringify(next));
+    this.sql.exec("INSERT OR REPLACE INTO snaps (net, k, data) VALUES (?, ?, ?)", net, key, JSON.stringify(next));
   }
 
   /**
@@ -748,7 +809,7 @@ export class AlertHub extends DurableObject {
 
   /** Reads new contract events on one Ethereum-style network for the owners someone watches. */
   async tickEvm(net, now) {
-    const E = WATCH_EVM[net];
+    const E = WATCH_EVM[net] || WATCH_TRON[net], tron = net in WATCH_TRON;
     if (!E?.address) return;
     const head = parseInt(await rpc(E.rpc, "eth_blockNumber", []), 16) - 2; // a couple of confirmations
     const ck = net === "eth" ? "eth_cursor" : `cursor_${net}`;
@@ -762,6 +823,9 @@ export class AlertHub extends DurableObject {
       for (const log of logs) {
         const d = decodeEvmLog(log, E.usdc);
         if (!d) continue;
+        if (d.event.asset?.token) d.event.asset = await tokenAsset(E.rpc, d.event.asset); // its real symbol and decimals
+        const shown = tron ? await toTronAddr(d.owner) : d.owner; // what the alert shows (Tron: T…)
+        if (tron && d.event.dest) d.event.dest = await toTronAddr(d.event.dest);
         const key = `wd:${d.owner}:${d.event.id}`;
         // Remember queued amounts so a cancel can say how much stayed (ids are unique across coins).
         if (d.event.type === "requested") this.sql.exec("INSERT OR REPLACE INTO snaps (net, k, data) VALUES (?, ?, ?)", net, key, JSON.stringify(d.event));
@@ -769,7 +833,7 @@ export class AlertHub extends DurableObject {
           const q = this.sql.exec("SELECT data FROM snaps WHERE net = ? AND k = ?", net, key).toArray()[0];
           if (q) { Object.assign(d.event, { amount: JSON.parse(q.data).amount }); this.sql.exec("DELETE FROM snaps WHERE net = ? AND k = ?", net, key); }
         }
-        await this.notify(net, { col: "owner", val: d.owner }, (lang) => { const m = message(d.event, { net, owner: d.owner, now, lang }); return m && { text: m.text, links: alertLinks(d.event, net, SITE, d.owner, lang) }; });
+        await this.notify(net, { col: "owner", val: d.owner }, (lang) => { const m = message(d.event, { net, owner: shown, now, lang }); return m && { text: m.text, links: alertLinks(d.event, net, SITE, d.owner, lang) }; });
       }
     }
     this.set(ck, to);

@@ -122,3 +122,60 @@ describe("app/evm.js token client", () => {
     expect((await tok.fetch(owner.address)).dailyLimit).to.equal(null);
   });
 });
+
+// Tokens with 18 decimals pass 2^53 base units at about 0.009 tokens: the client must keep exact amounts in `raw`.
+describe("app/evm.js token client, 18-decimal amounts", () => {
+  let owner, bank, client, tok, fee, ftok;
+  const AMT = 1234567890123456789012n; // 1234.567890123456789012 tokens
+  before(async () => {
+    const mod = await import(pathToFileURL(path.join(__dirname, "..", "..", "app", "evm.js")).href);
+    [owner, , bank] = await ethers.getSigners();
+    const vaultAddr = await (await (await ethers.getContractFactory("EcrinVault")).deploy(ethers.ZeroAddress, ethers.ZeroAddress, ethers.ZeroAddress, 0)).getAddress();
+    const T = await ethers.getContractFactory("TestToken");
+    const big = await T.deploy("BIG", 0); fee = await T.deploy("FEE", 100); // FEE keeps 1% of every transfer
+    await big.mint(owner.address, AMT * 2n); await fee.mint(owner.address, AMT);
+    client = mod.createEvmClient({ ethers, EVM: { chainId: 31337, address: vaultAddr }, readProvider: ethers.provider, getSigner: async () => owner });
+    tok = client.token(big.target); ftok = client.token(fee.target);
+    await client.ops.create({ kind: "gentle" });
+  });
+
+  it("deposits and reads back the exact amount", async () => {
+    await tok.ops.deposit(AMT);
+    const t = await tok.fetch(owner.address);
+    expect(t.raw.balance).to.equal(AMT);
+    expect(t.raw.available).to.equal(AMT);
+    expect(Number(t.raw.balance)).to.equal(Number(t.raw.balance + 1n)); // why `raw`: a plain number can't tell these apart
+  });
+
+  it("withdraws part, cancels, releases, then Max leaves no dust", async () => {
+    const part = 567890123456789012n;
+    await tok.ops.requestWithdrawal(client.key(bank.address), part);
+    let t = await tok.fetch(owner.address);
+    expect(t.withdrawals[0].raw).to.equal(part);
+    expect(t.raw.available).to.equal(AMT - part);
+    await tok.ops.cancelWithdrawal(t.withdrawals[0].id);
+    t = await tok.fetch(owner.address);
+    expect(t.raw.available).to.equal(AMT);
+    await tok.ops.requestWithdrawal(client.key(bank.address), part);
+    t = await tok.fetch(owner.address);
+    await time.increaseTo(t.withdrawals[0].readyAt);
+    await tok.ops.executeWithdrawal(owner.address, t.withdrawals[0].id);
+    t = await tok.fetch(owner.address);
+    expect(t.raw.balance).to.equal(AMT - part);
+    // Max: ask for exactly what can leave
+    await tok.ops.requestWithdrawal(client.key(bank.address), t.raw.available);
+    t = await tok.fetch(owner.address);
+    expect(t.raw.available).to.equal(0n);
+    await time.increaseTo(t.withdrawals[0].readyAt);
+    await tok.ops.executeWithdrawal(owner.address, t.withdrawals[0].id);
+    t = await tok.fetch(owner.address);
+    expect(t.raw.balance).to.equal(0n);
+  });
+
+  it("a fee-on-transfer token: the Safe records what it actually received", async () => {
+    await ftok.ops.deposit(AMT);
+    const t = await ftok.fetch(owner.address);
+    expect(t.raw.balance).to.equal(AMT - AMT / 100n);
+    expect(await fee.balanceOf(t.address.toBase58())).to.equal(t.raw.balance);
+  });
+});

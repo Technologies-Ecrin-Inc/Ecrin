@@ -148,6 +148,8 @@ function solEngine({ web3, acct, N, dev }) {
 
   async function run(...ixs) {
     const list = (await Promise.all(ixs.flat())).flat();
+    // No Safe program on this network (mainnet today): never build a Safe transaction against a stand-in program
+    if (!programId && list.some((i) => i.programId?.equals?.(client.programId))) throw new Error("The Safe isn't on this network yet. Nothing was sent.");
     // a Safe from before the program's last update may need a one-time repair first: same transaction, nothing to do
     if (programId && list.some((i) => i.programId?.equals?.(client.programId))) {
       const v = await client.fetchVault(me).catch(() => null); if (v?.needsRepair) list.unshift(await client.build.repairVault(me));
@@ -370,6 +372,11 @@ function solEngine({ web3, acct, N, dev }) {
 /** The wallet hears about every transaction it sends (for Speed up / Cancel and Activity). */
 let onPending = null;
 export const setPendingHook = (f) => { onPending = f; };
+/** Tokens (other than USDC) whose Safe side each EVM network reads with the Safe: tokens held in the wallet, tokens
+ *  remembered from deposits, and tokens found in the contract's TokenDeposited events. Set by the app. */
+const SAFE_TOKS = {};
+export const setSafeTokens = (net, addrs) => { SAFE_TOKS[net] = [...new Set((addrs || []).map((a) => String(a).toLowerCase()))]; };
+const TOK_INFO = {}; // address (lowercase) → { sym, dec }, read once from the token
 
 function evmEngine({ ethers, acct, N, dev }) {
   const E = { ...N.E, ...(dev.evm?.[N.key] || {}) };
@@ -406,6 +413,28 @@ function evmEngine({ ethers, acct, N, dev }) {
   };
   let vt = client && E.usdc ? client.token(E.usdc) : null;
   const use = (c) => { client = c; vt = c && E.usdc ? c.token(E.usdc) : null; picked = true; };
+  /** "tok:0x…" (any token in the Safe) → its address, or null. */
+  const tokOf = (asset) => (typeof asset === "string" && asset.startsWith("tok:") ? ethers.getAddress(asset.slice(4)) : null);
+  const tokSide = (asset) => client.token(tokOf(asset));
+  async function tokInfo(a) {
+    const k = a.toLowerCase(); if (TOK_INFO[k]) return TOK_INFO[k];
+    const c = new ethers.Contract(a, ["function symbol() view returns (string)", "function decimals() view returns (uint8)"], provider);
+    const [sym, dec] = await Promise.all([c.symbol().catch(() => "?"), c.decimals().catch(() => 18)]); // never hide a token for a missing decimals()
+    return (TOK_INFO[k] = { sym: String(sym).replace(/[^\p{L}\p{N}._-]/gu, "").slice(0, 12) || "?", dec: Number(dec) });
+  }
+  /** Each listed token's side of this Safe, kept when it holds something or has something waiting. */
+  async function safeToks() {
+    const usdcL = E.usdc?.toLowerCase(), list = (SAFE_TOKS[N.key] || []).filter((a) => a !== usdcL).slice(0, 40);
+    const out = {};
+    await Promise.all(list.map(async (a) => {
+      try {
+        const addr = ethers.getAddress(a), t = await client.token(addr).fetch(wallet.address);
+        if (!t || (t.raw.balance === 0n && !t.withdrawals.length && !t.changes.length)) return;
+        out[a] = { ...t, addr, ...(await tokInfo(addr)) };
+      } catch (_) {}
+    }));
+    return out;
+  }
   /**
    * The fee you offer, MetaMask style: the tip is what changes with Slow / Normal / Fast; the ceiling (max fee) always
    * covers the network's base fee doubling, so even a Slow send doesn't get stuck. `expect` is the per-gas price you
@@ -458,7 +487,7 @@ function evmEngine({ ethers, acct, N, dev }) {
     explain: (e) => explainEvmError(e, client?.iface), hasVaults: !!client, tokens: N.tokens,
     async balances() {
       const [w, u] = await Promise.all([provider.getBalance(wallet.address), (usdc ? usdc.balanceOf(wallet.address).catch(() => 0n) : 0n)]);
-      return { native: Number(w / GWEI), usdc: Number(u) };
+      return { native: Number(w / GWEI), usdc: Number(u), usdcRaw: BigInt(u) }; // usdcRaw: exact, for Max and checks
     },
     async vault() {
       if (!client) return null;
@@ -467,7 +496,8 @@ function evmEngine({ ethers, acct, N, dev }) {
       const [v, u, roles] = await Promise.all([client.fetchVault(wallet.address), N.tokens && vt ? vt.fetch(wallet.address).catch(() => null) : null,
         client.roles ? client.roles.fetch(wallet.address).catch(() => null) : null]);
       if (!v) return null;
-      return { main: v, usdc: u, roles, v2: !!client.roles, v2avail: !!c2 && client === c1 };
+      const toks = N.tokens ? await safeToks() : {};
+      return { main: v, usdc: u, toks, roles, v2: !!client.roles, v2avail: !!c2 && client === c1 };
     },
     /** Safe v2's roles, on a network whose Safe is on v2: the watcher's and heir's actions, and the rescue. */
     get roles() { return client?.roles || null; },
@@ -511,12 +541,19 @@ function evmEngine({ ethers, acct, N, dev }) {
      */
     async bridgeSend({ tx, approval, fromToken, fromAmount }) {
       const ZERO = "0x0000000000000000000000000000000000000000", want = BigInt(fromAmount), to = ethers.getAddress(tx.to), value = BigInt(tx.value || 0);
+      let approved = false;
       if (fromToken === ZERO) { if (value !== want) throw new Error("This bridge would send a different amount than you chose. Ecrin refused it."); }
       else {
         if (value !== 0n) throw new Error("This bridge asks for more coins on top of your token. Ecrin refused it.");
         if (!approval || ethers.getAddress(approval) !== to) throw new Error("This bridge asks to approve a different contract. Ecrin refused it.");
         const erc = new ethers.Contract(fromToken, ["function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)"], wallet);
-        if ((await erc.allowance(wallet.address, to)) < want) { const a = await erc.approve(to, want); const r = await a.wait(); if (!r || r.status !== 1) throw new Error("The approval failed on-chain."); }
+        if ((await erc.allowance(wallet.address, to)) < want) {
+          const a = await erc.approve(to, want); const r = await a.wait(); if (!r || r.status !== 1) throw new Error("The approval failed on-chain.");
+          approved = true;
+          // The network's servers don't all see a new approval at the same moment: wait until the one we ask does,
+          // or the swap's check right after fails as if there were no approval.
+          for (let i = 0; i < 15 && (await erc.allowance(wallet.address, to).catch(() => 0n)) < want; i++) await new Promise((res) => setTimeout(res, 1000));
+        }
       }
       // The network only accepts it if you hold the amount plus the most the fee could cost (gas limit × max fee), so
       // check that here and say it plainly in the right coin, instead of the node's "insufficient funds".
@@ -526,13 +563,26 @@ function evmEngine({ ethers, acct, N, dev }) {
         const f = (x) => Number(ethers.formatEther(x)).toLocaleString("en-US", { maximumSignificantDigits: 3 });
         throw new Error(`Not enough ${E.unit} on ${E.name} for the network fee: it can take up to ${f(gasLimit * maxFee)} ${E.unit} on top of what you swap, and you have ${f(bal)} ${E.unit}. ${value ? "Lower the amount, or tap Max: it keeps the fee aside." : `Add a little ${E.unit} to this Wallet first.`}`);
       }
-      const t = await wallet.sendTransaction({ to, data: tx.data, value, ...(gasLimit ? { gasLimit } : {}) });
+      let t;
+      try { t = await wallet.sendTransaction({ to, data: tx.data, value, ...(gasLimit ? { gasLimit } : {}) }); }
+      catch (e) {
+        // The swap failed its check before it was sent (a stale quote, or an approval not seen yet): say so plainly,
+        // and say when an approval already went through, so "nothing was sent" is never half true.
+        if (/CALL_EXCEPTION|missing revert data|execution reverted|UNPREDICTABLE_GAS_LIMIT|cannot estimate gas/i.test(String(e?.code || "") + " " + String(e?.shortMessage || e?.message || e))) {
+          const why = new Error(approved ? "Your approval went through, but the swap couldn't be prepared, so nothing was swapped. Try again: the approval is already done." : "The swap couldn't be prepared, so nothing was swapped. Get a new quote and try again.");
+          why.cause = e; throw why;
+        }
+        throw e;
+      }
       emitSent(t.hash); return t.hash;
     },
     /** Slow, normal or fast: the network fee you offer (normal = the network's own suggestion). */
     async send(asset, to, amount, opts = {}) {
       const ov = await feeFor(opts.speed);
       if (asset === "native") return done(await wallet.sendTransaction({ to: ethers.getAddress(to), value: BigInt(amount) * GWEI, ...ov }));
+      // Any other token sends itself, never USDC in its place.
+      if (tokOf(asset)) return done(await new ethers.Contract(tokOf(asset), ["function transfer(address,uint256) returns (bool)"], wallet).transfer(ethers.getAddress(to), BigInt(amount), ov));
+      if (asset !== "usdc" || !usdc) throw new Error("This coin can't be sent from here. Nothing was sent.");
       return done(await usdc.transfer(ethers.getAddress(to), BigInt(amount), ov));
     },
     /** ERC-20 tokens you added by address (Ethereum has no standard way to list every token an address holds). */
@@ -568,11 +618,27 @@ function evmEngine({ ethers, acct, N, dev }) {
       unstake: (item) => client.staking.ops.unstake(item.wst),
       async reclaim(item, to = "safe") { const h = await client.staking.ops.claim(wallet.address, item.id); return to === "wallet" ? client.ops.requestWithdrawal(wallet.address, item.amount) : h; },
     } : null,
-    createVault: (kind) => client.ops.create({ kind }),
-    protect: (asset, amount) => (asset === "native" ? client.ops.deposit(amount) : vt.ops.deposit(amount)),
-    request: (asset, dest, amount) => (asset === "native" ? client.ops.requestWithdrawal(dest, amount) : vt.ops.requestWithdrawal(dest, amount)),
-    cancel: (asset, id) => (asset === "native" ? client.ops.cancelWithdrawal(id) : vt.ops.cancelWithdrawal(id)),
-    execute: (asset, id) => (asset === "native" ? client.ops.executeWithdrawal(wallet.address, id) : vt.ops.executeWithdrawal(wallet.address, id)),
+    // A new Safe starts with "Trusted sends also wait" on, where the contract has it (Safe v2): stricter, so it applies at once.
+    async createVault(kind) { const r = await client.ops.create({ kind }); if (client.roles) await client.ops.proposeChange({ kind: "SetTrustedWaits", value: 1 }).catch((e) => console.warn("trusted waits", e)); return r; },
+    protect: (asset, amount) => (asset === "native" ? client.ops.deposit(amount) : tokOf(asset) ? tokSide(asset).ops.deposit(amount) : vt.ops.deposit(amount)),
+    request: (asset, dest, amount) => (asset === "native" ? client.ops.requestWithdrawal(dest, amount) : tokOf(asset) ? tokSide(asset).ops.requestWithdrawal(dest, amount) : vt.ops.requestWithdrawal(dest, amount)),
+    cancel: (asset, id) => (asset === "native" ? client.ops.cancelWithdrawal(id) : tokOf(asset) ? tokSide(asset).ops.cancelWithdrawal(id) : vt.ops.cancelWithdrawal(id)),
+    execute: (asset, id) => (asset === "native" ? client.ops.executeWithdrawal(wallet.address, id) : tokOf(asset) ? tokSide(asset).ops.executeWithdrawal(wallet.address, id) : vt.ops.executeWithdrawal(wallet.address, id)),
+    /** How much of a token ("tok:0x…") the Wallet holds, exactly. */
+    tokWallet: (asset) => tokSide(asset).walletRaw(wallet.address),
+    /** Finding tokens already in this Safe (a new device, a re-import): reads the contract's TokenDeposited events for
+     *  this wallet, a slice at a time from `from` (the deployment block at first). Returns what it found and where to go on. */
+    async scanSafeToks(from) {
+      if (!client || !N.tokens) return { found: [], next: null, done: true };
+      const latest = await client.latestBlock(), start = Math.max(Number(from ?? E.fromBlock ?? 0), Number(E.fromBlock || 0));
+      let step = 50_000, found = [], at = start;
+      for (let calls = 0; calls < 12 && at <= latest; calls++) {
+        const to = Math.min(latest, at + step - 1);
+        try { found.push(...(await client.depositedTokens(wallet.address, at, to))); at = to + 1; }
+        catch (_) { if (step <= 1000) break; step = Math.floor(step / 5); calls--; }
+      }
+      return { found: [...new Set(found)], next: at, done: at > latest };
+    },
     chainTime: () => client.chainTime(),
     propose: (c) => client.ops.proposeChange(c),
     cancelChange: (id) => client.ops.cancelChange(id),

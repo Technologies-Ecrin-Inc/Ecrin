@@ -16,6 +16,8 @@ struct SafeWithdrawalAttributes: ActivityAttributes {
         var readyAt: Date         // when it can be released
         var count: Int            // withdrawals waiting (the banner shows the earliest)
         var link: String          // ecrin://cancel?... for the one shown
+        var nextAmount: String? = nil  // the next withdrawal waiting, when there are two or more
+        var nextReadyAt: Date? = nil
     }
     var lang: String              // "en" or "fr"
     var beta: Bool                // "Public beta" only outside the App Store build
@@ -108,6 +110,14 @@ struct LockView: View {
             HStack(alignment: .bottom, spacing: 12) { Details(a: a, s: s, ink: ink, mut: mut); Spacer(minLength: 8); CancelButton(a: a, s: s, ink: ink) }.padding(.top, 6)
             Track(s: s, scheme: scheme).padding(.top, 14)
             HStack { Caps(text: ready(s) ? (fr(a) ? "Prêt · libérer dans Ecrin" : "Ready · release in Ecrin") : (fr(a) ? "Part dans" : "Leaves in"), color: ready(s) ? C.ready(scheme) : mut); Spacer(); if !ready(s) { Clock(a: a, s: s, scheme: scheme) } }.padding(.top, 10)
+            // Two or more waiting: the next one too, with its own countdown (tap opens the Safe with all of them).
+            if let na = s.nextAmount, let nr = s.nextReadyAt {
+                HStack(spacing: 8) {
+                    Caps(text: fr(a) ? "Ensuite" : "Then", color: mut); Text(na).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink).lineLimit(1); Spacer()
+                    if nr > Date() { Text(timerInterval: Date()...nr, countsDown: true, showsHours: true).font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(mut) }
+                    else { Caps(text: fr(a) ? "Prêt" : "Ready", color: C.ready(scheme)) }
+                }.padding(.top, 10)
+            }
         }.padding(.horizontal, 18).padding(.vertical, 16)
         .background(LinearGradient(colors: [C.ecrin1, C.ecrin2], startPoint: .topLeading, endPoint: .bottomTrailing))
     }

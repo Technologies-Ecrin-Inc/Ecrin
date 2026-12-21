@@ -53,6 +53,10 @@ jobs:
           cache: npm
           cache-dependency-path: evm/package-lock.json
       - run: npm ci
+      - name: The repository's own packages (the relay tests import worker code)
+        if: env.MODE == 'deploy'
+        working-directory: .
+        run: npm ci --ignore-scripts
       - name: Test before deploying
         if: env.MODE == 'deploy'
         run: npx hardhat test

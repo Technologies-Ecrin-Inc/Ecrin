@@ -1,6 +1,6 @@
 // Tests for worker/alerts.js. Run from evm/ (it borrows ethers from there): node ../worker/alerts.test.mjs
 import { createRequire } from "node:module";
-import { decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES, alertLink, alertLinks, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, diffSol, decodeEvmLog, message, base58, coin, ownerTopic, onCurve, unbase58, tokenAmount, USDC } from "./alerts.js";
+import { decodeV2Log, v2Recipients, messageV2, decodeRoles, GET_ROLES, alertLink, alertLinks, decodeSolVault, decodeSolTokenVault, emptyTokenSnap, diffSol, decodeEvmLog, message, base58, coin, ownerTopic, onCurve, unbase58, tokenAmount, USDC, NETS, suiSnap, WALLET_NETS } from "./alerts.js";
 
 const require = createRequire(new URL("../evm/package.json", import.meta.url));
 const { ethers } = require("ethers");
@@ -159,7 +159,7 @@ test("alert buttons go straight to the item to cancel", () => {
   eq(alertLink({ type: "changeQueued", id: 3 }, "eth").label, "Cancel it");
   ok(alertLink({ type: "requested", id: 1 }, "eth", undefined, OWNER).url.endsWith("&owner=" + OWNER));
   const both = alertLinks({ type: "requested", id: 1 }, "sol", undefined, "abc");
-  eq(both.map((l) => l.label), ["Cancel it", "Freeze vault"]); eq(both[1].url, "https://ecrinprotocol.app/app?net=sol&tab=vault&act=freeze&owner=abc");
+  eq(both.map((l) => l.label), ["Cancel it", "Freeze Safe"]); eq(both[1].url, "https://ecrinprotocol.app/app?net=sol&tab=vault&act=freeze&owner=abc");
   eq(alertLinks({ type: "deposit", amount: "1" }, "sol").length, 1);
   eq(alertLink({ type: "deposit", amount: "1" }, "sol"), { label: "Open Ecrin", url: "https://ecrinprotocol.app/app?net=sol&tab=vault" });
   eq(alertLink({ type: "requested", id: 4, asset: { unit: "tokens (0x33…3333)", decimals: 18 } }, "eth").label, "Open Ecrin");
@@ -171,7 +171,7 @@ test("countdowns never read 60 minutes", () => {
 test("alerts speak French to French subscribers", () => {
   const m = message({ type: "requested", id: 3, amount: "25500000", dest: base58(key(4)), readyAt: "1900003600", asset: USDC }, { net: "sol", owner: base58(key(1)), now: 1_900_000_000, lang: "fr" });
   ok(m.text.includes("Retrait demandé") && m.text.includes("25,5 USDC") && m.text.includes("dans 1 h") && m.text.includes("Pas vous?"), m.text);
-  eq(alertLinks({ type: "requested", id: 3 }, "sol", undefined, "o", "fr").map((l) => l.label), ["Annuler", "Geler le coffre"]);
+  eq(alertLinks({ type: "requested", id: 3 }, "sol", undefined, "o", "fr").map((l) => l.label), ["Annuler", "Geler le Safe"]);
   ok(message({ type: "changed", kind: "SetWithdrawDelay", value: "259200" }, { net: "eth", owner: OWNER, lang: "fr" }).text.includes("Les retraits attendent 3 jours"));
 });
 
@@ -234,5 +234,56 @@ test("alerts speak French to French subscribers", () => {
     ok(/now yours/.test(messageV2(d.event, { net: "eth", owner: O, role: "newOwner" }).text));
   });
 }
+
+// ---- Dec 18: professional wording, every network named, any token linked
+test("no alert carries an emoji or the word vault, in English and French, on every network", () => {
+  const EMO = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u2190-\u21FF\u231A-\u23FF\uFE0F]/u;
+  const ev = [{ type: "requested", id: 1, amount: "1000000000000000000", dest: "0x" + "1".repeat(40), readyAt: 2_000_000_000 }, { type: "cancelled", amount: "1" }, { type: "sent", amount: "1", dest: "0x" + "2".repeat(40) },
+    { type: "sentAny", amount: "1", dest: "0x" + "2".repeat(40) }, { type: "sentTrusted", amount: "1" }, { type: "deposit", amount: "1" }, { type: "changeQueued", id: 2, kind: "SetWithdrawDelay", value: "86400", readyAt: 2_000_000_000 },
+    { type: "changed", kind: "SetDailyLimit", value: null }, { type: "changeCancelled", kind: "AddTrusted", value: "0x" + "3".repeat(40) }, { type: "created" }];
+  for (const net of Object.keys(NETS)) for (const lang of ["en", "fr"]) for (const e of ev) {
+    const m = message(e, { net, owner: "0x" + "4".repeat(40), now: 1_999_000_000, lang }); if (!m) continue;
+    ok(!EMO.test(m.text), `${net} ${lang} ${e.type}: ${m.text}`); ok(!/\bvault\b|\bcoffre\b/i.test(m.text.replace(/<code>.*?<\/code>/g, "")), `${net} ${lang} ${e.type}: ${m.text}`);
+  }
+});
+test("HyperEVM alerts name HyperEVM and count HYPE", () => {
+  const m = message({ type: "deposit", amount: "1500000000000000000" }, { net: "hypem", owner: "0x" + "4".repeat(40) });
+  ok(/HyperEVM/.test(m.text) && /1\.5 HYPE/.test(m.text) && !/Sepolia/.test(m.text), m.text);
+});
+test("a token withdrawal's Cancel goes to that token", () => {
+  const t = "0x" + "A".repeat(40);
+  eq(alertLink({ type: "requested", id: 5, asset: { unit: "LINK", decimals: 18, token: t } }, "arbm").url, `https://ecrinprotocol.app/app?net=arbm&tab=vault&act=cancel-w&id=5&asset=tok:${t.toLowerCase()}`);
+});
+
+// ---- Sui Safes: read as objects, compared like Solana's
+test("a Sui Safe's state turns into the alerts a person needs", () => {
+  const base = { id: "0x835f", owner: "0xffb3", balance: "40000000", policy: { withdraw_delay: "86400", rule_delay: "259200", daily_limit: null, locked_until: null, guardian: null }, trusted: [], withdrawals: [], changes: [], next_id: "2" };
+  const a = suiSnap(base);
+  eq([a.balance, a.withdrawDelay, a.dailyLimit, a.withdrawals.length], ["40000000", "86400", null, 0]);
+  const w = suiSnap({ ...base, withdrawals: [{ id: "2", amount: "15000000", dest: "0xabcd", ready_at: "2000000000" }], changes: [{ id: "3", change: { "@variant": "SetDailyLimit", pos0: { vec: ["5000000"] } }, ready_at: "2000100000" }] });
+  const ev = diffSol(a, w);
+  eq(ev.map((e) => e.type), ["requested", "changeQueued"]);
+  const m = message(ev[0], { net: "suim", owner: "0xffb3", now: 1_999_000_000 });
+  ok(/Sui/.test(m.text) && /0\.015 SUI/.test(m.text) && m.urgent, m.text);
+  ok(!/vault|coffre|[\u{1F300}-\u{1FAFF}]/u.test(m.text.replace(/<code>.*?<\/code>/g, "")), m.text);
+  eq(ev[1].kind, "SetDailyLimit"); eq(ev[1].value, "5000000");
+  const link = alertLink(ev[0], "suim", "https://ecrinprotocol.app", "0xffb3");
+  eq(link.url, "https://ecrinprotocol.app/wallet/?net=suim&go=vault&act=cancel-w&id=2&asset=native&owner=0xffb3");
+  eq(alertLinks(ev[0], "suim", undefined, "0xffb3").length, 1); // no freeze button on Sui
+  eq(diffSol(w, suiSnap({ ...base })).map((e) => e.type), ["cancelled", "changeCancelled"]);
+  eq(diffSol(w, suiSnap({ ...base, balance: "25000000", changes: w.changes })).map((e) => e.type), ["sent"]);
+  eq(diffSol(a, suiSnap({ ...base, balance: "90000000" })).map((e) => [e.type, e.amount]), [["deposit", "50000000"]]);
+  eq(diffSol(a, suiSnap({ ...base, policy: { ...base.policy, withdraw_delay: "259200" } })).map((e) => [e.type, e.kind]), [["changed", "SetWithdrawDelay"]]);
+  ok(WALLET_NETS.has("sui") && !WALLET_NETS.has("eth"));
+});
+
+test("Tron and Sui alerts never mention a Freeze button they don't have", () => {
+  for (const net of ["tron", "suim"]) for (const lang of ["en", "fr"]) {
+    const m = message({ type: "requested", id: 1, amount: "300000", dest: "TTVBBr3iQQmrRkej93rTaPx1gWFWXnB24G", readyAt: 2_000_000_000 }, { net, owner: "TTVB", now: 1_999_000_000, lang });
+    ok(!/Freeze|Geler/.test(m.text), m.text);
+  }
+  ok(/0\.3 TRX/.test(message({ type: "deposit", amount: "300000" }, { net: "tron", owner: "T" }).text));
+  ok(/Freeze Safe/.test(message({ type: "requested", id: 1, amount: "1", dest: "0x" + "1".repeat(40), readyAt: 2_000_000_000 }, { net: "eth", owner: "0x1", now: 1_999_000_000 }).text));
+});
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

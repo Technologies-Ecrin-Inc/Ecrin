@@ -86,4 +86,19 @@ describe("app/evm.js client on Safe v2", () => {
     const v = await me.fetchVault(fresh);
     expect(v.balance).to.equal(1e9);
   });
+  it("reads the strict options and commitments, and sets them the way the wallet does", async () => {
+    const [, , , , other] = await ethers.getSigners(), EVM = { chainId: 31337, address: await me.roles.contract, v2: true };
+    const me2 = mod.createEvmClient({ ethers, EVM, readProvider: ethers.provider, getSigner: async () => other });
+    await me2.ops.create({ kind: "gentle" });
+    const who = other.address, meX = me2;
+    expect((await meX.fetchVault(who)).strict).to.deep.equal({ trustedWaits: false, noExit: false });
+    await meX.ops.proposeChange({ kind: "SetTrustedWaits", value: 1 }); // what opening a Safe now does: stricter, so at once
+    expect((await meX.fetchVault(who)).strict.trustedWaits).to.equal(true);
+    expect((await meX.roles.fetch(who)).commits).to.equal(0);
+    await meX.ops.proposeChange({ kind: "SetCommit", value: 2 | 16 });
+    expect((await meX.roles.fetch(who)).commits).to.equal(18);
+    let err; try { await meX.ops.proposeChange({ kind: "SetWithdrawDelay", value: 3600 }); } catch (e) { err = e; }
+    expect(String(err?.message || err)).to.match(/Committed/);
+    expect(mod.explainEvmError(err, new ethers.Interface([...mod.ABI, ...mod.ABI_V2])).message).to.match(/commitment on this Safe/i);
+  });
 });

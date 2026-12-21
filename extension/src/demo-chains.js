@@ -29,6 +29,10 @@ export function engine({ acct, net }) {
     N, address, explain: (e) => ({ message: e.message }),
     isAddress: (s) => { if (N.fam === "btc") return btcIsAddress(s, N); if (N.fam === "xrp") return !!xrpParse(s); if (N.fam === "tron") return !!fromTron(s); if (N.fam === "sui") return !!normAddr(s); try { if (sol) new web3.PublicKey(String(s).trim()); else ethers.getAddress(String(s).trim()); return true; } catch (_) { return false; } },
     balances: async () => ({ native: B.native, usdc: B.usdc }),
+    // Test switch only (localStorage "ecrin-demo-tokens"): a couple of held tokens on Arbitrum, to check the token page.
+    ...(net === "arbm" && globalThis.localStorage?.getItem("ecrin-demo-tokens") ? { listTokens: async () => [
+      { mint: "0x912CE59144191C1204E64559FE8253a0e49E6548", symbol: "ARB", name: "Arbitrum", dec: 18, raw: "1013327000000000000" },
+      { mint: "0xf97f4df75117a78c1A5a0DBb814Af92458539FB4", symbol: "LINK", name: "Chainlink", dec: 18, raw: "12500000000000000000" }] } : {}),
     vault: async () => view(),
     reserve: (a) => (a === "native" ? (sol ? 10_000 : 30_000) : 0),
     feeText: () => (sol ? "≈ 0.000005 SOL" : `a little ${N.unit} for the network`) + " · demo",
@@ -81,3 +85,4 @@ export function engine({ acct, net }) {
 
 /** The demo sends nothing real: nothing to follow. */
 export const setPendingHook = () => {};
+export const setSafeTokens = () => {}; // the demo has no token Safes

@@ -461,7 +461,10 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
       safeId = null; if (await findSafe()) throw new Error(SAFE_ERRORS[14]);
       const [wd, rd] = SUI_PRESETS[kind] || SUI_PRESETS.strong;
       const r = await safeRun("create", [{ obj: await sharedRef(normAddr(SAFE.registry)) }, { pure: u64(wd) }, { pure: u64(rd) }, { pure: optU64(null) }, { pure: optU64(until) }, { pure: optAddr(guardian) }, { clock: true }]);
-      safeId = null; await findSafe().catch(() => {}); return r;
+      safeId = null; await findSafe().catch(() => {});
+      // A new Safe starts with "Trusted sends also wait" on, where the package has the strict options: stricter, so at once.
+      if (safeStrict) await propose({ kind: "SetTrustedWaits", value: true }).catch((e) => console.warn("trusted waits", e));
+      return r;
     },
     async protect(asset, amount) { if (asset !== "native") throw new Error("On Sui, the Safe holds SUI for now."); return safeRun("deposit", [await safeObj(), { deposit: BigInt(Math.round(amount)) }], BigInt(Math.round(amount))); },
     async request(asset, dest, amount) { if (!fullSuiAddr(dest)) throw new Error("That isn't a full Sui address (64 characters after 0x)."); if (asset !== "native") throw new Error("On Sui, the Safe holds SUI for now."); return safeRun("request_withdrawal", [await safeObj(), { pure: addr(String(dest)) }, { pure: u64(BigInt(Math.round(amount))) }, { clock: true }]); },

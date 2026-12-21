@@ -254,7 +254,7 @@ const FR = {
   // permissions & tokens
   "Permissions": "Autorisations", "Token permissions": "Autorisations des jetons", "Revoke": "Révoquer", "Checking every network…": "Vérification de tous les réseaux…",
   "Nobody can move your tokens without asking you first.": "Personne ne peut déplacer vos jetons sans vous demander.",
-  "Collectible": "Objet de collection", "Token": "Jeton", "No market price on test networks": "Pas de prix sur les réseaux de test",
+  "Collectible": "Objet de collection", "Token": "Jeton", "No market price on test networks": "Pas de prix sur les réseaux de test", "No price yet": "Pas encore de prix",
   "Buy crypto with a card": "Acheter des cryptos par carte",
   "Safe → Staked": "Safe → Staké", "Ready to collect": "Prêt à récupérer", "Starting": "Démarrage", "Back in your Safe from staking": "Revenu du staking au Safe", "Staked → Safe": "Staké → Safe", "Staked → Safe → Wallet": "Staké → Safe → Wallet", "Unstaking": "Retrait en cours",
   "Earning now through Lido. It stays in your Safe.": "Rapporte dès maintenant via Lido. Il reste dans votre Safe.",
@@ -331,6 +331,8 @@ const FR = {
   "Switch to the network of this sale first (Settings → Networks).": "Passez d'abord au réseau de cette vente (Réglages → Réseaux).",
 };
 // Phrases with numbers or names: [pattern, replacement].
+// "0 adresse(s)" reads like a form: say it the way a person would.
+const frTrusted = (n) => (n === "0" ? "aucune adresse de confiance" : n === "1" ? "1 adresse de confiance" : `${n} adresses de confiance`);
 const FR_RE = [
   [/^Sell (.+) for cash$/, "Vendre du $1 contre de l'argent"], [/^Send (.+) to MoonPay$/, "Envoyer $1 à MoonPay"], [/^Your (.+) purchase$/, "Votre achat de $1"],
   [/^(.+) is on its way$/, "$1 est en route"], [/^To finish your sale, send (.+) to MoonPay$/, "Pour terminer votre vente, envoyez $1 à MoonPay"], [/^Your (.+) has arrived$/, "Vos $1 sont arrivés"],
@@ -786,8 +788,8 @@ Object.assign(FR, {
 FR_RE.push(
   [/^(\d+) withdrawals pending$/, "$1 retraits en attente"], [/^(\d+) ready to release$/, "$1 prêts à libérer"],
   [/^Frozen until (.+)$/, "Gelé jusqu'à $1"], [/^Frozen · (.+)$/, "Gelé · $1"], [/^Frozen on (.+)$/, "Gelé sur $1"], [/^(.+) frozen$/, "$1 gelé"], [/^All (\d+) networks frozen$/, "Les $1 réseaux sont gelés"],
-  [/^(\d+) day delay · (\d+) trusted address(es)?$/, "Délai de $1 jour · $2 adresse(s) de confiance"], [/^(\d+) days delay · (\d+) trusted address(es)?$/, "Délai de $1 jours · $2 adresse(s) de confiance"],
-  [/^(\d+) h delay · (\d+) trusted address(es)?$/, "Délai de $1 h · $2 adresse(s) de confiance"],
+  [/^(\d+) days? delay · (\d+) trusted address(es)?$/, (_, d, n) => `Délai de ${d} jour${d === "1" ? "" : "s"} · ${frTrusted(n)}`],
+  [/^(\d+) h delay · (\d+) trusted address(es)?$/, (_, d, n) => `Délai de ${d} h · ${frTrusted(n)}`],
   [/^Ready (.+)$/, "Prêt $1"], [/^To (.+)$/, "Vers $1"], [/^(.+) slow to answer: showing the last known amounts\.$/, "$1 répond lentement : derniers montants connus affichés."],
 );
 Object.assign(FR, { "Protect on another network": "Protéger sur un autre réseau", "Move a Safe here with your rescue key": "Déplacez un Safe ici avec votre clé de secours" });
@@ -807,3 +809,149 @@ FR_RE.push([/^(\d+) withdrawals$/, "$1 retraits"]);
 Object.assign(FR, { "All protected": "Tout est protégé" });
 FR_RE.push([/^Next one leaves (.+)$/, "Prochain départ $1"]);
 Object.assign(FR, { "Your Safe on all networks": "Votre Safe sur tous les réseaux" });
+Object.assign(FR, { "Choose a coin": "Choisir une crypto", "The Safe isn't on this network yet. Nothing was sent.": "Le Safe n'est pas encore sur ce réseau. Rien n'a été envoyé.", "The Safe isn't available on this network yet.": "Le Safe n'est pas encore disponible sur ce réseau." });
+FR_RE.push([/^The Safe isn't on (.+) yet\. Nothing was sent\.$/, "Le Safe n'est pas encore sur $1. Rien n'a été envoyé."], [/^Your Safe works on (.+)\. Choose a coin there to protect it\. Nothing was moved\.$/, "Votre Safe fonctionne sur $1. Choisissez une crypto sur l'un de ces réseaux pour la protéger. Rien n'a été déplacé."]);
+
+// ---- 0.30.128: recovery phrase "Later" at setup, saved and checked when real coins arrive; setup gaps
+Object.assign(FR, {
+  "Your recovery phrase": "Votre phrase de récupération",
+  "These 12 words are your wallet. Write them on paper, in order. Anyone who has them can spend your Wallet at once; your Safe still makes them wait.": "Ces 12 mots sont votre portefeuille. Écrivez-les sur papier, dans l'ordre. Quiconque les a peut dépenser votre Portefeuille tout de suite; votre Safe le fait quand même attendre.",
+  "Tap to reveal": "Touchez pour afficher", "Make sure nobody can see your screen": "Assurez-vous que personne ne voit votre écran",
+  "I wrote it down somewhere safe, offline": "Je l'ai écrite en lieu sûr, hors ligne",
+  "Pick the right word for each number. This proves your copy is complete.": "Choisissez le bon mot pour chaque numéro. Ça prouve que votre copie est complète.",
+  "Your wallet works right away. Ecrin will ask you to save these words when your first coins arrive.": "Votre portefeuille fonctionne tout de suite. Ecrin vous demandera de noter ces mots à l'arrivée de vos premières cryptos.",
+  "Save them before money arrives": "Notez-les avant l'arrivée de l'argent",
+  "Your wallet works now. These 12 words are the only way back into it if this phone is lost or broken. When your first coins arrive, Ecrin will ask you to write them down and check them.": "Votre portefeuille fonctionne déjà. Ces 12 mots sont le seul moyen d'y revenir si ce téléphone est perdu ou brisé. À l'arrivée de vos premières cryptos, Ecrin vous demandera de les noter et de les vérifier.",
+  "Write them now": "Les noter maintenant", "You can also do it any time in Settings, Recovery phrase.": "Vous pouvez aussi le faire à tout moment dans Réglages, Phrase de récupération.",
+  "Your first coins are here": "Vos premières cryptos sont arrivées",
+  "Coins just arrived in your wallet. Now is the time to save your 12 words: without them, a lost phone means lost coins. It takes about a minute.": "Des cryptos viennent d'arriver dans votre portefeuille. C'est le moment de noter vos 12 mots : sans eux, un téléphone perdu veut dire des cryptos perdues. Ça prend environ une minute.",
+  "There are coins in this wallet, and your 12 words aren't saved yet. Without them, a lost phone means lost coins. It takes about a minute.": "Il y a des cryptos dans ce portefeuille, et vos 12 mots ne sont pas encore notés. Sans eux, un téléphone perdu veut dire des cryptos perdues. Ça prend environ une minute.",
+  "Save my words": "Noter mes mots", "Check my words": "Vérifier mes mots",
+  "Ecrin asks again each time you open it, until your words are checked.": "Ecrin vous le redemande à chaque ouverture, jusqu'à ce que vos mots soient vérifiés.",
+  "Check your recovery phrase": "Vérifiez votre phrase de récupération",
+  "There are coins in this wallet now. Take 20 seconds to check your 12 words are written down correctly.": "Il y a maintenant des cryptos dans ce portefeuille. Prenez 20 secondes pour vérifier que vos 12 mots sont bien notés.",
+  "Save your recovery phrase": "Notez votre phrase de récupération",
+  "Write these 12 words on paper, in order. Keep the paper somewhere safe, offline.": "Écrivez ces 12 mots sur papier, dans l'ordre. Gardez le papier en lieu sûr, hors ligne.",
+  "There are coins in this wallet now. Write your 12 words down and check them. It takes about a minute.": "Il y a maintenant des cryptos dans ce portefeuille. Notez vos 12 mots et vérifiez-les. Ça prend environ une minute.",
+  "Your recovery phrase is saved. Keep that paper safe.": "Votre phrase de récupération est notée. Gardez ce papier en lieu sûr.",
+  "Your recovery phrase is saved": "Votre phrase de récupération est notée", "Keep that paper safe.": "Gardez ce papier en lieu sûr.", "Keep that paper safe": "Gardez ce papier en lieu sûr",
+});
+
+// ---- 0.30.129: any token in the Safe
+Object.assign(FR, {
+  "This coin can't be sent from here. Nothing was sent.": "Cette crypto ne peut pas être envoyée d'ici. Rien n'a été envoyé.",
+});
+FR_RE.push(
+  [/^Show all tokens \((\d+) hidden as likely spam\)$/, "Afficher tous les jetons ($1 masqués, probablement indésirables)"],
+  [/^No (.+) in your Wallet to send\. What's in your Safe leaves with Withdraw\.$/, "Aucun $1 à envoyer dans votre Portefeuille. Ce qui est dans votre Safe en sort avec Retirer."],
+);
+FR_RE.unshift([/^Your Safe on (.+) is open\. Not copied yet: (.+)\. Add (them|it) in Rules\.$/, (_, net, what, n) => {
+  const fr = { "withdrawal delay": "délai de retrait", "lock date": "date de verrouillage", guardian: "gardien", "trusted address": "adresse de confiance", "daily limit": "limite quotidienne", rule: "règle" };
+  return `Votre Safe sur ${net} est ouvert. Pas encore copié : ${what.split(", ").map((w) => fr[w] || w).join(", ")}. Ajoutez-${n === "them" ? "les" : "le"} dans Règles.`;
+}]);
+
+// Withdrawals are released by hand after the wait: the wording says so everywhere.
+Object.assign(FR, {
+  "Ready to release": "Prêt à libérer",
+  ". Until you release it, it stays in your Safe and you can cancel.": ". Tant que vous ne l'avez pas libéré, il reste dans votre Safe et vous pouvez l'annuler.",
+});
+FR_RE.unshift(
+  [/^Your Safe is frozen until (.+), so this is ready to release (.+)$/, "Votre Safe est gelé jusqu'au $1 : ceci sera prêt à libérer le $2"],
+  [/^It can be released to your Wallet in (.+)\. Until you release it, it stays in your Safe and you can cancel it\.$/, (_, d) => `Il pourra être libéré vers votre Wallet dans ${frDur(d)}. Tant que vous ne l'avez pas libéré, il reste dans votre Safe et vous pouvez l'annuler.`],
+  [/^It can be released to (.+) in (.+)\. Until you release it, it stays in your Safe and you can cancel it\.$/, (_, w, d) => `Il pourra être libéré vers ${w} dans ${frDur(d)}. Tant que vous ne l'avez pas libéré, il reste dans votre Safe et vous pouvez l'annuler.`],
+);
+
+// Chart ranges in French: 1 j, 1 sem., 1 mois, 1 an.
+Object.assign(FR, { "1D": "1 j", "1W": "1 sem.", "1M": "1 mois", "1Y": "1 an" });
+
+// Leftovers found in the French pass: hidden amounts, "was", the fee row, Receive's notes.
+Object.assign(FR, {
+  "The same address works on every Ethereum-style network.": "La même adresse fonctionne sur tous les réseaux de type Ethereum.",
+  "This is a native SegWit address: every exchange and wallet can send to it.": "C'est une adresse SegWit native : toutes les plateformes et tous les portefeuilles peuvent y envoyer.",
+  "A new XRP address becomes active once it receives at least 1 XRP; that 1 XRP stays as its reserve.": "Une nouvelle adresse XRP s'active quand elle reçoit au moins 1 XRP ; ce 1 XRP reste en réserve.",
+  "Tron addresses start with T. Test USDT on Nile shows with your tokens.": "Les adresses Tron commencent par T. L'USDT de test sur Nile s'affiche avec vos jetons.",
+});
+FR_RE.unshift(
+  [/^(•+) (\w+) available · ≈ (•+)$/, "$1 $2 disponibles · ≈ $3"], [/^(•+) (\w+) available$/, "$1 $2 disponibles"],
+  [/^was (.+)$/, "avant : $1"],
+  [/^a little (\S+)$/, (_, u) => `un peu ${/^[AEIOUYH]/i.test(u) ? "d'" : "de "}${u}`],
+  [/^Only send (.+) coins to this address\.$/, "N'envoyez que des jetons $1 à cette adresse."],
+);
+
+// The Safe's waiting line: "Ready to release in 2 h 14 min".
+FR_RE.unshift([/^Ready to release in (.+)$/, "Prêt à libérer dans $1"]);
+
+// Home's withdrawal banner: nothing leaves until you release it (the shared-key Safe keeps "leaves").
+Object.assign(FR, { "ready in": "prêt dans", "ready to release": "prêt à libérer" });
+
+// Account avatars and the Edit account page (Astra's set).
+Object.assign(FR, {
+  "Edit account": "Modifier le compte", "Account name": "Nom du compte", "Logo": "Logo", "Colour": "Couleur", "Current logo": "Logo actuel", "Fixed": "Fixe",
+  "Ecrin": "Ecrin", "Diamond": "Losange", "Circle": "Cercle", "Square": "Carré", "Triangle": "Triangle", "Hexagon": "Hexagone", "Double diamond": "Double losange",
+  "Orbit": "Orbite", "Cross": "Croix", "Initial": "Initiale",
+  "Ecrin blue": "Bleu Ecrin", "Slate": "Ardoise", "Sage": "Sauge", "Sand": "Sable", "Rose": "Rose", "Iris": "Iris",
+  "Move up": "Monter", "Move down": "Descendre", "This account isn't here anymore.": "Ce compte n'est plus là.",
+});
+FR_RE.unshift([/^Edit (.+)$/, "Modifier $1"]);
+
+// Home connection states (Astra round 2).
+Object.assign(FR, { "Balance unavailable": "Solde indisponible", "Retry": "Réessayer", "Last balance": "Dernier solde", "Updating…": "Mise à jour…", "Offline": "Hors ligne" });
+FR_RE.unshift([/^Saved at (.+) · (.+)$/, "Enregistré à $1 · $2"]);
+
+// Safe and protection receipt (Astra round 2).
+Object.assign(FR, { "Until you release it, it stays in your Safe.": "Tant que vous ne l'avez pas libéré, il reste dans votre Safe.",
+  "Funds protected": "Fonds protégés", "Protecting funds": "Protection en cours", "New Safe total": "Nouveau solde du Safe", "Waiting for network confirmation.": "En attente de confirmation du réseau.",
+  "View Safe": "Voir le Safe", "View activity": "Voir l'activité", "Done": "Terminé" });
+FR_RE.unshift([/^Withdrawals wait (.+)\. You can cancel while you wait\.$/, (_, d) => `Les retraits attendent ${frDur(d)}. Vous pouvez les annuler pendant ce délai.`]);
+
+// Send (Astra round 2).
+Object.assign(FR, { "Paste": "Coller", "Contacts": "Contacts", "Scan": "Scanner", "Search by name": "Rechercher par nom", "My accounts": "Mes comptes", "No matches. Try another name.": "Aucun résultat. Essayez un autre nom.",
+  "Couldn't read the clipboard. Paste straight into the field.": "Presse-papiers inaccessible. Collez directement dans le champ.", "Enter an amount within your available balance.": "Saisissez un montant dans la limite de votre solde disponible.",
+  "Stay on Testnet": "Rester sur Testnet", "Transfer submitted": "Transfert envoyé", "Sending": "Envoi", "Signing on this device.": "Signature sur cet appareil.", "Transfer confirmed": "Transfert confirmé",
+  "Transfer declined": "Transfert refusé", "Nothing was sent. Check the details before trying again.": "Rien n'a été envoyé. Vérifiez les détails avant de réessayer.", "Transfer failed": "Échec du transfert",
+  "Checking status": "Vérification en cours", "This transfer may still go through. Don't send it again.": "Ce transfert peut encore aboutir. Ne l'envoyez pas une seconde fois.", "View receipt": "Voir le reçu",
+  "Edit transfer": "Modifier le transfert", "Receipt": "Reçu", "Confirmed": "Confirmé", "View transaction": "Voir la transaction" });
+FR_RE.unshift([/^Check the first and last characters of the (.+) address before sending\.(?: A name works too \(like (.+)\)\.)?$/, (_, n, ex) => `Vérifiez les premiers et les derniers caractères de l'adresse ${n} avant l'envoi.${ex ? ` Un nom fonctionne aussi (comme ${ex}).` : ""}`],
+  [/^Waiting for confirmation on (.+)\.$/, "En attente de confirmation sur $1."]);
+Object.assign(FR, { "The transaction failed on-chain.": "La transaction a échoué sur le réseau." });
+
+// Activity and Search (Astra round 2).
+Object.assign(FR, { "Pending requests": "Demandes en attente", "Shortcuts": "Raccourcis", "Withdrawal delay": "Délai de retrait", "Ready to release": "Prêt à libérer", "Ready to leave": "Prêt à partir", "Leaves": "Part", "Leaves in": "Part dans", "Ready to release in": "Prêt à libérer dans" });
+FR_RE.unshift([/^Withdrawal · (.+)$/, "Retrait · $1"]);
+
+// Settings, Wallet list, empty states (Astra round 2).
+Object.assign(FR, { "Backup": "Sauvegarde", "Save my phrase": "Sauvegarder ma phrase", "Check your 12 words": "Vérifiez vos 12 mots", "Protected access": "Accès protégé",
+  "Accounts": "Comptes", "Switch account": "Changer de compte", "Wallet security": "Sécurité du Wallet", "Your Wallet is empty": "Votre Wallet est vide", "Receive funds to get started.": "Recevez des fonds pour commencer.",
+  "Get test coins": "Obtenir des jetons de test", "Everything is in your Safe": "Tout est dans votre Safe", "Request a withdrawal to move funds to your Wallet.": "Demandez un retrait pour transférer des fonds vers votre Wallet.",
+  "No matches": "Aucun résultat", "Try another name or network.": "Essayez un autre nom ou réseau.", "Clear search": "Effacer la recherche", "Reading your balance…": "Lecture de votre solde…" });
+// Send review: the new-address warning, and a total whose coin amount has a space ("6,1249 SOL + network fee").
+Object.assign(FR, { "You've never sent to this address from Ecrin. Check the first and last characters against where you copied it.": "Vous n'avez jamais envoyé à cette adresse depuis Ecrin. Vérifiez les premiers et derniers caractères avec l'endroit où vous l'avez copiée." });
+FR_RE.unshift([/^(.+) \+ network fee$/, "$1 + frais de réseau"]);
+// Protecting a stablecoin: the issuer's freeze note.
+FR_RE.unshift([/^(Circle|Tether) can freeze (USDC|USDT) at any address, your Safe included\.$/, "$1 peut geler des $2 à n'importe quelle adresse, votre Safe compris."]);
+// Commitments (Safe v2): one-way switches.
+Object.assign(FR, { "Commitments": "Engagements", "Trusted sends always wait": "Les envois de confiance attendent toujours",
+  "Your trusted addresses lose their instant send for good. Everything leaving waits for your withdrawal delay.": "Vos adresses de confiance perdent leur envoi immédiat pour de bon. Tout ce qui sort attend votre délai de retrait.",
+  "No shorter delays": "Jamais de délais plus courts", "Your withdrawal delay and rule delay can only go up.": "Votre délai de retrait et votre délai des règles ne peuvent qu'augmenter.",
+  "No higher daily limits": "Jamais de limites quotidiennes plus hautes", "Your daily limits, for every coin, can only go down.": "Vos limites quotidiennes, pour chaque crypto, ne peuvent que baisser.",
+  "My guardian approves any loosening": "Mon gardien approuve tout assouplissement",
+  "Anything looser also needs your guardian's approval, on top of the wait. Your guardian can be replaced with their approval, never removed.": "Tout assouplissement demande aussi l'accord de votre gardien, en plus de l'attente. Votre gardien peut être remplacé avec son accord, jamais retiré.",
+  "Betting-site warning, for good": "Alerte sites de paris, pour de bon", "Ecrin always warns you before a betting site connects. The warning can't be switched off.": "Ecrin vous avertit toujours avant qu'un site de paris se connecte. L'alerte ne peut pas être désactivée.",
+  "Promises to yourself that can't be undone, for when you want protection from your own urges. Turning one on applies now. Nothing turns it off: not you, not Ecrin, not after any delay.": "Des promesses à vous-même qui ne peuvent pas être défaites, pour vous protéger de vos propres impulsions. En activer une s'applique tout de suite. Rien ne la désactive : ni vous, ni Ecrin, ni aucun délai.",
+  "On for good": "Activé pour de bon", "Turn on for good": "Activer pour de bon", "Add a guardian first.": "Ajoutez d'abord un gardien.",
+  "On for good: a commitment": "Activé pour de bon : un engagement", "On for good: a commitment on your Safe": "Activé pour de bon : un engagement sur votre Safe",
+  "This can never be undone: not by you, not by Ecrin, not after any delay. It applies now, on every network where your Safe has commitments.": "Ceci ne peut jamais être défait : ni par vous, ni par Ecrin, ni après aucun délai. Ça s'applique tout de suite, sur chaque réseau où votre Safe a des engagements.",
+  "A commitment on this Safe rules that out, for good.": "Un engagement sur ce Safe l'interdit, pour de bon.", "Your guardian must approve this change first.": "Votre gardien doit d'abord approuver ce changement." });
+FR_RE.unshift([/^(\d+) on$/, "$1 activés"]);
+FR_RE.unshift([/^On (.+)\. If your heir ever takes over your Safe, it starts without them\.$/, "Sur $1. Si votre héritier reprend un jour votre Safe, il repart sans eux."]);
+// Rules > People and keys (Safe v2).
+Object.assign(FR, { "People and keys": "Personnes et clés", "Watcher": "Veilleur", "Lost access protection": "Protection en cas de perte d'accès", "Quantum-ready": "Prêt pour le quantique", "Set up": "Configurer", "Add": "Ajouter" });
+// Safe receipts (Astra's confirmation for withdraw and cancel).
+Object.assign(FR, { "It stays in your Safe. To move it out again, a new withdrawal waits the full delay.": "Il reste dans votre Safe. Pour le sortir, un nouveau retrait attend tout le délai.",
+  "Until you release it, it stays in your Safe. You can cancel it until then.": "Tant que vous ne l'avez pas libéré, il reste dans votre Safe. Vous pouvez l'annuler d'ici là." });
+// Send confirmed (Astra's confirmation for Send).
+Object.assign(FR, { "It's in the recipient's wallet now.": "C'est maintenant dans le portefeuille du destinataire." });
+FR_RE.unshift([/^It's in (.+)'s wallet now\.$/, "C'est maintenant dans le portefeuille de $1."]);
+// Swap that couldn't be prepared.
+Object.assign(FR, { "Your approval went through, but the swap couldn't be prepared, so nothing was swapped. Try again: the approval is already done.": "Votre autorisation est passée, mais l'échange n'a pas pu être préparé : rien n'a été échangé. Réessayez : l'autorisation est déjà faite.",
+  "The swap couldn't be prepared, so nothing was swapped. Get a new quote and try again.": "L'échange n'a pas pu être préparé : rien n'a été échangé. Obtenez un nouveau devis et réessayez." });

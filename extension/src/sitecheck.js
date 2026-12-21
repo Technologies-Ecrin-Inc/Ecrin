@@ -17,7 +17,8 @@ export const KNOWN = ["uniswap.org", "jup.ag", "raydium.io", "orca.so", "phantom
 
 let mem = null; // { block: Set, allow: Set, at }
 
-const clean = (d) => String(d || "").trim().toLowerCase().replace(/^\*\./, "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+// A trailing dot ("uniswaap.org.") is the same site to DNS and the browser: drop it, or no list or look-alike would match.
+export const clean = (d) => String(d || "").trim().toLowerCase().replace(/^\*\./, "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/:\d+$/, "").replace(/\.+$/, "");
 /** example.co.uk → example.co.uk; a.b.example.com → example.com (good enough for the lists and look-alikes). */
 export function base(host) {
   const p = host.split(".");
@@ -69,7 +70,7 @@ const lev = (a, b) => {
 
 /** Which well-known app this host imitates, if any. */
 export function lookalike(host) {
-  const b = base(host);
+  host = clean(host); const b = base(host);
   if (KNOWN.some((k) => b === k || host === k || host.endsWith("." + k))) return null;
   if (host.split(".").some((l) => l.startsWith("xn--"))) return { kind: "chars" };
   const label = b.split(".")[0];

@@ -127,3 +127,64 @@ contract TronUsdt {
         return false;
     }
 }
+
+/// Test-only: a token whose balances change by themselves, like stETH or AMPL. Each balance is shares × index;
+/// `rebase` moves the index up (rewards) or down (a loss), changing every holder's balance at once.
+contract RebasingToken {
+    uint8 public constant decimals = 18;
+    uint256 public index = 1e18;
+    mapping(address => uint256) public shares;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    function rebase(uint256 newIndex) external { index = newIndex; }
+    function balanceOf(address a) public view returns (uint256) { return shares[a] * index / 1e18; }
+    function mint(address to, uint256 amount) external { shares[to] += amount * 1e18 / index; }
+    function approve(address s, uint256 a) external returns (bool) { allowance[msg.sender][s] = a; return true; }
+    function transfer(address to, uint256 a) external returns (bool) { _move(msg.sender, to, a); return true; }
+    function transferFrom(address f, address to, uint256 a) external returns (bool) {
+        require(allowance[f][msg.sender] >= a, "allowance"); allowance[f][msg.sender] -= a; _move(f, to, a); return true;
+    }
+    function _move(address f, address to, uint256 a) private {
+        uint256 s = a * 1e18 / index; require(shares[f] >= s, "balance"); shares[f] -= s; shares[to] += s;
+    }
+}
+
+/// Test-only: an issuer-controlled token, like USDC or USDT. The issuer can pause every transfer or freeze an
+/// address, and (like USDT on Ethereum) an allowance can't go from one non-zero value straight to another.
+contract ControlledToken {
+    uint8 public constant decimals = 6;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+    bool public paused;
+    mapping(address => bool) public frozen;
+
+    function setPaused(bool p) external { paused = p; }
+    function freeze(address a, bool f) external { frozen[a] = f; }
+    function mint(address to, uint256 amount) external { balanceOf[to] += amount; }
+    function approve(address s, uint256 a) external returns (bool) {
+        require(a == 0 || allowance[msg.sender][s] == 0, "approve from non-zero"); allowance[msg.sender][s] = a; return true;
+    }
+    function transfer(address to, uint256 a) external returns (bool) { _move(msg.sender, to, a); return true; }
+    function transferFrom(address f, address to, uint256 a) external returns (bool) {
+        require(allowance[f][msg.sender] >= a, "allowance"); allowance[f][msg.sender] -= a; _move(f, to, a); return true;
+    }
+    function _move(address f, address to, uint256 a) private {
+        require(!paused, "paused"); require(!frozen[f] && !frozen[to] && !frozen[msg.sender], "frozen");
+        require(balanceOf[f] >= a, "balance"); balanceOf[f] -= a; balanceOf[to] += a;
+    }
+}
+
+/// Test-only: a plain 18-decimal ERC-20 with a name and symbol, like most tokens (LINK, UNI…).
+contract Token18 {
+    string public name; string public symbol; uint8 public constant decimals = 18;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+    constructor(string memory n, string memory s) { name = n; symbol = s; }
+    function mint(address to, uint256 amount) external { balanceOf[to] += amount; }
+    function approve(address sp, uint256 a) external returns (bool) { allowance[msg.sender][sp] = a; return true; }
+    function transfer(address to, uint256 a) external returns (bool) { _move(msg.sender, to, a); return true; }
+    function transferFrom(address f, address to, uint256 a) external returns (bool) {
+        require(allowance[f][msg.sender] >= a, "allowance"); allowance[f][msg.sender] -= a; _move(f, to, a); return true;
+    }
+    function _move(address f, address to, uint256 a) private { require(balanceOf[f] >= a, "balance"); balanceOf[f] -= a; balanceOf[to] += a; }
+}

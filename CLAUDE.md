@@ -54,18 +54,5 @@ Tone: supportive and calm, never preachy.
 - Haptics and gentle motion on key moments; respect reduced motion.
 
 ## Where we are (update this at the end of each session)
-- Wallet 0.30.64 (network badge on searched coins); 0.30.63 (coin search ranked by 24h volume then market cap, both shown); 0.30.62 (coin picker keeps full height while typing); 0.30.61: refined Safe screen (diamond frame, countdown light, leaving card), iOS keyboard bar and launch
-  flash removed, iOS 26 status-bar fade off, Swap is one screen for every coin and network (Solana-only link gone),
-  swap from a coin presets it as "You get", mainnet Safe alerts. Site pages restyled in the landing's night look (`app/night.css`); the old "full tour" pages are
-  removed (/tour, /classic.html, /fr/visite redirect to the main page; the landing's reading list lives in `app/preview/read.html`).
-- Push alerts follow the early-access mainnet Safes too (worker watches EVM_MAIN contracts, read only).
-- Google Play: signed .aab from the android-release workflow; owner is finishing the Play Console checklist.
-- Chrome Web Store: owner uploads the zip from `app/downloads` (API publishing not set up yet).
-- Worker: coin search (CoinGecko with `COINGECKO_KEY`, then LI.FI, then DexScreener), `/api/coin-chart`, FCM push.
-- Cloudflare API token saved as a network secret for api.cloudflare.com (first check: `/client/v4/user/tokens/verify`).
-- MoonPay: waiting on live keys (`MOONPAY_PK`, `MOONPAY_SECRET_KEY` in Cloudflare).
-- On hold until the owner says go: staking on mainnet, activating all Safes on mainnet, cheaper audit options.
-- Next, in this order: (0) website restyle in the landing page's style (plan + mockups first), (1) Google Play + Chrome Web Store API publishing, (2) a clear plan for Ecrin
-  (goals, launch, growth), (3) connecting with people in crypto (a marketer pitched a "Second Chance" campaign:
-  judge any offer on concrete deliverables, price, proof; never pay fully upfront; keep claims honest, "not audited"),
-  (4) wallet edits, each with a before/after plan first.
+See docs/plan/HANDOFF.md (state, next steps, scheduled tasks, Astra workflow) and docs/plan/BACKLOG.md (priorities).
+Testing: tools/e2e/README.md.

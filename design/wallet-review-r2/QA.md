@@ -1,0 +1,7 @@
+# Verification · isolated visual specimens
+
+- Chromium and WebKit, each with 77 distinct views × English and French × dark and light × 360 × 600, 360 × 640 and 390 × 844. 924 render checks per engine.
+- Checked scroll width against available width, visible button boxes against a 44 pt minimum, undefined text, action row bottom against the reserved Home viewport and currency or token amounts in the rendered text of hidden/private examples. No failures on those checks in the final runs. Vertical scrolling is expected for secondary content.
+- The PNG archive contains 308 distinct state, theme and language combinations, at 3× resolution. Two Home views use 360 × 600 and 360 × 640. All others use 390 × 844.
+- Corrected dock overflow in the component specimen, the stale-value caption near the diamond, a checklist rendering error, the privacy eye label and the two-request layout. Reviewed the Safe against the sharp outline in 3e7adfa5. No obsolete 72 h onboarding image is included.
+- No live balance reads, wallet connections, device or biometric tests, real transfers, native keyboard runs, screen-reader tests or performance measurements. The branded QR in all eight Receive and Copied exports decoded to the intended fixture string at phone size. Verified the inline Copy state, search order, cancellation and reduced-motion settling in Chromium and WebKit. Motion video is frame-sampled at 60 fps, not a hardware benchmark. The release checklist in the build sheet remains necessary.

@@ -16,6 +16,8 @@ export const ABI_V2 = [
   "function rescueDigest(address owner, uint8 action, address to, bytes32 next) view returns (bytes32)",
   "function rescue(address owner, uint8 action, address to, bytes32 next, bytes32 seed, bytes32[67] sig)",
   "function finishRescue(address owner)",
+  // commitments (one-way switches); Safe v2 contracts deployed before them answer with an error, read as none
+  "function commitsOf(address owner) view returns (uint8)", "function getStrict(address owner) view returns (bool trustedWaits, bool noExit)", "error Committed()", "error NeedsGuardian()",
   "event ChangeQueued(address indexed owner, uint32 id, uint8 kind, uint256 value, address addr, uint64 readyAt)",
   "event SafeMoved(uint256 indexed safe, address indexed from, address indexed to, bool clean)",
   "event ChangeApplied(address indexed owner, uint8 kind, uint256 value, address addr)",
@@ -51,6 +53,7 @@ export const ABI = [
   "function proposeTokenLimit(address token, uint256 limit) returns (uint32)",
   "function cancelTokenChange(address token, uint32 id)",
   "function applyTokenChange(address owner, address token, uint32 id)",
+  "event TokenDeposited(address indexed owner, address indexed token, uint256 amount)",
   "function getTokenVault(address owner, address token) view returns (uint256 balance, uint256 dailyLimit, uint64 spentDay, uint256 spentToday, (uint32 id, uint256 amount, address dest, uint64 readyAt)[] withdrawals, (uint32 id, (uint8 kind, uint256 value, address addr) change, uint64 readyAt)[] changes)",
 ];
 
@@ -59,10 +62,10 @@ const ERC20 = ["function balanceOf(address) view returns (uint256)", "function a
 const LIDO_WST = ["function getStETHByWstETH(uint256) view returns (uint256)"];
 const LIDO_QUEUE = ["function getWithdrawalStatus(uint256[] ids) view returns ((uint256 amountOfStETH, uint256 amountOfShares, address owner, uint256 timestamp, bool isFinalized, bool isClaimed)[])"];
 // The order of EcrinSafe.sol's Kind enum. v1 contracts stop at RemoveTrusted; the rest are Safe v2's.
-const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted", "SetTrustedWaits", "SetNoExit", "SetWatcher", "SetHeir", "SetRescueKey"];
+const KINDS = ["SetWithdrawDelay", "SetRuleDelay", "SetDailyLimit", "SetLockedUntil", "SetGuardian", "AddTrusted", "RemoveTrusted", "SetTrustedWaits", "SetNoExit", "SetWatcher", "SetHeir", "SetRescueKey", "SetCommit"];
 const PRESETS = { gentle: 0, strong: 1, locked: 2 };
 const GWEI = 1_000_000_000n;
-const EXTRA_ERRORS = { StakingOff: "Staking isn't available on this network.", VaultExists: "This wallet already has a Safe.", TransferFailed: "The destination refused the transfer.", Reentered: "That call was refused." };
+const EXTRA_ERRORS = { Committed: "A commitment on this Safe rules that out, for good.", NeedsGuardian: "Your guardian must approve this change first.", StakingOff: "Staking isn't available on this network.", VaultExists: "This wallet already has a Safe.", TransferFailed: "The destination refused the transfer.", Reentered: "That call was refused." };
 
 /** Turns a failed call into { code, message }. */
 export function explainEvmError(err, iface) {
@@ -144,6 +147,8 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       dailyLimit: orNull(v.dailyLimit, fromWei), lockedUntil: orNull(v.lockedUntil, Number), guardian: addrOrNull(v.guardian),
       trusted: v.trusted.map((a) => new Addr(a)), withdrawals,
       changes: v.changes.map((c) => ({ id: Number(c.id), change: decodeChange(c.change), readyAt: Number(c.readyAt) })),
+      // Safe v2 has the strict options (v1 contracts don't)
+      ...(EVM.v2 ? { strict: await contract.getStrict(o).then((s) => ({ trustedWaits: s.trustedWaits, noExit: s.noExit })).catch(() => null) } : {}),
     };
   }
 
@@ -164,10 +169,14 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
       const o = H(owner);
       if (!(await contract.hasVault(o))) return null;
       const r = await contract.getTokenVault(o, t);
-      const withdrawals = r.withdrawals.map((w) => ({ id: Number(w.id), amount: Number(w.amount), dest: new Addr(w.dest), readyAt: Number(w.readyAt) }));
-      const balance = Number(r.balance);
+      // Exact amounts (BigInt) sit in `raw`: an 18-decimal token passes 2^53 base units at about 0.009 tokens, so the
+      // plain numbers are for display only. Anything sent or compared uses `raw`.
+      const withdrawals = r.withdrawals.map((w) => ({ id: Number(w.id), amount: Number(w.amount), raw: BigInt(w.amount), dest: new Addr(w.dest), readyAt: Number(w.readyAt) }));
+      const bal = BigInt(r.balance), out = withdrawals.reduce((s, w) => s + w.raw, 0n), avail = bal > out ? bal - out : 0n;
+      const balance = Number(bal);
       return {
-        address: new Addr(EVM.address), balance, available: Math.max(0, balance - withdrawals.reduce((s, w) => s + w.amount, 0)),
+        address: new Addr(EVM.address), balance, available: Number(avail),
+        raw: { balance: bal, available: avail, dailyLimit: BigInt(r.dailyLimit) === 0n ? null : BigInt(r.dailyLimit) },
         dailyLimit: BigInt(r.dailyLimit) === 0n ? null : Number(r.dailyLimit), spentDay: Number(r.spentDay), spentToday: Number(r.spentToday), withdrawals,
         changes: r.changes.map((c) => ({ id: Number(c.id), change: { kind: "SetDailyLimit", value: BigInt(c.change.value) === 0n ? null : Number(c.change.value) }, readyAt: Number(c.readyAt) })),
       };
@@ -175,13 +184,16 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     return {
       fetch,
       walletBalance: async (owner) => Number(await erc.balanceOf(H(owner))),
+      walletRaw: async (owner) => BigInt(await erc.balanceOf(H(owner))),
       ops: {
         // The Safe pulls the coins, so the wallet approves the amount first when it hasn't already.
         deposit: async (amount) => {
-          const signer = await getSigner(), me = H(await signer.getAddress());
-          if ((await erc.allowance(me, EVM.address)) < BigInt(amount)) {
-            if (EVM.sendTx) await EVM.sendTx(await erc.approve.populateTransaction(EVM.address, BigInt(amount)));
-            else await (await erc.connect(signer).approve(EVM.address, BigInt(amount))).wait();
+          const signer = await getSigner(), me = H(await signer.getAddress()), left = await erc.allowance(me, EVM.address);
+          const approve = async (v) => { if (EVM.sendTx) await EVM.sendTx(await erc.approve.populateTransaction(EVM.address, v)); else await (await erc.connect(signer).approve(EVM.address, v)).wait(); };
+          if (left < BigInt(amount)) {
+            // USDT (and a few others) refuse to change an allowance from one non-zero amount to another: back to 0 first.
+            if (left > 0n) await approve(0n);
+            await approve(BigInt(amount));
           }
           return tx((c) => c.depositToken(t, BigInt(amount)));
         },
@@ -233,6 +245,7 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
         watcher: addrOrNull(r.watcher), watcherSince: z(r.watcherSince), frozenUntil: z(r.frozenUntil), lastFreeze: z(r.lastFreeze),
         heir: addrOrNull(r.heir), inactivity: z(r.inactivity), claimDelay: z(r.claimDelay), lastActive: z(r.lastActive), claimReadyAt: z(r.claimReadyAt), claimVetoed: r.claimVetoed,
         rescueKey: BigInt(r.rescueKey) === 0n ? null : r.rescueKey, rescueNonce: Number(r.rescueNonce), rescueTo: addrOrNull(r.rescueTo), rescueReadyAt: z(r.rescueReadyAt), voidBelow: Number(r.voidBelow),
+        commits: Number(await contract.commitsOf(o).catch(() => 0n)),
       };
     },
     digest: async (owner, action, to, next) => contract.rescueDigest(H(owner), action, H(to), next),
@@ -294,6 +307,12 @@ export function createEvmClient({ ethers, EVM, readProvider, getSigner }) {
     key, fromWei, toWei, fetchVault, token, encodeChange, decodeChange, iface: contract.interface,
     balance: async (k) => fromWei(await read.getBalance(H(k))),
     chainTime: async () => (await read.getBlock("latest")).timestamp,
+    /** Every token `owner` has put in their Safe between two blocks (TokenDeposited events), as checksummed addresses. */
+    async depositedTokens(owner, from, to) {
+      const logs = await contract.queryFilter(contract.filters.TokenDeposited(H(owner)), from, to);
+      return [...new Set(logs.map((l) => ethers.getAddress(l.args.token)))];
+    },
+    latestBlock: () => read.getBlockNumber(),
     ops: {
       create: ({ kind, guardian, until }) => tx((c) => c.createVault(PRESETS[kind], guardian ? H(guardian) : ethers.ZeroAddress, until || 0)),
       deposit: (units) => tx((c) => c.deposit({ value: toWei(units) })),

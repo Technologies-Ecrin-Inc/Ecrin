@@ -13,7 +13,7 @@ const notice=()=>T('Public beta · Code not audited','Bêta publique · Code non
 const get=()=>T('Get Ecrin','Obtenir Ecrin')
 const media=window.previewMedia
 const safeShot=()=>media?.[fr?'safeFR':'safeEN']||'../../app/site/safe-'+(fr?'fr':'en')+'.jpg'
-const shot=n=> media?.shots[(fr?'fr':'en')+n] || '../../store/screenshots/ios-6.9/'+(fr?'fr':'en')+'/'+n+'.png'
+const shot=n=> media?.shots[(fr?'fr':'en')+n] || '../../app/site/shots/'+(fr?'fr':'en')+'/'+n+'.jpg'
 
 // Shared device hardware stays still while the display changes underneath.
 const device=content=>`<span class="glass"><span class="displayMask">

@@ -82,9 +82,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Safe alerts, Dec 21: BNB reads 48 Club then dRPC when publicnode refuses; Base (300 blocks a minute) keeps up on its
   backup; test networks run in their own call. /api/alerts/health shows via (1 = usual source) and refused. Watch both a day.
   Polygon Amoy (test network) is refused by its first RPC and its second no longer exists: find another, wallet too.
-- **[P1] Google Play production:** 0.30.169 is on the internal track (Dec 21). With the owner's go: production, together with
-  the new phone pictures (store/screenshots, retaken from 0.30.169; the Dec 21 upload only changed the banner and re-sent
-  the Dec 19 phone pictures).
+- **[P1] Google Play production:** 0.30.169 (everyone) and the 8 new phone pictures sent for Google's review Dec 21, owner's
+  go. Check the public page shows both. French listing still missing (pictures ready in store/screenshots/android/fr).
+- **[P2] Alerts request cap:** HyperEVM missed one minute (Dec 21 23:51 UTC, "Too many subrequests") while Base caught up,
+  even with main networks in their own call; it recovered the next minute. Find what shares the cap; fewer requests a run.
 - **[P1] Received alerts:** built in 0.30.168 (docs/plan/received-alerts.md). Next: owner's phone test; then other tokens, BTC, XRP, Tron.
 - **[P1] Emails: check in real inboxes (owner).** Astra's design is live since Dec 21 (572b64f4). Ask for alerts with a
   new address, screenshot Gmail and Apple Mail (light and dark), and one real alert email.

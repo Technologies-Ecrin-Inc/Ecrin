@@ -426,7 +426,9 @@ export function message(event, { net, owner, now = Math.floor(Date.now() / 1000)
   const mine = (d) => d && String(d).toLowerCase() === String(owner).toLowerCase();
   const to = (d) => (!d || mine(d) ? T("To your Wallet", "Vers votre Wallet") : `${T("To", "Vers")} <code>${esc(short(d))}</code>`);
   const notYou = WALLET_NETS.has(net) ? T("Not you? Cancel it.", "Pas vous? Annulez-le.") : T("Not you? Cancel it, or freeze your Safe.", "Pas vous? Annulez-le, ou gelez votre Safe.");
-  const L = (title, body, urgent) => ({ ...(urgent ? { urgent: true } : {}), text: `<b>${title}</b>\n${body}` });
+  // the email's symbol: waiting, confirmed good news, money moved, or plain news
+  const icon = { requested: "time", changeQueued: "time", cancelled: "check", deposit: "check", changeCancelled: "check", created: "check", sent: "transfer", sentAny: "transfer", sentTrusted: "transfer" }[e.type] || "mail";
+  const L = (title, body, urgent) => ({ ...(urgent ? { urgent: true } : {}), icon, text: `<b>${title}</b>\n${body}` });
   switch (e.type) {
     case "requested": return L(e.amount ? T(`Withdrawal of ${fmt(e.amount)} started`, `Retrait de ${fmt(e.amount)} lancé`) : T("Withdrawal started", "Retrait lancé"),
       `${mine(e.dest) || !e.dest ? "" : `${to(e.dest)} · `}${T("Ready", "Prêt")} ${inTime(e.readyAt, now, fr)} · ${net_}. ${notYou}`, true);

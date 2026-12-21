@@ -6550,8 +6550,8 @@ html:root[data-theme] #panel .w-empty + .pfoot .btn.ghost:not(.primary):not(.dan
 
 /* ===== Motion (Astra round 2) ===== */
 /* Pages: in from 16 pt with a fade (280 ms), back toward 16 pt (220 ms); Home stays where it is. Sheets keep their slide. */
-html:root[data-theme] #panel .pane:not(.as-sheet):not(.grow) { transform: translate3d(16px, 0, 0); opacity: 0; transition: transform 260ms var(--spr-out, cubic-bezier(.4, 0, .6, 1)), opacity 220ms cubic-bezier(.4, 0, .6, 1) !important; }
-html:root[data-theme] #panel.in .pane:not(.as-sheet):not(.grow) { transform: none; opacity: 1; transition: transform 420ms var(--spr-in, cubic-bezier(.2, .75, .25, 1)), opacity 280ms cubic-bezier(.2, .75, .25, 1) !important; }
+html:root[data-theme] #panel .pane:not(.as-sheet):not(.grow) { transform: translate3d(16px, 0, 0); opacity: 0; transition: transform 220ms cubic-bezier(.4, 0, .6, 1), opacity 220ms cubic-bezier(.4, 0, .6, 1) !important; }
+html:root[data-theme] #panel.in .pane:not(.as-sheet):not(.grow) { transform: none; opacity: 1; transition: transform 280ms cubic-bezier(.2, .75, .25, 1), opacity 280ms cubic-bezier(.2, .75, .25, 1) !important; }
 html:root[data-theme] body.stacked:not(.x-sheet) #root { transform: none !important; filter: none !important; }
 /* Opening: the diamond settles once (98 % → 100 %, 280 ms) and the balance fades in; no cascade, nothing when hidden */
 .home.intro > :not(.aura), .home.intro .tab-body > .list > .arow { animation: none !important; }

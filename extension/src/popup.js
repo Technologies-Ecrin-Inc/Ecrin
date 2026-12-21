@@ -1199,22 +1199,13 @@ function bootMorph(svg, r, root) {
   const a = fly.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.6 }, { transform: end, opacity: 0 }], { duration: 640, easing: "cubic-bezier(.55, 0, .2, 1)", fill: "forwards" });
   a.onfinish = a.oncancel = () => fly.remove(); setTimeout(() => fly.remove(), 4000); // (safety net if the tab sleeps mid-way)
 }
-/** A spring as a CSS easing curve (linear()), like iOS motion: it starts at the speed it's given (a flick carries
- *  through instead of restarting) and settles without a bounce. v0 is the starting speed in "whole distances per
- *  second"; zeta 1 = no overshoot. Browsers without linear() keep the regular curve. */
-const SPRING_OK = typeof CSS !== "undefined" && CSS.supports?.("transition-timing-function", "linear(0, 1)");
-function springEase(v0 = 0, dur = 0.36, zeta = 1) {
-  if (!SPRING_OK) return "cubic-bezier(.2, .8, .2, 1)";
-  const w = 6.2 / dur / Math.max(0.6, zeta), v = Math.max(-20, Math.min(30, v0)), pts = [];
-  for (let i = 0; i <= 28; i++) {
-    const t = (i / 28) * dur; let x;
-    if (zeta >= 1) x = 1 - Math.exp(-w * t) * (1 + (w - v) * t);
-    else { const wd = w * Math.sqrt(1 - zeta * zeta); x = 1 - Math.exp(-zeta * w * t) * (Math.cos(wd * t) + ((zeta * w - v) / wd) * Math.sin(wd * t)); }
-    pts.push(i === 28 ? 1 : +x.toFixed(4));
-  }
-  return `linear(${pts.join(", ")})`;
+/** The curve a swipe finishes on: it starts at the finger's speed (a flick carries through instead of restarting)
+ *  and settles without a bounce. v0 is that speed in "whole distances per second". A plain cubic-bezier on purpose:
+ *  iOS didn't draw transitions using linear() spring curves (0.30.161–0.30.164), so pages popped in at the end. */
+function springEase(v0 = 0, dur = 0.36) {
+  const y1 = Math.max(0.6, Math.min(1, v0 * dur * 0.2)); // the curve's opening slope (y1 / x1) matches the finger
+  return `cubic-bezier(.2, ${y1.toFixed(3)}, .2, 1)`;
 }
-if (SPRING_OK) { document.documentElement.style.setProperty("--spr-in", springEase(0, 0.42)); document.documentElement.style.setProperty("--spr-out", springEase(0, 0.3)); }
 function render() {
   globalThis.__pm?.("r0");
   const root = $("#root");
@@ -5763,7 +5754,7 @@ document.addEventListener("input", (e) => {
     if (G.kind === "sheet") {
       const vy = vel(G, 2), h = G.el.offsetHeight, go = (G.dy > h * 0.3 && vy > -0.2) || (vy > 0.5 && G.dy > 24);
       const left = go ? h - G.dy : G.dy, v0 = left > 1 ? ((go ? vy : -vy) * 1000) / left : 0; // the finger's speed, carried on
-      G.el.style.transition = `transform ${go ? 0.28 : 0.38}s ${springEase(v0, go ? 0.28 : 0.38, go ? 1 : 0.86)}`; G.el.style.transform = go ? `translate3d(0, ${h}px, 0)` : "translate3d(0, 0, 0)";
+      G.el.style.transition = `transform ${go ? 0.28 : 0.38}s ${springEase(v0, go ? 0.28 : 0.38)}`; G.el.style.transform = go ? `translate3d(0, ${h}px, 0)` : "translate3d(0, 0, 0)";
       setTimeout(() => {
         if (go) { haptic("light"); const P = S.panel; if (G.el.classList.contains("sheet")) { if (P?.pick) { P.pick = null; renderPanel(); } else if (P?.picking) { P.picking = false; renderPanel(); } } else closePanel(); }
         requestAnimationFrame(() => { G.el.style.transition = ""; G.el.style.transform = ""; });

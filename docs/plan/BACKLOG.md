@@ -72,6 +72,16 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 5. **[P1] Chrome Web Store**: 0.30.147 is the store version (checked Dec 20). Next: publish the latest (0.30.153) after the owner's go.
 
 ## Next
+- **[P1] Notifications, right after Astra's visual work (owner, Dec 21).** Push alerts don't reach the owner's phone:
+  find why first (subscription, worker watcher, APNs/FCM delivery) and make delivery reliable on every network.
+  Wording as short as possible, e.g. "Withdrawal of 300 SUI started", "300 SUI kept in your Safe", "700 SUI received".
+- **[P2] In-app notifications as a signature interaction (owner's design, Dec 21; look is Astra's).** Three levels:
+  routine pill (~2 s), transaction notice that evolves in place (diamond animating → check when confirmed; tap opens
+  details), security banner that stays until resolved. Safe notices (withdrawal requested with Review/Cancel, ready
+  to release, cancelled) weigh more than routine ones. Never interrupt typing, address review or confirming: wait,
+  move or collapse instead. Swipe up to dismiss. Entrance ~280 ms (no linear() spring curves: iOS doesn't draw them),
+  content ~180 ms, exit ~220 ms; haptics; green only for confirmed success, amber attention, red danger. Chime and a
+  notification centre (bell) are new features, decided separately.
 6. **[P1] Ethereum mainnet roles**: owner funds the deployer (about 0.0006 ETH), then move the brake and fee roles (owner approves first).
 7. **[P1] Multisig**: needs 3 signer addresses from the owner.
 8. **[P3] Safe v2 phase 3** (Testnet app screens + rescue relay) to finish; then phases 4 and 5.

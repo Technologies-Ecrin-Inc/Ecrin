@@ -509,6 +509,8 @@ function evmEngine({ ethers, acct, N, dev }) {
     feeText: () => "a little " + N.unit + " for gas",
     /** Today's fee for a plain send, in the network's coin: the current gas price times a transfer's gas (a token: about 65,000). */
     async feeEstimate(asset, speed) { return (await this.feeQuote(asset, speed)).expect; },
+    /** A Safe operation's fee in the coin (asking for a withdrawal measures about 137,600 gas; 150,000 covers it). */
+    async opFee(gas = 150_000, speed = "normal") { const [p, l1] = await Promise.all([feeParams(speed), l1Fee()]); return Number(BigInt(gas) * p.expect + l1) / 1e18; },
     /** A send's fee in the coin: what it will most likely cost, and the most it can (both with the posting fee). */
     async feeQuote(asset, speed = "normal") {
       const gas = asset === "native" ? 21_000n : 65_000n, [p, l1] = await Promise.all([feeParams(speed), l1Fee()]);

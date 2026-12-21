@@ -955,3 +955,14 @@ FR_RE.unshift([/^It's in (.+)'s wallet now\.$/, "C'est maintenant dans le portef
 // Swap that couldn't be prepared.
 Object.assign(FR, { "Your approval went through, but the swap couldn't be prepared, so nothing was swapped. Try again: the approval is already done.": "Votre autorisation est passée, mais l'échange n'a pas pu être préparé : rien n'a été échangé. Réessayez : l'autorisation est déjà faite.",
   "The swap couldn't be prepared, so nothing was swapped. Get a new quote and try again.": "L'échange n'a pas pu être préparé : rien n'a été échangé. Obtenez un nouveau devis et réessayez." });
+
+// ---- 0.30.166: visual review (a checkmark is a promise; one status per problem; real fees; local times)
+Object.assign(FR, {
+  "Still in your Safe · release or cancel": "Encore dans votre Safe · libérez ou annulez",
+  "Safe balance unavailable": "Solde du Safe indisponible",
+  "Ecrin couldn't reach the networks just now. Nothing in your Safe has changed.": "Ecrin n'a pas pu joindre les réseaux pour l'instant. Rien n'a changé dans votre Safe.",
+  "Ecrin can't reach the networks right now. Your coins are safe where they are.": "Ecrin ne peut pas joindre les réseaux pour l'instant. Vos cryptos sont en sécurité là où elles sont.",
+  "Fee estimate unavailable": "Estimation des frais indisponible",
+  "Retry": "Réessayer",
+});
+Object.assign(FR, { "Device & backup": "Appareil et sauvegarde", "Safe rules": "Règles du Safe" });

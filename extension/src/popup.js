@@ -438,7 +438,7 @@ async function runLink() {
   if (act !== "cancel-w" || !k || !NETS[k] || !Number.isFinite(id)) return;
   let w = null;
   for (let i = 0; i < 40 && !w; i++) { const row = openRows().find((r) => r.k === k), list = safeSide(a, row?.v)?.withdrawals; w = (list || []).find((x) => x.id === id) || null; if (!w) await new Promise((r) => setTimeout(r, 250)); }
-  if (!w) return toast("This withdrawal was already released or cancelled.");
+  if (!w) return toast("This withdrawal was already released or cancelled.", "info");
   const unit = unitOfA(a, k);
   if (await ask(`${amtOn(w.amount, a, k)} ${unit} on ${NETS[k].name} is waiting to leave your Safe. Cancel it? The money stays in your Safe.`, { title: "Cancel this withdrawal?", ok: "Cancel withdrawal", danger: true }))
     actions["cancel-w"]({ dataset: { n: k, a, id: String(id) } });
@@ -1735,7 +1735,7 @@ function homeView() {
         <button class="ib" data-act="settings" aria-label="Settings">${I.gear}</button>
       </div>
     </header>
-    ${S.err ? `<div class="banner">${esc(S.err)}</div>` : ""}
+    ${S.err && conn !== "none" && conn !== "saved" ? `<div class="banner">${esc(S.err)}</div>` : ""}${"" /* once the balance itself says unavailable or shows the saved one, the banner would only repeat it */}
     ${loading ? "" : leaveBanner()}
     ${updateBanner()}
     ${isMain() ? "" : `<div class="brand-sig" title="Test networks: these coins have no value"><i>Testnet</i></div>`}
@@ -2413,12 +2413,14 @@ function netsView() {
   const usdOn = (k) => w.items.filter((i) => i.k === k).reduce((t, i) => t + (i.usd || 0), 0);
   const addrOf = (k) => { const N = NETS[k]; return N.fam === "sol" ? ACCT?.sol?.publicKey?.toBase58?.() : N.fam === "tron" ? (ACCT?.tron ? toTron(ACCT.tron.address) : "") : N.fam === "sui" ? suiOf(ACCT) : N.fam === "btc" ? btcAddress(ACCT, N) : N.fam === "xrp" ? xrpAddress(ACCT) : ACCT?.evm?.address; };
   const keys = netKeys(), mine = keys.filter((k) => usdOn(k) > 0 || rows[k]?.v).sort((a, b) => usdOn(b) - usdOn(a)), rest = keys.filter((k) => !mine.includes(k));
+  // When none could be reached (offline), say it once at the top instead of under every network
+  const allDown = !!S.all && keys.length > 1 && keys.every((k) => rows[k] && !rows[k].ok);
   const row = (k) => { const N = NETS[k], r = rows[k], st = !S.all ? "" : r?.ok ? "ok" : "down", v = usdOn(k);
     return `<button class="nr${k === S.net ? " on" : ""}" data-act="net-go" data-n="${k}">${coin(k)}
-      <span class="nr-t"><b>${esc(N.name)}${r?.v ? `<i class="nr-safe">${I.lock}Safe</i>` : ""}</b><small><i class="nr-st ${st}"></i>${st === "down" ? "Can't reach it right now" : `${esc(N.net)} · <span class="mono">${esc(short(addrOf(k) || ""))}</span>`}</small></span>
+      <span class="nr-t"><b>${esc(N.name)}${r?.v ? `<i class="nr-safe">${I.lock}Safe</i>` : ""}</b><small><i class="nr-st ${st}"></i>${st === "down" && !allDown ? "Can't reach it right now" : `${esc(N.net)} · <span class="mono">${esc(short(addrOf(k) || ""))}</span>`}</small></span>
       <span class="nr-r">${v ? `<b>${mask(money(v))}</b>` : `<small>—</small>`}</span>${k === S.net ? `<i class="nr-ck">${I.check}</i>` : ""}</button>`; };
   return `${phead("Networks")}
-    <div class="nets">
+    <div class="nets">${allDown ? `<div class="banner">Ecrin can't reach the networks right now. Your coins are safe where they are.<button class="btn sm ghost" data-act="bal-retry">Retry</button></div>` : ""}
       ${STORE ? "" : `<div class="nets-mode"><span class="seg">${[["main", "Mainnet"], ["test", "Testnet"]].map(([m, l]) => `<button data-act="net-mode" data-v="${m}" aria-pressed="${(S.mode || DEFAULT_MODE) === m}">${l}</button>`).join("")}</span>
         <p>${isMain() ? `${keys.length} networks` : `Test coins with no value · ${keys.length} networks`}</p></div>`}
       ${mine.length ? `<div class="list-h"><b>Your networks</b><span>${mask(money(mine.reduce((t, k) => t + usdOn(k), 0)))}</span></div><section class="list nlist">${mine.map(row).join("")}</section>` : ""}
@@ -2479,6 +2481,13 @@ function dayLabel(ms) {
 // matched by amount). Two summary lines; tap to open its timeline (the delay, when it can be released, what happens
 // meanwhile) with Cancel, and Release once it can be released. What's open stays open through refreshes.
 const pendKey = (x) => `${x.r.k}:${x.a}:${x.id}`;
+/** "today at 8:30 PM", "tomorrow at 8:30 PM", "Tue at 8:30 PM" (French: "demain à 20 h 30"): when a wait ends, in local time. */
+function relWhen(sec) {
+  const d = new Date(sec * 1000), fr = S.lang === "fr", day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(d) - day(new Date())) / 86400000), tm = d.toLocaleTimeString(numLoc(), { hour: "numeric", minute: "2-digit" });
+  const dn = diff === 0 ? (fr ? "aujourd'hui" : "today") : diff === 1 ? (fr ? "demain" : "tomorrow") : diff < 7 ? d.toLocaleDateString(numLoc(), { weekday: "short" }) : d.toLocaleDateString(numLoc(), { month: "short", day: "numeric" });
+  return `${dn} ${fr ? "à" : "at"} ${tm}`;
+}
 function pendRecord(x) {
   const t = now() + (S.clockOff || 0), left = x.readyAt - t, ready = left <= 0, N = NETS[x.r.k], unit = esc(unitOfA(x.a, x.r.k)), key = pendKey(x), open = !!S.pendOpen?.[key];
   const co = isCo(x.r.k), off = x.r.stale ? " disabled" : "", dl = x.r.v?.main?.withdrawDelay;
@@ -2486,7 +2495,8 @@ function pendRecord(x) {
   const own = x.dest === undefined ? x.own : isMine(x.dest), nm = !own && x.dest ? nameFor(x.r.k, String(x.dest)) : null;
   const fr = S.lang === "fr", to = own ? (fr ? "votre Wallet" : "your Wallet") : nm ? esc(nm) : esc(short(String(x.dest ?? x.ds ?? "")));
   const when = new Date(x.readyAt * 1000).toLocaleString(numLoc(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const st = ready ? (co ? "Ready to leave" : "Ready to release") : `${co ? "Leaves in" : "Ready to release in"} <span class="cd" data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`;
+  // Ready isn't done: until it's released the money is still in the Safe (only a confirmed outcome gets a check)
+  const st = ready ? (co ? "Ready to leave" : "Still in your Safe · release or cancel") : `${co ? "Leaves" : "Ready to release"} <span data-notr>${esc(relWhen(x.readyAt))}</span> · <span class="cd" data-until="${x.readyAt}" data-fmt="until">${untilTxt(left)}</span>`;
   return `<article class="pq${open ? " open" : ""}${ready ? " ready" : ""}"><button class="pq-h" data-act="pend-open" data-k="${esc(key)}" aria-expanded="${open}">${assetCoin(x.a)}
       <span class="pq-t"><b>Withdrawal · ${mask(amtOn(x.amount, x.a, x.r.k))} ${unit}</b><small><i class="pq-dot"></i><span>${st}</span> · <span>${esc(nname(N))}</span></small></span><span class="pq-chev">${I.chev}</span></button>
     ${open ? `<ol class="pq-tl">${dl ? `<li><b>Withdrawal delay</b><small>${esc(delay(dl))}</small></li>` : ""}
@@ -2694,7 +2704,7 @@ function goBack() {
   if (P.step === "sending" && P.p === "bridge" && bxSent(P)) { closePanel(); return txPill("run", `Swapping ${P.amount} ${brSym(P.fa)}`, brK(P.fa) !== brK(P.ta) ? `Arriving on ${NETS[brK(P.ta)].name}` : "Confirming"); }
   // A transaction on its way: its X (and Android's back) closes the sheet, as it promises. It keeps going in the
   // background and Activity shows it when it lands. Sheets without an X (a step that must finish here) stay.
-  if (P.step === "sending") { if (!P.mo) return; closePanel(); toast("It keeps going. Activity shows when it lands."); return; }
+  if (P.step === "sending") { if (!P.mo) return; closePanel(); toast("It keeps going. Activity shows when it lands.", "info"); return; }
   if (P.p === "earn" && P.step === "done") { P.step = "form"; P.mo = null; P.mode = "home"; P.st = undefined; return renderPanel(); }
   if (P.p === "earn" && (P.mode === "stake" || P.mode === "unstake")) { P.mode = "home"; P.amount = ""; P.pct = null; return renderPanel(); }
   if (P.p === "bridge" && P.pick) return actions["br-pick-close"]();
@@ -3702,6 +3712,21 @@ function wdToView(P) {
   </div>
   <div class="pfoot"><button class="btn primary xl" data-act="wd-to-ok">Use this address</button></div>`;
 }
+/** The withdrawal request's fee: an estimate in the network's coin (and dollars), or plainly "unavailable". */
+function wdFeeTxt(N) {
+  if (N.fam === "sol") return "under 0.001 SOL";
+  const k = S.net, c = (S.wdFee ||= {})[k];
+  if (!ENG?.opFee) return "Fee estimate unavailable";
+  if (!c || (Date.now() - c.at > 30_000 && !c.busy)) {
+    S.wdFee[k] = { ...(c || {}), busy: true, at: c?.at || 0 };
+    ENG.opFee().then((v) => { S.wdFee[k] = { v, at: Date.now() }; }, () => { S.wdFee[k] = { err: true, at: Date.now() }; })
+      .then(() => { if (S.panel?.p === "withdraw" && S.panel.step === "review") renderPanel(); });
+  }
+  if (c?.err) return "Fee estimate unavailable";
+  if (c?.v == null) return `<span class="sk">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>`;
+  const px = S.prices[N.cg]?.usd;
+  return `${feeNum(c.v)} ${esc(N.unit)}${px ? ` <small>${money(c.v * px)}</small>` : ""}`;
+}
 function wdReviewView(P, { units, main, a }) {
   const N = NETS[S.net], u = A(a).unit, usd = usdOf(units, a), dest = P.dest || String(ENG.address);
   const arrive = new Date(Math.max(Date.now() + main.withdrawDelay * 1000, (main.lockedUntil || 0) * 1000));
@@ -3715,7 +3740,7 @@ function wdReviewView(P, { units, main, a }) {
       ${row("From", `Your Safe · ${N.name}`)}
       ${row("To", P.dest ? `<span class="rv-addr">${esc(dest)}</span>` : `Your Wallet <small>${esc(short(dest))}</small>`)}
       ${row(isCo(S.net) ? "Can leave" : "Ready to release", `${esc(when)} <small>in ${delay(Math.max(0, Math.round((arrive - Date.now()) / 1000)))}</small>`)}
-      ${row("Network fee", N.fam === "sol" ? "under 0.001 SOL" : `a little ${N.unit}`)}
+      ${row("Network fee", wdFeeTxt(N))}
     </div>
     ${P.dest && !trusted ? `<div class="note warn">${I.shield}<span>Check this address carefully: once it leaves your Safe it can't come back. Until then, you can cancel.</span></div>`
       : `<p class="mv-note">${I.clock}<span>The countdown starts when you confirm. You can cancel it any time before it ends.</span></p>`}
@@ -3775,6 +3800,9 @@ function vaultView() {
   const rows = S.all;
   // Nothing at all yet (first open on this device): the Safe's shape, shimmering. Otherwise it shows at once: last
   // visit's copy and the networks that already answered, marked as updating until every network has.
+  // Every network answered and none could be read, or they're all slow: say so, never a $0 or a page that shimmers forever
+  const allDone = rows && !(S.allWait || new Set()).size, allSlow = !rows?.some((r) => r.ok) && S.allSlow?.size && [...(S.allWait || [])].every((k) => S.allSlow.has(k));
+  if (!rows?.some((r) => r.ok) && (allDone || allSlow)) return `${phead("Safe")}<div class="cv w-empty"><h2>Safe balance unavailable</h2><p class="sub">Ecrin couldn't reach the networks just now. Nothing in your Safe has changed.</p></div><div class="pfoot"><button class="btn xl ghost" data-act="bal-retry">Retry</button></div>`;
   if (!rows || !rows.some((r) => r.ok)) return `${phead("Safe")}<div class="vcase safe-all"><div class="mv-top"><span class="mv-mark">${LOGO}<b>ECRIN</b></span><span class="mv-lvl">Every network</span></div><div class="sa-tot"><span class="lbl">Protected</span><b class="sk">&nbsp;</b></div></div>
     <div class="sk-list">${[0, 1, 2].map(() => `<div class="sk-row"><span class="sk-c"></span><span class="sk-t"><i></i><i></i></span><span class="sk-v"><i></i></span></div>`).join("")}</div>`;
   const mine = [ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address?.toLowerCase?.()].filter(Boolean);
@@ -4036,7 +4064,7 @@ function settingsView() {
   const sec = (title, body) => `<div class="set-h">${title}</div><div class="sets">${body}</div>`;
   return `${phead("Settings")}
     ${(() => { const b = S.backup, st = b?.done ? ["ok", S.lang === "fr" ? "Confirmée" : "Confirmed"] : b?.skipped ? ["wt", "Save my phrase"] : ["wt", "Check your 12 words"]; // never "confirmed" from a missing record
-      return sec("Security", `
+      return sec("Device & backup", `
       <button class="srow set-bk" data-act="panel" data-p="backup"><span>${I.shield}<span class="set-2"><b>Backup</b><small><i class="st-dot ${st[0]}"></i>${st[1]}</small></span></span><span class="sv">${I.arrow}</span></button>
       <div class="srow"><span>${I.clock}Auto-lock</span><span class="seg">${[0, 1, 5, 15, 60].map((m) => `<button data-act="autolock" data-v="${m}" aria-pressed="${S.autolock === m}">${m === 0 ? "Always" : m < 60 ? m + "m" : "1h"}</button>`).join("")}</span></div>
       ${globalThis.ECRIN_WEB && bioPossible() ? row("bio-toggle", I.face, bioName() === "Face ID" ? "Face ID" : "Biometric unlock", onOff(S.bio)) : ""}
@@ -4046,13 +4074,14 @@ function settingsView() {
       ${row("panel", I.key, "Export private key", I.arrow, 'data-p="pkey"')}`)}
     ${sec("Accounts", `
       <button class="srow" data-act="panel" data-p="accts"><span>${I.users}<span class="set-2"><b>Switch account</b><small>${esc(curAcct().name)}</small></span></span><span class="sv">${I.arrow}</span></button>`)}
-    ${sec("Wallet security", `
-      ${row("panel", I.shield, "Safety", `Limits, freeze ${I.arrow}`, 'data-p="safety"')}
+    ${sec("Safe rules", `
+      ${row("panel", I.shield, "Safety", `Limits, freeze ${I.arrow}`, 'data-p="safety"')}`)}
+    ${sec("Connected apps", `
       ${row("perms", I.ban, "Token permissions")}
       ${globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO ? "" : row("panel", I.link, "Connected sites", I.arrow, 'data-p="sites"')}
-      ${globalThis.ECRIN_WEB ? row("panel", I.link, "Connected apps (WalletConnect)", I.arrow, 'data-p="wc"') : ""}
-      ${IS_EXT && !FULL ? row("open-full", I.ext, "Open in a tab", I.arrow) : ""}${FULL ? row("open-popup", I.ext, "Open as popup", I.arrow) : ""}`)}
+      ${globalThis.ECRIN_WEB ? row("panel", I.link, "Connected apps (WalletConnect)", I.arrow, 'data-p="wc"') : ""}`)}
     ${sec("Preferences", `
+      ${IS_EXT && !FULL ? row("open-full", I.ext, "Open in a tab", I.arrow) : ""}${FULL ? row("open-popup", I.ext, "Open as popup", I.arrow) : ""}
       ${row("panel", I.coinD, "Currency", `${S.cur || "USD"} ${I.arrow}`, 'data-p="currency"')}
       ${row("panel", I.spark, "Price alerts", `${(() => { const n = Object.values(S.palerts || {}).filter(Boolean).length; return n ? `${n} on` : "Off"; })()} ${I.arrow}`, 'data-p="alerts"')}
       <div class="srow"><span>${I.globe}Language</span><span class="seg">${LANGS.map(([k, l]) => `<button data-act="lang" data-v="${k}" aria-pressed="${S.lang === k}">${l}</button>`).join("")}</span></div>
@@ -4276,6 +4305,7 @@ function toast(text, kind = "") {
   let y0 = null; c.addEventListener("pointerdown", (e) => { y0 = e.clientY; c.setPointerCapture?.(e.pointerId); });
   c.addEventListener("pointermove", (e) => { if (y0 == null) return; const dy = Math.min(0, e.clientY - y0); c.style.transform = `translate(-50%, ${dy}px)`; });
   c.addEventListener("pointerup", (e) => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; if (dy < -24) bye(); else c.style.transform = ""; });
+  return bye; // a "wait" notice is closed by its caller as soon as the wait is over
 }
 // Not enough of the network's own coin to pay its fee: said plainly, never "try again"
 const GAS_RE = /insufficient funds|INSUFFICIENT_FUNDS|insufficient balance for (gas|fee)|gas required exceeds|exceeds (the )?balance|not enough (gas|funds|balance)|intrinsic gas|Not enough balance for this swap|fee payer|insufficient (native|gas)/i;
@@ -5192,8 +5222,9 @@ const actions = {
     // Not loaded yet at all (just opened) counts too: otherwise a network looks like it has no Safe and asks to open one.
     const slow = (k) => S.allSlow?.has(k), notLive = () => !S.all || S.all.some((r) => r.snap && !slow(r.k)) || [...(S.allWait || [])].some((k) => !slow(k)) || (S.vault === undefined && canSafe(S.net));
     if (["protect", "withdraw", "earn", "rules"].includes(p) && notLive()) { // the Safe page itself opens at once and shimmers while it loads
-      toast("One moment: loading your Safe");
+      const done = toast("One moment: loading your Safe", "busy");
       for (let i = 0; i < 60 && notLive(); i++) await new Promise((r) => setTimeout(r, 250));
+      done();
     }
     // Testnet, nothing in the wallet yet: Protect starts with getting free test coins, not with a random network's Safe.
     if (p === "protect" && !isMain() && isEmpty(worth()) && !(S.all || []).some((r) => r.v)) { el = { dataset: { p: "testcoins" } }; return actions.panel(el); }
@@ -5232,7 +5263,7 @@ const actions = {
   "snd-edit": () => { const P = S.panel; P.step = "review"; P.err = null; P.broadcast = false; P.sig = null; renderPanel(); }, // everything you entered is kept
   "pr-view": () => { const P = S.panel; S.panel = null; S.pstack = []; openPanel("vault"); void P; },
   "pr-activity": () => { closePanel(); S.tab = "activity"; render(); },
-  "bal-retry": () => { S.errSince = Date.now(); S.errLong = false; S.forceDraw = true; render(); refresh(); loadAll(); },
+  "bal-retry": () => { S.errSince = Date.now(); S.errLong = false; S.forceDraw = true; S.allWait = new Set(netKeys()); S.allSlow = new Set(); render(); refresh(); loadAll(); if (S.panel) renderPanel(); }, // (the Safe page shows it's loading again at once)
   asset: async (el) => { const P = S.panel; P.asset = el.dataset.a; P.amount = ""; P.famt = ""; P.pct = null; P.reserve = await (await eng()).reserve(P.asset); renderPanel(); },
   "fx-sw": () => {
     const P = S.panel, a = P.p === "earn" ? "native" : P.asset; if (!fiatOk(a)) return;
@@ -5332,7 +5363,7 @@ const actions = {
     const k = el.dataset.k; await useNet(k);
     if (k === "sol") return actions.faucet(el);
     const N = NETS[k], addr = ENG?.address ? String(ENG.address) : ACCT?.evm?.address;
-    try { await navigator.clipboard.writeText(addr); toast(`Your ${N.name} address is copied: paste it on the faucet page.`); } catch (_) { toast(`Your address: ${short(addr)}. Paste it on the faucet page.`); }
+    try { await navigator.clipboard.writeText(addr); toast(`Your ${N.name} address is copied: paste it on the faucet page.`); } catch (_) { toast(`Your address: ${short(addr)}. Paste it on the faucet page.`, "info"); }
     window.open(N.faucet, "_blank");
   },
   faucet: async (el) => {
@@ -6231,7 +6262,7 @@ async function rampPoll() {
     const u = NETS[r.net]?.unit || "", amt = r.crypto != null ? `${r.crypto} ${u}` : u;
     if (/completed/i.test(d.status)) { toast(r.kind === "sell" ? `MoonPay paid out your sale${r.fiat ? ` (${r.fiat} ${String(r.fiatCode || "").toUpperCase()})`.trimEnd() : ""}` : `Your ${amt} has arrived`); refresh?.(); }
     else if (/failed/i.test(d.status)) toast(`Your MoonPay ${r.kind === "sell" ? "sale" : "purchase"} didn't go through${d.failure ? `: ${d.failure}` : ""}. MoonPay will email you.`, "err");
-    else if (r.kind === "sell" && r.deposit && was !== d.status && /waitingForDeposit/i.test(d.status)) toast(`To finish your sale, send ${amt} to MoonPay`);
+    else if (r.kind === "sell" && r.deposit && was !== d.status && /waitingForDeposit/i.test(d.status)) toast(`To finish your sale, send ${amt} to MoonPay`, "info");
   }
   if (changed) { await local.set({ ramp: S.ramp }); render(); if (S.panel?.p === "buy") renderPanel(); }
 }

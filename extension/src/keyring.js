@@ -37,13 +37,16 @@ export function slip10(seed, path) {
 export function deriveAccount(phrase, { web3, ethers }, index = 0) {
   const seed = mnemonicToSeedSync(normalize(phrase));
   const sol = web3.Keypair.fromSeed(slip10(seed, `m/44'/501'/${index}'/0'`));
-  const evm = ethers.HDNodeWallet.fromPhrase(normalize(phrase), undefined, `m/44'/60'/0'/0/${index}`);
+  // Every key comes from this one seed. (Ethereum and Tron used to be made with fromPhrase, which turns the phrase into
+  // the seed again each time: the slowest step, done three times, right as the "unlocked" animation plays.)
+  const root = ethers.HDNodeWallet.fromSeed(seed);
+  const evm = root.derivePath(`m/44'/60'/0'/0/${index}`);
   // Tron: its own path (TronLink's), so its address is not the Ethereum one.
-  const tron = ethers.HDNodeWallet.fromPhrase(normalize(phrase), undefined, `m/44'/195'/0'/0/${index}`);
+  const tron = root.derivePath(`m/44'/195'/0'/0/${index}`);
   // Sui: ed25519 at m/44'/784'/i'/0'/0' (the path Sui Wallet and Slush use). Just the 32-byte private seed.
   const sui = slip10(seed, `m/44'/784'/${index}'/0'/0'`);
   // Bitcoin and XRP: plain secp256k1 keys (32-byte private, 33-byte compressed public), from the same seed.
-  const root = ethers.HDNodeWallet.fromSeed(seed), pair = (path) => { const n = root.derivePath(path); return { priv: ethers.getBytes(n.privateKey), pub: ethers.getBytes(n.publicKey) }; };
+  const pair = (path) => { const n = root.derivePath(path); return { priv: ethers.getBytes(n.privateKey), pub: ethers.getBytes(n.publicKey) }; };
   const btc = pair(`m/84'/0'/0'/0/${index}`), btcT = pair(`m/84'/1'/0'/0/${index}`), xrp = pair(`m/44'/144'/0'/0/${index}`);
   return { sol, evm, tron, sui, btc, btcT, xrp };
 }

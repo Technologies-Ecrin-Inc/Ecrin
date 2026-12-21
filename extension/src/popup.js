@@ -550,7 +550,27 @@ function keepFocus(box) {
   const sel = fieldSel(a), i = [...box.querySelectorAll(sel)].indexOf(a);
   return () => { if (document.activeElement && document.activeElement !== document.body && box.contains(document.activeElement)) return; const b = box.querySelectorAll(sel)[i] || box.querySelector(sel); if (b && !b.disabled) b.focus({ preventScroll: true }); };
 }
+// Updates that arrive in the background (balances, prices, tokens, Safe readings) are drawn together, at most once a
+// frame, instead of one full redraw each. Right after Home appears they wait for its arrival motion to finish
+// (at launch five of them used to land on top of it, one after another, and made the diamond's drawing stutter).
+function arrivalLeft() {
+  const since = S.screen === "home" && S.homeT0 ? performance.now() - S.homeT0 : 1e9; if (since > 2000) return 0;
+  let left = 0; // until Home's opening animations end (they're timed, not looping), at most 2 s after it appeared
+  for (const a of document.getElementById("root")?.getAnimations({ subtree: true }) || []) {
+    const t = a.effect?.getComputedTiming?.(); if (a.playState !== "running" || !t || t.endTime === Infinity) continue;
+    left = Math.max(left, t.endTime - (a.currentTime || 0));
+  }
+  return Math.min(left, 2000 - since);
+}
+const BG_Q = new Map(); let bgPending = false;
 function bgDraw(which, draw) {
+  BG_Q.set(which, draw); if (bgPending) return; bgPending = true;
+  const wait = arrivalLeft();
+  const run = () => { const w = arrivalLeft(); if (w > 16) return setTimeout(run, w); // (checked again: more may have started)
+    requestAnimationFrame(() => { bgPending = false; const q = [...BG_Q]; BG_Q.clear(); for (const [w, d] of q) bgDrawNow(w, d); }); };
+  if (wait > 16) setTimeout(run, wait); else run();
+}
+function bgDrawNow(which, draw) {
   const box = document.getElementById(which), a = document.activeElement;
   if (!box) return draw();
   if (a && box.contains(a) && a.matches(TEXT_FIELD)) { BG_LATER.set(which, draw); return; }
@@ -567,7 +587,7 @@ let bgDown = 0;
 document.addEventListener("pointerdown", () => { bgDown++; }, true);
 const bgFlush = () => setTimeout(() => {
   if (!BG_LATER.size || bgDown > 0 || document.activeElement?.matches?.(TEXT_FIELD)) return;
-  const later = [...BG_LATER]; BG_LATER.clear(); for (const [w, d] of later) bgDraw(w, d);
+  const later = [...BG_LATER]; BG_LATER.clear(); for (const [w, d] of later) bgDrawNow(w, d);
 }, 60);
 for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { bgDown = Math.max(0, bgDown - 1); if (!bgDown) setTimeout(bgFlush, 0); }, true);
 document.addEventListener("focusout", bgFlush);
@@ -658,7 +678,7 @@ async function fillChanges() {
     const cut = Date.now() - 86400_000, from = pts.find(([t]) => t >= cut) || pts[0], last = S.prices[cg]?.usd ?? pts[pts.length - 1][1];
     if (from[1] > 0 && S.prices[cg]) { S.prices[cg] = { ...S.prices[cg], usd_24h_change: ((last - from[1]) / from[1]) * 100 }; changed = true; }
   }));
-  if (changed && S.screen === "home" && !S.scrubbing) render();
+  if (changed && S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
 }
 
 /** Price history for the chart, one fetch per coin and range, kept for five minutes and saved, so the last chart
@@ -1236,7 +1256,9 @@ function render() {
   if (S.screen === "welcome") mountVault3d(root);
   if (S.screen === "home") { scrollWatch(); S.prevPx = Object.fromEntries(Object.entries(S.prices).map(([k, v]) => [k, v?.usd])); }
   // The home arrives in a cascade once per unlock.
-  if (S.screen === "home" && !S.entered && S.bal) { S.entered = true; root.querySelector(".home")?.classList.add("enter"); }
+  // Home's first appearance this unlock is its entrance (Astra: one settle, no cascade). Balances arriving a moment
+  // later used to start the old rising cascade on top of it, so everything came in twice.
+  if (S.screen === "home" && !S.entered) { S.entered = true; if (S.bal && introLeft() >= INTRO_MS) root.querySelector(".home")?.classList.add("enter"); }
   if (S.screen === "home" && S.recvQ) setTimeout(playRecv, 600);
   if (S.screen === "home" && !S.wcTried) { S.wcTried = true; wcResume(); }
   // Receive's QR is made ahead, while nothing is happening, so the page opens at once
@@ -4996,8 +5018,9 @@ const actions = {
     if (S.busy || !S.bio || S.bioRun) return;
     S.bioRun = true; S.bioBusy = "scan"; render();
     try {
-      const phrase = await bioUnlock(S.bio); await session.set({ phrase }); await useAccount(phrase); await touch();
-      S.bioBusy = "ok"; render(); await new Promise((r) => setTimeout(r, 650)); S.bioBusy = null; S.bioRun = false; home();
+      // The check plays first, then the keys are made (heavy work that used to stall the scan just before the check)
+      const phrase = await bioUnlock(S.bio); await session.set({ phrase });
+      S.bioBusy = "ok"; render(); await new Promise((r) => setTimeout(r, 650)); await useAccount(phrase); await touch(); S.bioBusy = null; S.bioRun = false; home();
     } catch (e) { S.bioBusy = null; S.bioRun = false; render(); if (e?.name !== "NotAllowedError") toast(e?.message || `${bioName()} didn't work. Use your password.`, "err"); }
   },
   "bio-toggle": async (el) => {
@@ -5841,8 +5864,11 @@ document.addEventListener("submit", async (e) => {
     try {
       const { box } = await local.get("box"); const phrase = await open(box, d.pw);
       lk?.classList.replace("run", "ok"); if (go) { go.classList.add("lk-done"); go.innerHTML = "Unlocked"; } haptic?.("success");
-      await session.set({ phrase }); await useAccount(phrase); await touch(); S.pwTries = 0;
-      await new Promise((r) => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 520));
+      // The diamond closes and the check draws (up to 0.6 s) before the keys are made: making them is a moment of
+      // heavy work, and doing it at the same time made that animation stall just as it played.
+      await session.set({ phrase }); S.pwTries = 0;
+      await new Promise((r) => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600));
+      await useAccount(phrase); await touch();
       S.busy = false; AP.id ? startApproval() : home();
     } catch (_) {
       S.busy = false; S.pwTries = (S.pwTries || 0) + 1;

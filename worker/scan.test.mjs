@@ -32,8 +32,8 @@ await test("Arbitrum: 100-block windows, 4 a minute, progress saved", async () =
 });
 await test("Base, 1 request a minute: a refused 2,000 is halved within that minute until accepted", async () => {
   const calls = fakeRpc(100), h = hub(head - 400); await reader(h, "basem");
-  ok(calls.at(-1) === 62 && Number(h.kv.get("span:c")) === 62, `calls ${calls}`); // (windows near the head are capped at it)
-  const before = calls.length; await reader(h, "basem"); ok(calls.length - before <= 1, "the next minute starts with the size that worked");
+  ok(calls.at(-1) === 62 && Number(h.kv.get("span:c")) === 124, `calls ${calls}`); // (windows near the head are capped at it)
+  const before = calls.length; await reader(h, "basem"); ok(calls.length - before <= 2, "the next minute starts near the size that worked");
   ok(Number(h.kv.get("c")) > head - 5000, "it moved forward"); ok(hl(h).err === null, "no error left");
 });
 await test("Never re-reads the same failing range forever: progress is kept window by window", async () => {
@@ -42,7 +42,7 @@ await test("Never re-reads the same failing range forever: progress is kept wind
 });
 await test("Far behind (days): skips to the recent blocks and says so in health", async () => {
   fakeRpc(100); const h = hub(head - 3_000_000); await reader(h, "arbm");
-  ok(head - Number(h.kv.get("c")) <= 3600, "now within about 15 minutes of Arbitrum"); ok(hl(h).skipped > 2_000_000, `skipped ${hl(h).skipped}`);
+  ok(head - Number(h.kv.get("c")) <= 2 * 3600 * 4, "now within 2 hours of Arbitrum"); ok(hl(h).skipped > 2_000_000, `skipped ${hl(h).skipped}`);
 });
 await test("Up to date: no request beyond the head", async () => {
   const calls = fakeRpc(100), h = hub(head); await reader(h, "arbm"); ok(calls.length === 0, `calls ${calls}`); ok(hl(h).behind === 0);
@@ -55,6 +55,21 @@ await test("Rate limited: stops for this minute without shrinking windows or los
   let n = 0; globalThis.fetch = async (_u, init) => { const { method } = JSON.parse(init.body); return { json: async () => (method === "eth_blockNumber" ? { result: "0x" + HEAD.toString(16) } : ++n > 1 ? { error: { message: "rate limited" } } : { result: [] }) }; };
   const h = hub(head - 3000); await reader(h, "arbm"); ok(Number(h.kv.get("c")) === head - 3000 + 100, `cursor ${h.kv.get("c")}`); ok(n === 2, `requests ${n}`);
 });
+const E2 = { rpc: "https://one.example", rpc2: "https://two.example" };
+const two = (h, net) => AlertHub.prototype.scan.call(h, net, E2, "c", async (from, to, url) => { const j = await (await fetch(url, { method: "POST", body: JSON.stringify({ method: "eth_getLogs", params: [{ fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16) }] }) })).json(); if (j.error) throw new Error(j.error.message); });
+const pair = (one, head2 = HEAD) => { const seen = []; globalThis.fetch = async (u, init) => { const { method, params } = JSON.parse(init.body), second = u.includes("two");
+  if (!second) { const e = one(method); if (e) return { json: async () => ({ error: { message: e } }) }; }
+  if (method === "eth_blockNumber") return { json: async () => ({ result: "0x" + (second ? head2 : HEAD).toString(16) }) };
+  const a = parseInt(params[0].fromBlock, 16), b = parseInt(params[0].toBlock, 16); if (second && b - a >= 100) return { json: async () => ({ error: { message: "ranges over 100 blocks are not supported" } }) };
+  seen.push([a, b]); return { json: async () => ({ result: [] }) }; }; return seen; };
+await test("Base refused all day (Dec 21): the second RPC reads every block, none skipped", async () => {
+  const h = hub(head - 90), seen = pair((m) => (m === "eth_getLogs" ? "Rate limit exceeded" : null)); await two(h, "basem");
+  ok(Number(h.kv.get("c")) === head && hl(h).err === null && hl(h).skipped === 0, JSON.stringify(hl(h))); ok(seen[0][0] === head - 89 && seen.at(-1)[1] === head);
+});
+await test("The first RPC doesn't answer at all: the second still reads", async () => { const h = hub(head - 50); pair(() => "service unavailable"); await two(h, "ethm"); ok(Number(h.kv.get("c")) === head); });
+await test("A second RPC that's a few blocks behind never marks unread blocks as read", async () => { const h = hub(head - 50); pair(() => "Rate limit exceeded", HEAD - 20); await two(h, "basem"); ok(Number(h.kv.get("c")) === head - 20, h.kv.get("c")); });
+await test("An hour behind on Base: nothing skipped, back to current in one read", async () => { const h = hub(head - 1800); pair(() => null); await two(h, "basem"); ok(Number(h.kv.get("c")) === head && hl(h).skipped === 0); });
+await test("Both refuse: the cursor stays put and the error shows", async () => { globalThis.fetch = async () => ({ json: async () => ({ error: { message: "Rate limit exceeded" } }) }); const h = hub(head - 50); await two(h, "basem"); ok(Number(h.kv.get("c")) === head - 50 && /Rate/.test(hl(h).err)); });
 await test("First run on a network: starts at the head", async () => {
   fakeRpc(100); const h = hub(0); await reader(h, "arbm"); ok(Number(h.kv.get("c")) === head);
 });

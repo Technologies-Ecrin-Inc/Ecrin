@@ -13,8 +13,10 @@ const LOG_SPAN = { arb: 100, arbm: 100, hypem: 1000, hype: 1000 };
 // (Cloudflare's per-run cap) and the public RPCs rate-limit bursts, so only Arbitrum, which makes ~240 blocks a
 // minute and is read 100 at a time, gets more.
 const LOG_REQS = { arb: 4, arbm: 4 };
-// Seconds per block, to keep "far behind" to about 15 minutes of each chain.
-const BLOCK_SEC = { eth: 12, ethm: 12, hoodi: 12, arb: 0.25, arbm: 0.25, bnbm: 0.75, hypem: 1, hype: 1, tron: 3 };
+// Seconds per block, and how many hours behind a network may be before it skips ahead (6 where not listed). Skipped
+// blocks are never read, so an alert in them is lost: only skip what's too old to help. Arbitrum catches up slowly.
+const BLOCK_SEC = { eth: 12, ethm: 12, hoodi: 12, arb: 0.25, arbm: 0.25, bnbm: 0.45, hypem: 1, hype: 1, tron: 3 };
+const KEEP_H = { arb: 2, arbm: 2 };
 // Networks whose logs are read through their second RPC: publicnode's Arbitrum answers only the last few blocks
 // ("Archive requests require a personal token"), dRPC answers any depth in 100-block windows.
 const LOG_RPC2 = { arbm: true };
@@ -852,30 +854,46 @@ export class AlertHub extends DurableObject {
    * Walks one network's new blocks in windows its RPC accepts, saving progress after each one. Arbitrum's free RPCs
    * answer 100 blocks at most and HyperEVM's 1,000: asking for 2,000 failed every time, and the same range was retried
    * forever, so no Safe event on those networks ever alerted. A window the RPC calls too large is halved and tried
-   * again; Arbitrum gets 4 windows a minute so it keeps up (it makes about 240 blocks a minute). A network
-   * far behind skips to its recent blocks: an alert about something days old helps no one, and the app shows it.
+   * again; Arbitrum gets 4 windows a minute so it keeps up (it makes about 240 blocks a minute). When
+   * the first RPC refuses, the second reads that same minute. Only a network hours behind skips ahead (KEEP_H).
    */
   async scan(net, E, ck, run) {
-    const url = (LOG_RPC2[net] && E.rpc2) || E.rpc;
-    const head = parseInt(await rpc(url, "eth_blockNumber", []), 16) - 2; // a couple of confirmations
-    // (a window size the RPC once refused stays smaller for this network: remembered, not re-learned every minute)
-    let cursor = Number(this.get(ck) || 0), span = Number(this.get(`span:${ck}`)) || LOG_SPAN[net] || 2000, err = null, skipped = 0;
-    const reqs = LOG_REQS[net] || 1;
-    if (!cursor) { this.set(ck, head); return this.health(ck, net, head, head, null, 0); }
-    const keep = Math.max(span, Math.round(900 / (BLOCK_SEC[net] || 2))); // about 15 minutes of the chain
-    if (head - cursor > keep) { skipped = head - keep - cursor; cursor = head - keep; this.set(ck, cursor); console.warn(net, "far behind, skipped", skipped, "blocks"); }
-    for (let n = 0, tries = 0; cursor < head && n < reqs && tries < 12; tries++) {
-      const from = cursor + 1, to = Math.min(head, from + span - 1);
-      try { await run(from, to, url); cursor = to; this.set(ck, to); err = null; n++; }
-      catch (e) {
-        err = String(e?.message || e).slice(0, 160);
-        if (/rate.?limit|too many requests|429|subrequests/i.test(err)) break; // busy: carry on next minute
-        // too large: halve and try again now (this doesn't use up the minute's requests)
-        if (span > 10 && /range|block|archive|limit|exceed|too large|plan/i.test(err)) { span = Math.max(10, Math.floor(span / 2)); this.set(`span:${ck}`, span); continue; }
-        break;
+    const url = (LOG_RPC2[net] && E.rpc2) || E.rpc, spare = E.rpc2 && E.rpc2 !== url ? E.rpc2 : null;
+    const top = LOG_SPAN[net] || 2000, reqs = LOG_REQS[net] || 1;
+    let cursor = Number(this.get(ck) || 0), head = 0, err = null, skipped = 0;
+    // A window's end comes from the same RPC that reads it: one that's a little behind would answer "no logs" for blocks
+    // it doesn't have yet, and they'd never be read again.
+    const headOf = async (u) => parseInt(await rpc(u, "eth_blockNumber", []), 16) - 2; // a couple of confirmations
+    const start = (h) => {
+      head = h; if (!cursor) { cursor = h; this.set(ck, h); return; }
+      const keep = Math.max(top, Math.round((KEEP_H[net] || 6) * 3600 / (BLOCK_SEC[net] || 2)));
+      if (h - cursor > keep) { skipped = h - keep - cursor; cursor = h - keep; this.set(ck, cursor); console.warn(net, "far behind, skipped", skipped, "blocks"); }
+    };
+    const read = async (u, span, max, learn) => {
+      for (let n = 0, tries = 0; cursor < head && n < max && tries < 12; tries++) {
+        const from = cursor + 1, to = Math.min(head, from + span - 1);
+        try { await run(from, to, u); cursor = to; this.set(ck, to); err = null; n++; }
+        catch (e) {
+          err = String(e?.message || e).slice(0, 160);
+          if (/rate.?limit|too many requests|429|subrequests/i.test(err)) return false; // busy
+          // too large: halve and try again now (this doesn't use up the minute's requests); the size that works is remembered
+          if (span > 10 && /range|block|archive|limit|exceed|too large|plan/i.test(err)) { span = Math.max(10, Math.floor(span / 2)); if (learn) this.set(`span:${ck}`, span); continue; }
+          return false;
+        }
       }
+      // still behind with a smaller window than this network usually takes: try a larger one next minute
+      if (learn && cursor < head && span < top) this.set(`span:${ck}`, Math.min(top, span * 2));
+      return true;
+    };
+    let done = false;
+    try { start(await headOf(url)); done = await read(url, Math.min(top, Number(this.get(`span:${ck}`)) || top), reqs, true); }
+    catch (e) { err = String(e?.message || e).slice(0, 160); }
+    // The first RPC refused or didn't answer: read through the second one, this same minute (dRPC takes 100 blocks at a time)
+    if (!done && spare) {
+      try { start(await headOf(spare)); await read(spare, Math.min(top, 100), 2, false); } catch (e) { err = String(e?.message || e).slice(0, 160); }
     }
-    this.health(ck, net, cursor, head, err, skipped);
+    // (no answer from either: it keeps showing how far behind it was, never "0")
+    this.health(ck, net, cursor, head || cursor + (JSON.parse(this.get(`health:${ck}`) || "{}").behind || 0), err, skipped);
   }
   /** What /health shows for one watcher: how far behind it is and its last error (no addresses, nothing personal). */
   health(ck, net, cursor, head, err, skipped) {

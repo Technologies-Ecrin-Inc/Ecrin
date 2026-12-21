@@ -1178,6 +1178,22 @@ function bootMorph(svg, r, root) {
   const a = fly.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.6 }, { transform: end, opacity: 0 }], { duration: 640, easing: "cubic-bezier(.55, 0, .2, 1)", fill: "forwards" });
   a.onfinish = a.oncancel = () => fly.remove(); setTimeout(() => fly.remove(), 4000); // (safety net if the tab sleeps mid-way)
 }
+/** A spring as a CSS easing curve (linear()), like iOS motion: it starts at the speed it's given (a flick carries
+ *  through instead of restarting) and settles without a bounce. v0 is the starting speed in "whole distances per
+ *  second"; zeta 1 = no overshoot. Browsers without linear() keep the regular curve. */
+const SPRING_OK = typeof CSS !== "undefined" && CSS.supports?.("transition-timing-function", "linear(0, 1)");
+function springEase(v0 = 0, dur = 0.36, zeta = 1) {
+  if (!SPRING_OK) return "cubic-bezier(.2, .8, .2, 1)";
+  const w = 6.2 / dur / Math.max(0.6, zeta), v = Math.max(-20, Math.min(30, v0)), pts = [];
+  for (let i = 0; i <= 28; i++) {
+    const t = (i / 28) * dur; let x;
+    if (zeta >= 1) x = 1 - Math.exp(-w * t) * (1 + (w - v) * t);
+    else { const wd = w * Math.sqrt(1 - zeta * zeta); x = 1 - Math.exp(-zeta * w * t) * (Math.cos(wd * t) + ((zeta * w - v) / wd) * Math.sin(wd * t)); }
+    pts.push(i === 28 ? 1 : +x.toFixed(4));
+  }
+  return `linear(${pts.join(", ")})`;
+}
+if (SPRING_OK) { document.documentElement.style.setProperty("--spr-in", springEase(0, 0.42)); document.documentElement.style.setProperty("--spr-out", springEase(0, 0.3)); }
 function render() {
   globalThis.__pm?.("r0");
   const root = $("#root");
@@ -1192,9 +1208,19 @@ function render() {
   S.homeSig = S.screen === "home" ? viewSig(html) : null;
   const bootM = !IS_EXT && S.screen !== "loading" ? root.querySelector(".boot-mark .wm-mark") : null, bootR = bootM?.getBoundingClientRect();
   const kf = root.dataset.shown === S.screen ? keepFocus(root) : () => {};
-  root.dataset.shown = S.screen; root.innerHTML = html; kf(); globalThis.__pm?.("r:dom");
-  if (bootR?.width) bootMorph(bootM, bootR, root);
-  translate(root, S.lang); globalThis.__pm?.("r:tr");
+  // Home redrawn while it's on screen (prices, balances, a tab): update it in place. Only what changed is touched, so
+  // logos don't reload, the diamond keeps its animation and nothing blinks. Any other screen is drawn fresh.
+  const inPlace = root.dataset.shown === "home" && S.screen === "home" && root.dataset.lang === S.lang && root.firstElementChild;
+  if (inPlace) {
+    const tmp = document.createElement("div"); tmp.innerHTML = html; translate(tmp, S.lang);
+    const entering = root.querySelector(".home.enter"), next = root.cloneNode(false); next.append(...tmp.childNodes);
+    morph(root, next); if (entering) root.querySelector(".home")?.classList.add("enter"); // the arrival cascade keeps playing
+    kf(); globalThis.__pm?.("r:dom"); globalThis.__pm?.("r:tr");
+  } else {
+    root.dataset.shown = S.screen; root.innerHTML = html; kf(); globalThis.__pm?.("r:dom");
+    if (bootR?.width) bootMorph(bootM, bootR, root);
+    translate(root, S.lang); root.dataset.lang = S.lang; globalThis.__pm?.("r:tr");
+  }
   if (FULL) for (const el of document.querySelectorAll(".fp-side, .fp-h")) if (el.dataset.lang !== S.lang) { translate(el, S.lang); el.dataset.lang = S.lang; }
   if (FULL) { const on = S.tour != null && S.tour < TOUR.length ? S.tour : -1; for (const e of document.querySelectorAll(".fp-ft")) e.classList.toggle("on", Number(e.dataset.ti) === on); }
   stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") fitHome(root); globalThis.__pm?.("r:fitHome"); fitLz(root); globalThis.__pm?.("r:fitLz"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
@@ -1377,7 +1403,9 @@ function bindChart(root) {
     const cur = root.querySelector("[data-chg]"); if (cur) cur.outerHTML = deltaHTML(dd, ch, fmtT(c.times[i]), c.coinOnly);
   };
   const leave = () => { S.scrubbing = false; el.classList.remove("scrub"); if (big && keep.big != null) big.innerHTML = keep.big; const cur = root.querySelector("[data-chg]"); if (cur && keep.chg) cur.outerHTML = keep.chg; };
-  svg.addEventListener("pointermove", move); svg.addEventListener("pointerdown", move); ["pointerleave", "pointerup", "pointercancel"].forEach((ev) => svg.addEventListener(ev, leave));
+  // Home can now update in place, so the same chart may be bound again: drop the old listeners first.
+  svg.__ac?.abort(); const ac = (svg.__ac = new AbortController()), o = { signal: ac.signal };
+  svg.addEventListener("pointermove", move, o); svg.addEventListener("pointerdown", move, o); ["pointerleave", "pointerup", "pointercancel"].forEach((ev) => svg.addEventListener(ev, leave, o));
 }
 
 /** Cards that catch the light: they lean toward the pointer and a sheen follows it. */
@@ -1790,7 +1818,7 @@ function fitLz(root) {
     const bw = big.getBoundingClientRect().width, max = w0 * 0.56;
     if (bw > max) { f = Math.max(16, (f * max) / bw); big.style.setProperty("font-size", `${f.toFixed(1)}px`, "important"); }
   };
-  fit(); new MutationObserver(fit).observe(big, { childList: true, subtree: true, characterData: true });
+  fit(); big.__mo?.disconnect(); (big.__mo = new MutationObserver(fit)).observe(big, { childList: true, subtree: true, characterData: true });
 }
 function lozLegend(w, loading) {
   if (loading || !w.total) return "";
@@ -5633,6 +5661,10 @@ document.addEventListener("input", (e) => {
 // Swipe sideways on Home's list: Tokens ↔ Activity. Vertical scrolling is never taken over (the first 8px decide).
 (() => {
   let g = null;
+  // The finger's speed over the last ~80 ms (px/ms), not the average since it touched down: a slow drag that ends in
+  // a flick counts as a flick, and a flick that stopped before lifting doesn't.
+  const trk = (G, t) => { const now = performance.now(); (G.s ||= []).push([now, t.clientX, t.clientY]); while (G.s.length > 2 && now - G.s[0][0] > 80) G.s.shift(); };
+  const vel = (G, k) => { const a = G.s?.[0], b = G.s?.at(-1); if (!a || b === a || performance.now() - b[0] > 60) return 0; return (b[k] - a[k]) / Math.max(8, b[0] - a[0]); };
   const reset = (pane) => { if (!pane) return; pane.style.transition = ""; pane.style.transform = ""; pane.style.boxShadow = ""; };
   document.addEventListener("touchstart", (e) => {
     g = null; if (e.touches.length !== 1) return; const t = e.touches[0], panel = document.getElementById("panel");
@@ -5644,32 +5676,35 @@ document.addEventListener("input", (e) => {
       let n = e.target, top = true; while (n && n !== sh.parentElement) { if (n.scrollTop > 0) { top = false; break; } n = n.parentElement; }
       if (top) { g = { kind: "pull", el: sh, pane: sh.closest(".pane"), y0: t.clientY, x0: t.clientX, t0: performance.now(), dy: 0 }; return; }
     }
-    if (S.panel && panel?.classList.contains("in") && t.clientX < 26 && S.panel.step !== "sending" && !S.panel.pick) { g = { kind: "back", x0: t.clientX, y0: t.clientY, t0: performance.now(), pane: panel.querySelector(".pane"), dx: 0 }; return; }
+    if (S.panel && panel?.classList.contains("in") && t.clientX < 36 && S.panel.step !== "sending" && !S.panel.pick) { g = { kind: "back", x0: t.clientX, y0: t.clientY, t0: performance.now(), pane: panel.querySelector(".pane"), dx: 0 }; return; }
     if (S.screen === "home" && !S.panel && e.target.closest(".home .tab-body, .home .tabs") && !e.target.closest(".bx-nets, .slide, .tk-chart, input, .spark")) g = { kind: "tabs", x0: t.clientX, y0: t.clientY, t0: performance.now(), dx: 0 };
   }, { passive: true });
   document.addEventListener("touchmove", (e) => {
     if (!g) return; const t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
     if (g.kind === "pull") { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; if (dy > 0 && dy > Math.abs(dx) * 1.2) { g.kind = "sheet"; g.t0 = performance.now(); } else { g = null; return; } }
-    if (g.kind === "sheet") { g.dy = Math.max(0, dy); g.el.style.transition = "none"; g.el.style.transform = `translate3d(0, ${g.dy}px, 0)`; return; }
+    if (g.kind === "sheet") { g.dy = Math.max(0, dy); trk(g, t); g.el.style.transition = "none"; g.el.style.transform = `translate3d(0, ${g.dy}px, 0)`; return; }
     if (!g.lock) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; g.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y"; if (g.lock === "y") { g = null; return; } }
-    g.dx = dx;
+    g.dx = dx; trk(g, t);
     if (g.kind === "back" && g.pane) { const x = Math.max(0, dx); g.pane.style.transition = "none"; g.pane.style.transform = `translate3d(${x}px, 0, 0)`; g.pane.style.boxShadow = `-24px 0 48px rgba(0, 0, 0, ${(0.4 * (1 - x / innerWidth)).toFixed(2)})`; }
   }, { passive: true });
   document.addEventListener("touchend", () => {
     if (!g) return; const G = g; g = null; const v = G.dx / Math.max(1, performance.now() - G.t0);
     if (G.kind === "sheet") {
-      const vy = G.dy / Math.max(1, performance.now() - G.t0), go = G.dy > 110 || (vy > 0.5 && G.dy > 30), h = G.el.offsetHeight;
-      G.el.style.transition = `transform ${go ? 0.2 : 0.32}s cubic-bezier(.2, .8, .2, 1)`; G.el.style.transform = go ? `translate3d(0, ${h}px, 0)` : "translate3d(0, 0, 0)";
+      const vy = vel(G, 2), h = G.el.offsetHeight, go = (G.dy > h * 0.3 && vy > -0.2) || (vy > 0.5 && G.dy > 24);
+      const left = go ? h - G.dy : G.dy, v0 = left > 1 ? ((go ? vy : -vy) * 1000) / left : 0; // the finger's speed, carried on
+      G.el.style.transition = `transform ${go ? 0.28 : 0.38}s ${springEase(v0, go ? 0.28 : 0.38, go ? 1 : 0.86)}`; G.el.style.transform = go ? `translate3d(0, ${h}px, 0)` : "translate3d(0, 0, 0)";
       setTimeout(() => {
         if (go) { haptic("light"); const P = S.panel; if (G.el.classList.contains("sheet")) { if (P?.pick) { P.pick = null; renderPanel(); } else if (P?.picking) { P.picking = false; renderPanel(); } } else closePanel(); }
         requestAnimationFrame(() => { G.el.style.transition = ""; G.el.style.transform = ""; });
-      }, go ? 190 : 320);
+      }, go ? 270 : 380);
       return;
     }
     if (G.kind === "back" && G.pane) {
-      const w = G.pane.clientWidth, go = G.dx > w * 0.33 || (v > 0.45 && G.dx > 40);
-      G.pane.style.transition = `transform ${go ? 0.22 : 0.3}s cubic-bezier(.2, .8, .2, 1), box-shadow .3s`; G.pane.style.transform = go ? `translate3d(${w}px, 0, 0)` : "translate3d(0, 0, 0)";
-      setTimeout(() => { if (go) { haptic("light"); goBack(); } requestAnimationFrame(() => reset(G.pane)); }, go ? 210 : 300);
+      const w = G.pane.clientWidth, vx = vel(G, 1), dx = Math.max(0, G.dx);
+      const go = (dx > w * 0.4 && vx > -0.1) || (vx > 0.35 && dx > 30); // past ~40 % (not being pulled back), or flicked
+      const left = go ? w - dx : dx, v0 = left > 1 ? ((go ? vx : -vx) * 1000) / left : 0, d = go ? 0.3 : 0.36;
+      G.pane.style.transition = `transform ${d}s ${springEase(v0, d)}, box-shadow ${d}s`; G.pane.style.transform = go ? `translate3d(${w}px, 0, 0)` : "translate3d(0, 0, 0)";
+      setTimeout(() => { if (go) { haptic("light"); goBack(); } requestAnimationFrame(() => reset(G.pane)); }, go ? 280 : 360);
     }
     if (G.kind === "tabs" && Math.abs(G.dx) > 60 && Math.abs(v) > 0.15) {
       const tabs = [...document.querySelectorAll('.home .tabs [data-act="tab"]')], cur = tabs.findIndex((b) => b.getAttribute("aria-selected") === "true"), nx = tabs[cur + (G.dx < 0 ? 1 : -1)];

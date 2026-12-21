@@ -74,6 +74,11 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 ## Next
 - **[P1] Notifications, right after Astra's visual work (owner, Dec 21).** Push alerts don't reach the owner's phone:
   find why first (subscription, worker watcher, APNs/FCM delivery) and make delivery reliable on every network.
+  Dec 21 found and fixed in the worker (14c77c5d): the watcher asked RPCs for 2,000 blocks of logs; Arbitrum's
+  free RPCs allow 100 and HyperEVM's 1,000, and the failing range was retried forever, so Arbitrum and HyperEVM
+  never alerted, and Base mainnet was ~90 days behind. Now read in accepted windows, health at
+  /api/alerts/health (all networks ~0 behind; public-RPC rate limits delay a minute at times). Still to do:
+  confirm a real alert arrives (Telegram and iPhone push), then the short wording.
   Wording as short as possible, e.g. "Withdrawal of 300 SUI started", "300 SUI kept in your Safe", "700 SUI received".
 - **[P2] In-app notifications as a signature interaction (owner's design, Dec 21; look is Astra's).** Three levels:
   routine pill (~2 s), transaction notice that evolves in place (diamond animating → check when confirmed; tap opens

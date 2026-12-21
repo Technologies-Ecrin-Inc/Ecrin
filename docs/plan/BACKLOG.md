@@ -42,7 +42,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   9. Motion: pages slide in smoothly, buttons press without bounce, Home opens fast, only changed digits fade.
 - Dec 20 (owner, P1): deeper phone test. Dec 19 evening: most of 0.30.140–0.30.153 checked on iPhone and OK (owner).
   Still to go deeper on: commitments on Sepolia (new account), Withdraw/Release/Cancel/Send confirmations, French once.
-- Dec 21, 05:30 UTC: Safe v2 live test, day-10 check (scheduled).
+- Dec 21, 05:30 UTC: Safe v2 live test, day-10 check: DONE, all four complete (Sepolia, Hoodi, Arbitrum Sepolia,
+  Optimism Sepolia; run 50735771107). Each: the rescue finished, the new wallet owns the Safe, the old wallet has
+  no way in and can't request anything, every coin still inside. Next: delete app/deployments-evm-v2-live.js
+  (waiting for the owner's OK).
 
 ## Done Dec 17–18
 - Dec 19 evening: security@ecrinprotocol.app live (security.txt, Security, About; EN/FR); 0.30.152 Send with Astra's confirmation; homepage gallery stills and turning phone live.

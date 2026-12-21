@@ -24,4 +24,4 @@ worker/received.js (reading, rules, wording), hub.js (recv_subs, recv_bal, recv_
 POST /api/push/received. App: Settings › Notifications › Coins received; on by itself only for phones with phone alerts
 already on. Solana needed no key: the server's Solana connection answers mainnet. Sui: 10 wallets a request (21 balances max).
 Not yet: other tokens, USDT, USDC on BNB, Tron, Bitcoin, XRP, Telegram and email.
-**Gap found:** the alerts server follows Solana devnet Safes only; a Solana mainnet Safe has no Safe alerts yet.
+**Checked Dec 21:** Safe alerts follow Solana devnet only, which is right for now: there is no Solana mainnet Safe. Add it with the mainnet deploy.

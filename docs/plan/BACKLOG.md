@@ -79,7 +79,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 ## Next
 - **[P1] Chrome Web Store pictures (owner):** upload the new set by hand (extension/store/*.png). Link preview live; Google
   Play banner sent for review Dec 21.
-- **[P1] Safe alerts on Solana mainnet:** the server follows devnet Safes only (found Dec 21). BNB alerts: find a reliable RPC.
+- **[P1] BNB alerts:** find a reliable RPC (the public one refuses some requests).
 - **[P1] Google Play production:** store build 0.30.167 is on the internal track since Dec 21; after the owner's Android test,
   promote it to production.
 - **[P1] Received alerts:** built in 0.30.168 (docs/plan/received-alerts.md). Next: owner's phone test; then other tokens, BTC, XRP, Tron.
@@ -125,6 +125,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 
 ## Later
 11. **[P1] Independent audit**: get 2–3 quotes; it gates the Solana mainnet Safe and the "not audited" wording.
+    When the Solana mainnet Safe is deployed (none exists: app/config-mainnet.js programId is null), Safe alerts must follow
+    it in the same release: worker/hub.js tickSol, famWhere, validVault and the wallet's pushTargets know devnet only.
 12. **[P3] Solana Safe v2**.
 13. Optional: relay key, Arbitrum test ETH.
 

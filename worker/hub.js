@@ -9,8 +9,12 @@ const WATCH_EVM = { ...EVM_NETS, ...Object.fromEntries(Object.entries(EVM_MAIN).
 // The most blocks a network's RPC returns logs for in one request (2,000 where not listed). Arbitrum's public RPCs
 // (publicnode, dRPC free) stop at 100; HyperEVM's at 1,000.
 const LOG_SPAN = { arb: 100, arbm: 100, hypem: 1000, hype: 1000 };
-// Requests a minute per network (8 where not listed): HyperEVM's RPC rate-limits quick bursts (it makes ~60 blocks a minute).
-const LOG_REQS = { hypem: 2, hype: 2 };
+// Log requests a minute per network (1 where not listed). One run of the alarm may make only so many requests
+// (Cloudflare's per-run cap) and the public RPCs rate-limit bursts, so only Arbitrum, which makes ~240 blocks a
+// minute and is read 100 at a time, gets more.
+const LOG_REQS = { arb: 4, arbm: 4 };
+// Seconds per block, to keep "far behind" to about 15 minutes of each chain.
+const BLOCK_SEC = { eth: 12, ethm: 12, hoodi: 12, arb: 0.25, arbm: 0.25, bnbm: 0.75, hypem: 1, hype: 1, tron: 3 };
 // Networks whose logs are read through their second RPC: publicnode's Arbitrum answers only the last few blocks
 // ("Archive requests require a personal token"), dRPC answers any depth in 100-block windows.
 const LOG_RPC2 = { arbm: true };
@@ -844,24 +848,26 @@ export class AlertHub extends DurableObject {
    * Walks one network's new blocks in windows its RPC accepts, saving progress after each one. Arbitrum's free RPCs
    * answer 100 blocks at most and HyperEVM's 1,000: asking for 2,000 failed every time, and the same range was retried
    * forever, so no Safe event on those networks ever alerted. A window the RPC calls too large is halved and tried
-   * again; up to 8 windows a minute, so fast networks keep up (Arbitrum makes about 240 blocks a minute). A network
+   * again; Arbitrum gets 4 windows a minute so it keeps up (it makes about 240 blocks a minute). A network
    * far behind skips to its recent blocks: an alert about something days old helps no one, and the app shows it.
    */
   async scan(net, E, ck, run) {
     const url = (LOG_RPC2[net] && E.rpc2) || E.rpc;
     const head = parseInt(await rpc(url, "eth_blockNumber", []), 16) - 2; // a couple of confirmations
-    let cursor = Number(this.get(ck) || 0), span = LOG_SPAN[net] || 2000, err = null, skipped = 0;
-    const reqs = LOG_REQS[net] || 8;
+    // (a window size the RPC once refused stays smaller for this network: remembered, not re-learned every minute)
+    let cursor = Number(this.get(ck) || 0), span = Number(this.get(`span:${ck}`)) || LOG_SPAN[net] || 2000, err = null, skipped = 0;
+    const reqs = LOG_REQS[net] || 1;
     if (!cursor) { this.set(ck, head); return this.health(ck, net, head, head, null, 0); }
-    const keep = span * reqs * 20; // about 20 minutes of reading
+    const keep = Math.max(span, Math.round(900 / (BLOCK_SEC[net] || 2))); // about 15 minutes of the chain
     if (head - cursor > keep) { skipped = head - keep - cursor; cursor = head - keep; this.set(ck, cursor); console.warn(net, "far behind, skipped", skipped, "blocks"); }
-    for (let n = 0; cursor < head && n < reqs; n++) {
+    for (let n = 0, tries = 0; cursor < head && n < reqs && tries < 12; tries++) {
       const from = cursor + 1, to = Math.min(head, from + span - 1);
-      try { await run(from, to, url); cursor = to; this.set(ck, to); err = null; }
+      try { await run(from, to, url); cursor = to; this.set(ck, to); err = null; n++; }
       catch (e) {
         err = String(e?.message || e).slice(0, 160);
-        if (/rate.?limit|too many requests|429/i.test(err)) break; // busy: carry on next minute
-        if (span > 10 && /range|block|archive|limit|exceed|too large|plan/i.test(err)) { span = Math.max(10, Math.floor(span / 2)); continue; }
+        if (/rate.?limit|too many requests|429|subrequests/i.test(err)) break; // busy: carry on next minute
+        // too large: halve and try again now (this doesn't use up the minute's requests)
+        if (span > 10 && /range|block|archive|limit|exceed|too large|plan/i.test(err)) { span = Math.max(10, Math.floor(span / 2)); this.set(`span:${ck}`, span); continue; }
         break;
       }
     }

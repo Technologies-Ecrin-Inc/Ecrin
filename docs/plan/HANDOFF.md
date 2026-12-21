@@ -94,7 +94,7 @@ in the new session, then disable the old ones (update_trigger enabled=false).
   > About 2–3 hours of the owner's time in total. Short and concrete, nothing stalling. Send a push notification
   > with the first block, then wait for the owner's go before changing the wallet, the website or anything on
   > mainnet.
-- Old trig_012f6s1UWoWL1KMxrphEoeq4 "Safe v2 live run, day 10": one-shot at 2026-12-21T05:30:00Z. Prompt:
+- (DONE Dec 21: all four complete; the pinned file is deleted.) Old trig_012f6s1UWoWL1KMxrphEoeq4 "Safe v2 live run, day 10": one-shot at 2026-12-21T05:30:00Z. Prompt:
   > Safe v2 live run, day 10 (old 3-day contracts pinned in app/deployments-evm-v2-live.js, networks sepolia,
   > hoodi, arbitrumSepolia, optimismSepolia): dispatch deploy-evm-v2 mode=live network=all on
   > lecrabe5000-droid/Ecrin, wait, read each network's output and report in plain words. On Dec 14 all four said

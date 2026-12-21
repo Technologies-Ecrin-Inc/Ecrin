@@ -44,8 +44,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Still to go deeper on: commitments on Sepolia (new account), Withdraw/Release/Cancel/Send confirmations, French once.
 - Dec 21, 05:30 UTC: Safe v2 live test, day-10 check: DONE, all four complete (Sepolia, Hoodi, Arbitrum Sepolia,
   Optimism Sepolia; run 50735771107). Each: the rescue finished, the new wallet owns the Safe, the old wallet has
-  no way in and can't request anything, every coin still inside. Next: delete app/deployments-evm-v2-live.js
-  (waiting for the owner's OK).
+  no way in and can't request anything, every coin still inside. app/deployments-evm-v2-live.js deleted (owner OK, Dec 21).
 
 ## Done Dec 17–18
 - Dec 19 evening: security@ecrinprotocol.app live (security.txt, Security, About; EN/FR); 0.30.152 Send with Astra's confirmation; homepage gallery stills and turning phone live.

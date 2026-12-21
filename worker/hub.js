@@ -12,7 +12,7 @@ const LOG_SPAN = { arb: 100, arbm: 100, hypem: 1000, hype: 1000 };
 // Log requests a minute per network (1 where not listed). One run of the alarm may make only so many requests
 // (Cloudflare's per-run cap) and the public RPCs rate-limit bursts, so only Arbitrum, which makes ~240 blocks a
 // minute and is read 100 at a time, gets more.
-const LOG_REQS = { arb: 4, arbm: 4 };
+const LOG_REQS = { arb: 6, arbm: 4 }; // (Arbitrum Sepolia is read every other minute)
 // Seconds per block, and how many hours behind a network may be before it skips ahead (6 where not listed). Skipped
 // blocks are never read, so an alert in them is lost: only skip what's too old to help. Arbitrum catches up slowly.
 const BLOCK_SEC = { eth: 12, ethm: 12, hoodi: 12, arb: 0.25, arbm: 0.25, bnbm: 0.45, hypem: 1, hype: 1, tron: 3 };
@@ -702,9 +702,13 @@ export class AlertHub extends DurableObject {
     if (now % 300 < 60) await this.tickPrices().catch((e) => console.error("prices", e)); // every 5 minutes
     await this.tickSol(now).catch((e) => console.error("sol", e));
     for (const net of Object.keys(SUI_GQL)) await this.tickSui(net, now).catch((e) => console.error(net, e));
-    for (const net of Object.keys(WATCH_EVM)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
+    // One run may make only so many requests (Cloudflare's cap): real-money networks go first, every minute; the test
+    // networks take turns, the v1 Safes on even minutes and the v2 ones on odd minutes.
+    const nets = Object.keys(WATCH_EVM), even = Math.floor(now / 60) % 2 === 0;
+    for (const net of nets.filter((k) => WATCH_EVM[k].real)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
+    if (even) for (const net of nets.filter((k) => !WATCH_EVM[k].real)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
     for (const net of Object.keys(WATCH_TRON)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
-    for (const net of Object.keys(WATCH_EVM)) await this.tickEvmV2(net, now).catch((e) => console.error(net, "v2", e));
+    if (!even) for (const net of nets) await this.tickEvmV2(net, now).catch((e) => console.error(net, "v2", e));
     await this.tickRelay(now).catch((e) => console.error("relay", e));
   }
 

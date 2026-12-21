@@ -74,6 +74,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 5. **[P1] Chrome Web Store**: 0.30.147 is the store version (checked Dec 20). Next: publish the latest (0.30.153) after the owner's go.
 
 ## Next
+- **[P1] Emails: check in real inboxes (owner).** Astra's design is live since Dec 21 (572b64f4). Ask for alerts with a
+  new address, screenshot Gmail and Apple Mail (light and dark), and one real alert email.
 - **[P1] Notifications, right after Astra's visual work (owner, Dec 21).** Push alerts don't reach the owner's phone:
   find why first (subscription, worker watcher, APNs/FCM delivery) and make delivery reliable on every network.
   Dec 21 found and fixed in the worker (14c77c5d): the watcher asked RPCs for 2,000 blocks of logs; Arbitrum's

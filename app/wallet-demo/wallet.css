@@ -1215,7 +1215,11 @@ body, button, input, textarea, select { font-family: var(--font); letter-spacing
 #root.scrolled .top-total { opacity: 1; transform: none; } #root.scrolled .acct-a { display: none; }
 #root.scrolled .top { box-shadow: 0 1px 0 var(--line); }
 .mkt-h span { display: inline-flex; align-items: center; gap: 6px; }
-.live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--eb); box-shadow: 0 0 0 0 color-mix(in srgb, var(--eb) 60%, transparent); animation: live 2s ease-out infinite; }
+/* The pulse is a ring that grows and fades (moved by the GPU). It used to animate a shadow, which made the page
+   repaint on every frame, forever, even with nothing else happening. Same look: 6 pt dot, ring out to 7 pt. */
+.live-dot { position: relative; width: 6px; height: 6px; border-radius: 50%; background: var(--eb); }
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: color-mix(in srgb, var(--eb) 55%, transparent); animation: live-ring 2s ease-out infinite; }
+@keyframes live-ring { from { transform: scale(1); opacity: 1; } to { transform: scale(3.333); opacity: 0; } }
 @keyframes live { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--eb) 55%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
 .mkt small.up { color: var(--eb); } :root[data-theme="dark"] .mkt small.up { color: #7f98ff; } .mkt small.dn { color: var(--muted); }
 .px { border-radius: 4px; transition: color .4s; } .px.flash-up { animation: fl-up 1.2s ease; } .px.flash-dn { animation: fl-dn 1.2s ease; }
@@ -1224,7 +1228,7 @@ body, button, input, textarea, select { font-family: var(--font); letter-spacing
 .ch-dot { animation: live 2.4s ease-out infinite; }
 .rv .spark path { stroke-dasharray: 160; stroke-dashoffset: 160; }
 .rv.in .spark path { animation: ea-draw 1.1s var(--ease) calc(var(--d, 0ms) + .2s) forwards; }
-@media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; } .spark path { animation: none; stroke-dashoffset: 0; } .live-dot, .ch-dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; } .spark path { animation: none; stroke-dashoffset: 0; } .live-dot::after, .ch-dot { animation: none; } .live-dot::after { opacity: 0; } }
 /* QR: the logo sits in a white ring sized for high error correction */
 .qr-c { padding: 5px !important; box-shadow: 0 0 0 3px #fff; } .qr-c .coin { width: 40px !important; height: 40px !important; }
 .qr-c { position: absolute; } .qr-b { position: absolute; right: -2px; bottom: -2px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; line-height: 0; } .qr-b .coin { width: 16px !important; height: 16px !important; }
@@ -1619,7 +1623,7 @@ button.sf-tile { cursor: pointer; } button.sf-tile:active { transform: scale(.97
 @keyframes sf-pop { from { opacity: 0; transform: scale(.7); } }
 @keyframes sf-rise { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .sf.intro *, .sf-aura i, .sf-go::after, .sf-hero.alert .sf-tk { animation: none !important; } }
-:root[data-theme] .pane:has(.sf) .phead { background: transparent; box-shadow: none; }
+:root[data-theme] .pane.x-sf .phead { background: transparent; box-shadow: none; }
 /* ---- Face ID unlock: a scanning Ecrin lozenge ---- */
 .bio-scr { position: relative; isolation: isolate; display: grid; place-items: center; align-content: center; gap: 18px; min-height: 100%; overflow: hidden; }
 .bio-scr .aura { height: 100%; -webkit-mask-image: none; mask-image: none; }
@@ -1720,7 +1724,7 @@ button.sf-tile { cursor: pointer; } button.sf-tile:active { transform: scale(.97
   background: radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, .3), transparent 55%), linear-gradient(120deg, #2f5bff, #4b74ff 50%, #00a8ff); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 16px 36px -14px #2f5bff; }
 .sx-go:disabled { cursor: default; opacity: .55; filter: saturate(.6); }
 .pane.fresh .sx > * { animation: sf-rise .5s cubic-bezier(.2, .8, .2, 1) both; } .pane.fresh .sx > :nth-child(3) { animation-delay: .06s; } .pane.fresh .sx > :nth-child(4) { animation-delay: .12s; } .pane.fresh .sx > :nth-child(n+5) { animation-delay: .18s; }
-:root[data-theme] .pane:has(.sx) .phead { background: transparent; box-shadow: none; }
+:root[data-theme] .pane.x-sx .phead { background: transparent; box-shadow: none; }
 :root[data-theme="light"] .sx-card, :root[data-theme="light"] .sx-kv { background: rgba(255, 255, 255, .8); } :root[data-theme="light"] .sx-in::placeholder, :root[data-theme="light"] .sx-out.zero { color: rgba(0, 0, 0, .25); }
 @media (prefers-reduced-motion: reduce) { .sx-live i, .pane.fresh .sx > * { animation: none; } }
 .sx { grid-template-columns: minmax(0, 1fr); } .sx > *, .sx-card, .sx-pair { min-width: 0; }
@@ -2221,7 +2225,7 @@ body.stacked #root, :root[data-theme] body.stacked #root { transform: translateX
 .cv-sf { gap: 0; padding: 0; } .cv-sf .sf-stage { width: 230px; height: 230px; margin: -10px auto -14px; }
 .cv-sf .sf-tot { font-size: 26px; } .cv-sf .sf-mid .lbl { font-size: 10.5px; } .cv-sf .sf-ic { width: 26px; height: 26px; margin-bottom: 4px; } .cv-sf .sf-ic svg { width: 15px; height: 15px; }
 /* coin page: the back button sits on the page, no separate band */
-:root[data-theme] .pane:has(.tk-page) .phead { background: transparent !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+:root[data-theme] .pane.x-tk .phead { background: transparent !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 /* 0.7.2: each coin keeps its own colour in the lozenge, with a matching bubble by its name */
 :root[data-theme] .lz-seg, :root[data-theme] .lz-seg.r0, :root[data-theme] .lz-seg.r1, :root[data-theme] .lz-seg.r2, :root[data-theme] .lz-seg.r3 { stroke: var(--cc) !important; }
 .cdot { display: inline-block; width: 8px; height: 8px; margin: 0 7px 1px 0; border-radius: 50%; vertical-align: middle; background: var(--cc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cc) 22%, transparent), 0 0 8px color-mix(in srgb, var(--cc) 55%, transparent); }
@@ -2962,7 +2966,7 @@ html:root[data-theme="light"] .coin.letter, html:root[data-theme="light"] .coin.
 .tk-prev .coin.sk { border-radius: 50%; } .tk-prev .sk-t { color: var(--muted); font-weight: 500; }
 
 /* Add a token: search by name, prices to pick the real one */
-.tk-prev:has(.tk-res), .tk-prev:has(.tk-none) { display: block; min-height: 0; }
+.tk-prev.x-res, .tk-prev.x-none { display: block; min-height: 0; }
 .tk-res { display: grid; gap: 2px; margin: 0 -6px; }
 .tk-h { padding: 2px 8px 6px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
 .tk-r { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 8px; border: 0; border-radius: 14px; background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background-color .15s, transform .15s; }
@@ -3368,9 +3372,9 @@ body.stacked.grow-open #root, :root[data-theme] body.stacked.grow-open #root { t
 
 /* ---------- polish pass ---------- */
 /* message screens (coming soon, not here yet): a calm icon tile above the title */
-.cv > .cv-art:not(:has(.mv)):not(:has(.sf)) { display: grid; place-items: center; width: 64px; height: 64px; margin: 18px auto 14px; border-radius: 20px; color: #9db0ff; background: rgba(91, 124, 255, .13); box-shadow: inset 0 0 0 1px rgba(125, 151, 255, .22); }
-.cv > .cv-art:not(:has(.mv)):not(:has(.sf)) > svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-:root[data-theme="dark"] .cv > .cv-art:not(:has(.mv)):not(:has(.sf)) { color: var(--ivory); background: rgba(242, 239, 232, .07); box-shadow: inset 0 0 0 1px rgba(242, 239, 232, .1); }
+.cv > .cv-art:not(.x-mv):not(.x-sf) { display: grid; place-items: center; width: 64px; height: 64px; margin: 18px auto 14px; border-radius: 20px; color: #9db0ff; background: rgba(91, 124, 255, .13); box-shadow: inset 0 0 0 1px rgba(125, 151, 255, .22); }
+.cv > .cv-art:not(.x-mv):not(.x-sf) > svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme="dark"] .cv > .cv-art:not(.x-mv):not(.x-sf) { color: var(--ivory); background: rgba(242, 239, 232, .07); box-shadow: inset 0 0 0 1px rgba(242, 239, 232, .1); }
 /* forms: every label has air above it */
 .pane p + .fld, .pane .fld + .fld, .pane .dd + .fld, .pane .tk-net + .fld, .pane .note + .fld, .pane .fld + .note, .pane .fine + .fld { margin-top: 14px; }
 .pane .fld + .btn, .pane .fld + .err + .btn { margin-top: 14px; }
@@ -3706,7 +3710,7 @@ html:root[data-theme] #panel .tk-page .tk-chart svg path[stroke] { filter: drop-
 @media (max-width: 340px) {
   .sf-stage { width: min(300px, 88vw) !important; height: auto !important; aspect-ratio: 1; margin: -6px auto -12px !important; }
   .sf-tiles { gap: 6px !important; } .sf-tile { min-width: 0; padding: 10px !important; } .sf-tile b { font-size: 15px !important; }
-  .srow:has(.seg) { flex-wrap: wrap; row-gap: 8px; } .srow:has(.seg) .seg { margin-left: auto; }
+  .srow.x-seg { flex-wrap: wrap; row-gap: 8px; } .srow.x-seg .seg { margin-left: auto; }
   .srow .seg button { padding: 0 8px !important; min-width: 0 !important; }
 }
 .sf-tile, .srow > * { min-width: 0; }
@@ -3719,8 +3723,8 @@ html:root[data-theme] #panel .tk-page .tk-chart svg path[stroke] { filter: drop-
 @media (max-width: 380px) { :root[data-theme] .home .shortcuts { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px !important; } }
 @media (max-width: 340px) { :root[data-theme] .home .acts button { padding-left: 10px !important; padding-right: 10px !important; gap: 5px !important; font-size: 14px !important; } }
 .wc { grid-template-columns: minmax(0, 1fr); } .wc > * { min-width: 0; } .wc .sub { overflow-wrap: anywhere; }
-.ar-t small:has(.up, .dn) { white-space: normal !important; display: flex; flex-wrap: wrap; column-gap: 5px; overflow: visible !important; text-overflow: clip !important; }
-.ar-t small:has(.up, .dn) span { white-space: nowrap; }
+.ar-t small.x-ud { white-space: normal !important; display: flex; flex-wrap: wrap; column-gap: 5px; overflow: visible !important; text-overflow: clip !important; }
+.ar-t small.x-ud span { white-space: nowrap; }
 :root[data-theme] .home .shortcuts { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px !important; column-gap: 8px !important; }
 
 /* Earn: stake rows (one line + a subtitle), compact top when there's a list, unstake screen */
@@ -3772,8 +3776,8 @@ html:root[data-theme] .home .shortcuts .sc span { width: 50px !important; height
 .ar-t small svg { width: 12px !important; height: 12px !important; flex: none; fill: none !important; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tk-sv { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 /* at the top the header is see-through (the coin's glow runs behind the back arrow, no bar); it frosts only once you scroll */
-html:root[data-theme] #panel .pane:has(.tk-page) .phead { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; transition: background-color .25s; margin-left: -16px !important; margin-right: -16px !important; padding-left: 8px; padding-right: 8px; }
-html:root[data-theme] #panel .pane.scrolled:has(.tk-page) .phead { background: color-mix(in srgb, var(--bg, #0c0d0f) 78%, transparent) !important; backdrop-filter: blur(18px) saturate(1.3) !important; -webkit-backdrop-filter: blur(18px) saturate(1.3) !important; }
+html:root[data-theme] #panel .pane.x-tk .phead { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; transition: background-color .25s; margin-left: -16px !important; margin-right: -16px !important; padding-left: 8px; padding-right: 8px; }
+html:root[data-theme] #panel .pane.scrolled.x-tk .phead { background: color-mix(in srgb, var(--bg, #0c0d0f) 78%, transparent) !important; backdrop-filter: blur(18px) saturate(1.3) !important; -webkit-backdrop-filter: blur(18px) saturate(1.3) !important; }
 
 /* Home: the Staked section */
 .stk { display: grid; margin: 12px 0 4px; padding: 4px 4px 6px; border-radius: 22px; background: radial-gradient(120% 100% at 0% 0%, rgba(47, 91, 255, .12), transparent 55%), rgba(18, 20, 32, .55);
@@ -4209,10 +4213,10 @@ html:root[data-theme] #panel .pfoot.kp-foot .kp { gap: 0 !important; }
 html:root[data-theme] #panel .pfoot.kp-foot .kp button { height: 46px !important; min-height: 0 !important; padding: 0 !important; font-size: 23px !important; }
 html:root[data-theme] #panel .pfoot.kp-foot .btn.xl { min-height: 50px !important; height: 50px; margin-top: 2px; }
 /* Send with the keypad: a tighter amount block so 25% / 50% / Max and the fee stay above the keypad */
-html:root[data-theme] #panel .amt:has(.amt-pad) { padding: 14px 0 6px !important; gap: 6px !important; }
-html:root[data-theme] #panel .amt:has(.amt-pad) .pcts { margin-top: 6px !important; }
-html:root[data-theme] #panel .pane:has(.amt-pad) .fee-line, html:root[data-theme] #panel .pane:has(.amt-pad) .feeline { margin-top: 6px !important; padding: 8px 12px !important; }
-html:root[data-theme] #panel .pane:has(.pfoot.kp-foot) { padding-bottom: 0 !important; }
+html:root[data-theme] #panel .amt.x-pad { padding: 14px 0 6px !important; gap: 6px !important; }
+html:root[data-theme] #panel .amt.x-pad .pcts { margin-top: 6px !important; }
+html:root[data-theme] #panel .pane.x-pad .fee-line, html:root[data-theme] #panel .pane.x-pad .feeline { margin-top: 6px !important; padding: 8px 12px !important; }
+html:root[data-theme] #panel .pane.x-kpf { padding-bottom: 0 !important; }
 html:root[data-theme] #panel .pfoot.kp-foot .kp button { height: 44px !important; }
 html:root[data-theme] #panel .pfoot.kp-foot .kp-bar { margin: -4px 0 -6px; } html:root[data-theme] #panel .pfoot.kp-foot .kp-bar button { padding: 4px; }
 .pcts.kp-pcts { display: flex; justify-content: center; gap: 8px; margin: 0 0 2px; }
@@ -4226,27 +4230,27 @@ html:root[data-theme] #panel .pfoot.kp-foot .kp-bar { margin: -4px 0 -6px; } htm
 /* ---------------------------------------------------------------- amount screens with the keypad: everything fits
    The keypad, the % buttons and the button sit at the bottom; above them, the screen is compact enough to fit on a
    phone without scrolling: the ⇅ currency switch sits on the same line as the value, smaller gaps, a slimmer rail. */
-html:root[data-theme] #panel .pane:has(.pfoot.kp-foot) .phead { margin-bottom: 0 !important; }
+html:root[data-theme] #panel .pane.x-kpf .phead { margin-bottom: 0 !important; }
 /* Send */
-html:root[data-theme] #panel .amt:has(.amt-pad) { display: flex !important; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 8px; row-gap: 4px !important; padding: 6px 0 2px !important; }
-html:root[data-theme] #panel .amt:has(.amt-pad) > .amt-in { flex: 0 0 100%; justify-content: center; }
-html:root[data-theme] #panel .amt:has(.amt-pad) > .amt-usd { margin: 0 !important; }
-html:root[data-theme] #panel .amt:has(.amt-pad) > .fx-sw { margin: 0 !important; height: 28px; padding: 0 10px; font-size: 13.5px; }
-html:root[data-theme] #panel .amt:has(.amt-pad) > .avail { flex: 0 0 100%; margin: 2px 0 0 !important; font-size: 13.5px; }
-html:root[data-theme] #panel .pane:has(.amt-pad) .snd-fee { margin: 8px 0 0 !important; padding: 7px 12px !important; font-size: 14px !important; }
-html:root[data-theme] #panel .pane:has(.amt-pad) .who-chip { min-height: 0 !important; padding-top: 8px !important; padding-bottom: 8px !important; }
-html:root[data-theme] #panel .pane:has(.amt-pad) .from { margin-bottom: 4px !important; padding-top: 6px !important; padding-bottom: 6px !important; }
+html:root[data-theme] #panel .amt.x-pad { display: flex !important; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 8px; row-gap: 4px !important; padding: 6px 0 2px !important; }
+html:root[data-theme] #panel .amt.x-pad > .amt-in { flex: 0 0 100%; justify-content: center; }
+html:root[data-theme] #panel .amt.x-pad > .amt-usd { margin: 0 !important; }
+html:root[data-theme] #panel .amt.x-pad > .fx-sw { margin: 0 !important; height: 28px; padding: 0 10px; font-size: 13.5px; }
+html:root[data-theme] #panel .amt.x-pad > .avail { flex: 0 0 100%; margin: 2px 0 0 !important; font-size: 13.5px; }
+html:root[data-theme] #panel .pane.x-pad .snd-fee { margin: 8px 0 0 !important; padding: 7px 12px !important; font-size: 14px !important; }
+html:root[data-theme] #panel .pane.x-pad .who-chip { min-height: 0 !important; padding-top: 8px !important; padding-bottom: 8px !important; }
+html:root[data-theme] #panel .pane.x-pad .from { margin-bottom: 4px !important; padding-top: 6px !important; padding-bottom: 6px !important; }
 /* Protect / Withdraw */
-html:root[data-theme] #panel .mv2:has(.kp-foot) { gap: 8px !important; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) .rail .rt { padding: 8px 12px !important; min-height: 0 !important; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) .rail .rt b { font-size: 18px !important; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-src .from { padding-top: 6px !important; padding-bottom: 6px !important; margin: 0 !important; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-to { padding-top: 8px !important; padding-bottom: 8px !important; margin: 0 !important; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-amt { margin: 4px 0 0 !important; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-amt b { font-size: clamp(38px, 11vw, 50px) !important; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-sub { margin: 0 !important; min-height: 0 !important; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) .fx-sw { margin: 0 auto !important; height: 28px; padding: 0 10px; font-size: 13.5px; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-note { margin: 0 !important; padding: 0 4px !important; font-size: 13.5px !important; line-height: 1.35 !important; }
+html:root[data-theme] #panel .mv2.x-kp { gap: 8px !important; }
+html:root[data-theme] #panel .mv2.x-kp .rail .rt { padding: 8px 12px !important; min-height: 0 !important; }
+html:root[data-theme] #panel .mv2.x-kp .rail .rt b { font-size: 18px !important; }
+html:root[data-theme] #panel .mv2.x-kp .mv-src .from { padding-top: 6px !important; padding-bottom: 6px !important; margin: 0 !important; }
+html:root[data-theme] #panel .mv2.x-kp .mv-to { padding-top: 8px !important; padding-bottom: 8px !important; margin: 0 !important; }
+html:root[data-theme] #panel .mv2.x-kp .mv-amt { margin: 4px 0 0 !important; }
+html:root[data-theme] #panel .mv2.x-kp .mv-amt b { font-size: clamp(38px, 11vw, 50px) !important; }
+html:root[data-theme] #panel .mv2.x-kp .mv-sub { margin: 0 !important; min-height: 0 !important; }
+html:root[data-theme] #panel .mv2.x-kp .fx-sw { margin: 0 auto !important; height: 28px; padding: 0 10px; font-size: 13.5px; }
+html:root[data-theme] #panel .mv2.x-kp .mv-note { margin: 0 !important; padding: 0 4px !important; font-size: 13.5px !important; line-height: 1.35 !important; }
 /* the dock itself: tighter rows */
 html:root[data-theme] #panel .pfoot.kp-foot .kp-pcts { margin: 0 !important; } html:root[data-theme] #panel .pfoot.kp-foot .kp-pcts button { height: 32px !important; min-height: 0 !important; }
 html:root[data-theme] #panel .pfoot.kp-foot .kp button { height: 44px !important; }
@@ -4254,34 +4258,34 @@ html:root[data-theme] #panel .pfoot.kp-foot .kp button { height: 44px !important
 @media (max-height: 700px) {
   html:root[data-theme] #panel .pfoot.kp-foot .kp button { height: 38px !important; font-size: 21px !important; }
   html:root[data-theme] #panel .pfoot.kp-foot .btn.xl, html:root[data-theme] #panel .pfoot.kp-foot .slide { min-height: 46px !important; height: 46px !important; }
-  html:root[data-theme] #panel .amt-in .amt-pad, html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-amt b { font-size: 40px !important; }
-  html:root[data-theme] #panel .mv2:has(.kp-foot) .rail .rt small { display: none; }
+  html:root[data-theme] #panel .amt-in .amt-pad, html:root[data-theme] #panel .mv2.x-kp .mv-amt b { font-size: 40px !important; }
+  html:root[data-theme] #panel .mv2.x-kp .rail .rt small { display: none; }
 }
 @media (max-height: 830px) {
-  html:root[data-theme] #panel .mv2:has(.kp-foot) { gap: 6px !important; }
-  html:root[data-theme] #panel .mv2:has(.kp-foot) .rail .rt small { display: none; }
-  html:root[data-theme] #panel .mv2:has(.kp-foot) .rail .rt { padding: 7px 12px !important; }
+  html:root[data-theme] #panel .mv2.x-kp { gap: 6px !important; }
+  html:root[data-theme] #panel .mv2.x-kp .rail .rt small { display: none; }
+  html:root[data-theme] #panel .mv2.x-kp .rail .rt { padding: 7px 12px !important; }
 }
 @media (max-height: 700px) {
   html:root[data-theme] #panel .pfoot.kp-foot .kp button { height: 36px !important; }
   html:root[data-theme] #panel .pfoot.kp-foot .kp-pcts button { height: 30px !important; }
   html:root[data-theme] #panel .pfoot.kp-foot { padding-top: 6px !important; gap: 2px !important; }
-  html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-note { font-size: 13px !important; }
+  html:root[data-theme] #panel .mv2.x-kp .mv-note { font-size: 13px !important; }
 }
 @media (max-height: 700px) {
-  html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-to { padding-top: 5px !important; padding-bottom: 5px !important; }
-  html:root[data-theme] #panel .mv2:has(.kp-foot) .rail .rt { padding: 5px 12px !important; }
-  html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-amt b { font-size: 36px !important; }
-  html:root[data-theme] #panel .mv2:has(.kp-foot) .mv-src .from { padding-top: 4px !important; padding-bottom: 4px !important; }
+  html:root[data-theme] #panel .mv2.x-kp .mv-to { padding-top: 5px !important; padding-bottom: 5px !important; }
+  html:root[data-theme] #panel .mv2.x-kp .rail .rt { padding: 5px 12px !important; }
+  html:root[data-theme] #panel .mv2.x-kp .mv-amt b { font-size: 36px !important; }
+  html:root[data-theme] #panel .mv2.x-kp .mv-src .from { padding-top: 4px !important; padding-bottom: 4px !important; }
 }
 
 /* Amount screens use the whole screen: the keypad dock sits on the bottom edge, and what you're typing sits centred in
    the space above it (the amount on Send, Protect and Withdraw; both cards on Swap). */
-html:root[data-theme] #panel .pane:has(.pfoot.kp-foot) { display: flex !important; flex-direction: column !important; }
+html:root[data-theme] #panel .pane.x-kpf { display: flex !important; flex-direction: column !important; }
 html:root[data-theme] #panel .pane > .pfoot.kp-foot, html:root[data-theme] #panel .mv2 > .pfoot.kp-foot { margin-top: auto !important; }
-html:root[data-theme] #panel .pane > .amt:has(.amt-pad) { margin-top: auto !important; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) { flex: 1 1 auto; min-height: 0; display: flex !important; flex-direction: column; }
-html:root[data-theme] #panel .mv2:has(.kp-foot) > .mv-amt { margin-top: auto !important; }
+html:root[data-theme] #panel .pane > .amt.x-pad { margin-top: auto !important; }
+html:root[data-theme] #panel .mv2.x-kp { flex: 1 1 auto; min-height: 0; display: flex !important; flex-direction: column; }
+html:root[data-theme] #panel .mv2.x-kp > .mv-amt { margin-top: auto !important; }
 html:root[data-theme] #panel .sx.kp-open { margin-top: auto !important; }
 /* "Done" on the swap keypad: a round check that springs */
 .kp-bar { margin: -2px 0 2px !important; }
@@ -4293,13 +4297,13 @@ html:root[data-theme] #panel .sx.kp-open { margin-top: auto !important; }
 @media (prefers-reduced-motion: reduce) { .pfoot.kp-foot .kp-done svg path { animation: none; } }
 /* small phones: nothing left over to centre into, so keep the compact stack (the dock still sits on the bottom) */
 @media (max-height: 700px) {
-  html:root[data-theme] #panel .mv2:has(.kp-foot) > .mv-amt, html:root[data-theme] #panel .pane > .amt:has(.amt-pad), html:root[data-theme] #panel .sx.kp-open { margin-top: 4px !important; }
-  html:root[data-theme] #panel .mv2:has(.kp-foot) { gap: 4px !important; }
+  html:root[data-theme] #panel .mv2.x-kp > .mv-amt, html:root[data-theme] #panel .pane > .amt.x-pad, html:root[data-theme] #panel .sx.kp-open { margin-top: 4px !important; }
+  html:root[data-theme] #panel .mv2.x-kp { gap: 4px !important; }
 }
 
 /* A sheet (Accounts, Networks) rises over the home: the home stays centred and only dims, it never slides sideways. */
-html:root[data-theme] body.stacked:has(#panel .pane.as-sheet) #root { transform: none !important; filter: brightness(.55) !important; border-radius: 0 !important; }
-html:root[data-theme="light"] body.stacked:has(#panel .pane.as-sheet) #root { filter: brightness(.8) !important; }
+html:root[data-theme] body.stacked.x-sheet #root { transform: none !important; filter: brightness(.55) !important; border-radius: 0 !important; }
+html:root[data-theme="light"] body.stacked.x-sheet #root { filter: brightness(.8) !important; }
 
 /* Earn diamond: the caption fits inside the diamond, the "estimate" note on its own smaller line */
 html:root[data-theme] .ern-mid small { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -4313,7 +4317,7 @@ html:root[data-theme] .ern-mid small.ern-est { font-size: 10.5px; letter-spacing
 .srow:active .tsw i { width: 22px; } .srow:active .tsw.on i { transform: translateX(12px); }
 :root[data-theme="light"] .tsw { background: rgba(10, 14, 40, .14); box-shadow: inset 0 0 0 1px rgba(10, 14, 40, .06); }
 .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.srow .sv:has(.tsw) { display: inline-flex; align-items: center; gap: 6px; }
+.srow .sv.x-tsw { display: inline-flex; align-items: center; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .tsw, .tsw i { transition: none; } }
 
 /* Accounts: the total of all wallets, and Move up / Move down while renaming */
@@ -4340,10 +4344,10 @@ html[data-side], html[data-side] body { width: 100%; height: 100vh; min-width: 0
 .pa-form .fine { margin: 0; }
 
 /* Settings rows: a long label (French, small phones) wraps on its own line; the switch or value stays on the right */
-html:root[data-theme] .srow:not(:has(.seg)) { flex-wrap: nowrap !important; }
-html:root[data-theme] .srow:not(:has(.seg)) > span:first-child { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: break-word; line-height: 1.25; min-width: min(46%, max-content); }
-html:root[data-theme] .srow:not(:has(.seg)) > .sv { flex: 0 0 auto; margin-left: 10px; text-align: right; }
-html:root[data-theme] .srow:not(:has(.seg)) > .sv:not(:has(.tsw)) { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root[data-theme] .srow:not(.x-seg) { flex-wrap: nowrap !important; }
+html:root[data-theme] .srow:not(.x-seg) > span:first-child { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: break-word; line-height: 1.25; min-width: min(46%, max-content); }
+html:root[data-theme] .srow:not(.x-seg) > .sv { flex: 0 0 auto; margin-left: 10px; text-align: right; }
+html:root[data-theme] .srow:not(.x-seg) > .sv:not(.x-tsw) { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Coin colours on the diamond: every coin keeps its own colour in every look (Ecrin, dark, light) */
 html:root[data-theme] .lz .lz-seg.lz-seg[data-u], html:root[data-skin][data-theme] .lz .lz-seg.lz-seg[data-u] { stroke: var(--cc) !important; }
@@ -4766,7 +4770,7 @@ html:root[data-theme] #panel .sx3 .bx-q.in.open { display: grid; margin-top: 8px
 @keyframes sx3-open { from { opacity: 0; transform: translateY(-6px); } }
 
 /* the main button: Ecrin blue once there's something to do */
-html:root[data-theme] #panel .pane:has(.sx3) .pfoot .btn.primary:not(:disabled) { background: #2f5bff !important; color: #fff !important; box-shadow: 0 12px 30px -12px rgba(47, 91, 255, .8) !important; }
+html:root[data-theme] #panel .pane.x-sx3 .pfoot .btn.primary:not(:disabled) { background: #2f5bff !important; color: #fff !important; box-shadow: 0 12px 30px -12px rgba(47, 91, 255, .8) !important; }
 
 /* the review: the Ecrin diamond between what you pay and what you get */
 html:root[data-theme] #panel .sx3 .bx-side { background: var(--sx-card) !important; border: 1px solid var(--sx-line) !important; border-radius: 24px !important; }
@@ -4847,7 +4851,7 @@ html:root[data-skin="ecrin"] .mo > .pfoot:not(#z), html:root[data-skin="ecrin"] 
 html:root[data-skin="ecrin"] #panel .pfoot.mv-foot:not(#z):not(#y) { background: linear-gradient(to bottom, rgba(7, 16, 56, 0), #071038 22px) !important; }
 
 /* Ecrin: the action to take is white with Ecrin-blue text, so it never blends into the blue */
-html:root[data-skin="ecrin"] .btn.primary:not(:disabled):not(.danger):not(#z):not(#y), html:root[data-skin="ecrin"] #panel .pane:has(.sx3) .pfoot .btn.primary:not(:disabled):not(#z):not(#y), html:root[data-skin="ecrin"] .hold:not(#z):not(#y) { background: #fff !important; color: #1f3fd6 !important; box-shadow: 0 10px 26px -14px rgba(0, 0, 0, .55) !important; }
+html:root[data-skin="ecrin"] .btn.primary:not(:disabled):not(.danger):not(#z):not(#y), html:root[data-skin="ecrin"] #panel .pane.x-sx3 .pfoot .btn.primary:not(:disabled):not(#z):not(#y), html:root[data-skin="ecrin"] .hold:not(#z):not(#y) { background: #fff !important; color: #1f3fd6 !important; box-shadow: 0 10px 26px -14px rgba(0, 0, 0, .55) !important; }
 html:root[data-skin="ecrin"] .btn.primary:not(:disabled):not(.danger):not(#z):not(#y):hover { background: #eef1ff !important; }
 html:root[data-skin="ecrin"] :is(.btn.primary:not(:disabled):not(.danger), .hold):not(#z):not(#y) svg { color: #1f3fd6 !important; stroke: #1f3fd6 !important; }
 html:root[data-skin="ecrin"] .hold .hold-fill:not(#z):not(#y) { background: rgba(47, 91, 255, .22) !important; }
@@ -4931,7 +4935,7 @@ html:root[data-theme] .home .sfl .sfl-main:not(#z) { min-width: 0; flex: 0 1 aut
 .snd-meta { display: grid; gap: 7px; margin: 14px 16px 0; padding: 11px 14px; border-radius: 14px; background: rgba(127, 127, 127, .07); font-size: 15px; }
 .snd-meta > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .snd-meta span { color: var(--muted); } .snd-meta b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); } .snd-meta small { color: var(--muted); font-weight: 500; margin-left: 4px; }
-html:root[data-theme] #panel .pane:has(.amt-pad) .snd-meta { margin: 8px 0 0 !important; padding: 8px 12px !important; gap: 5px; font-size: 14px !important; }
+html:root[data-theme] #panel .pane.x-pad .snd-meta { margin: 8px 0 0 !important; padding: 8px 12px !important; gap: 5px; font-size: 14px !important; }
 .rev-l dd .rev-eta { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; font-weight: 500; }
 html:root[data-theme="light"] .act-live .al-ic { background: rgba(47, 91, 255, .1); color: #2f5bff; }
 html:root[data-theme="light"] .act-live .al-spin rect { stroke: #2f5bff; }
@@ -5023,8 +5027,8 @@ html:root[data-theme="light"] .home .addm .am-art { color: #2f5bff; }
 .home .empty.art.quiet { padding-top: 18px; padding-bottom: 18px; }
 @media (prefers-reduced-motion: reduce) { .home .addm .am-art { animation: none; } }
 /* very short screens (iPhone SE): the keypad needs the room; the review still says when it arrives */
-@media (max-height: 590px) { html:root[data-theme] #panel .pane:has(.amt-pad) .snd-meta > div:nth-child(2):not(#z) { display: none; } }
-@media (max-height: 590px) { html:root[data-theme] #panel .pane:has(.amt-pad) .snd-meta:not(#z) { padding: 5px 12px !important; margin-top: 4px !important; } }
+@media (max-height: 590px) { html:root[data-theme] #panel .pane.x-pad .snd-meta > div:nth-child(2):not(#z) { display: none; } }
+@media (max-height: 590px) { html:root[data-theme] #panel .pane.x-pad .snd-meta:not(#z) { padding: 5px 12px !important; margin-top: 4px !important; } }
 
 /* The bar at the top of a scrolled screen is solid (no frosted see-through): text slides cleanly under it instead of
    showing through as a blur. */
@@ -5274,7 +5278,7 @@ html:root #panel .pane .phead:not(#z) { background-clip: border-box !important; 
 .sx-btn.pri { box-shadow: 0 8px 24px rgba(120,150,255,.25), inset 0 -1px 0 rgba(0,0,0,.06); }
 .sx-h { margin: 26px 4px 10px; }
 .sx-tl { margin-left: 4px; } .sx-tl li:last-child { margin-bottom: 0; }
-.sx-tl:has(li:only-child)::before { display: none; }
+.sx-tl.x-one::before { display: none; }
 .sx-cd .sx-b { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 6; }
 .sx-cd .sx-p { fill: none; stroke: #c9d4ff; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(159,179,255,.6)); }
 #panel .sx p.sx-foot { display: block !important; width: 100% !important; text-align: center !important; }
@@ -5372,7 +5376,7 @@ html[data-theme="light"] .sz-hero .sz-glow { opacity: .55; }
 .sz-foot { justify-content: flex-end; }
 /* The coin picker keeps its full height while you type: a short result ("No coin matches…") used to shrink the
    sheet down behind the iPhone keyboard, as if it had closed. The list scrolls inside it instead. */
-#panel .sheet:has(.bx-search) { height: calc(100% - max(56px, env(safe-area-inset-top, 0px) + 40px)); }
+#panel .sheet.x-bxs { height: calc(100% - max(56px, env(safe-area-inset-top, 0px) + 40px)); }
 /* coin search: the network leads the line under the name, so it is never cut off */
 .bx-pick .arow .bx-net { font-style: normal; color: var(--ink); opacity: .85; }
 .bx-pick .arow > .cstack { flex: none; }
@@ -5446,8 +5450,8 @@ html body #tabbar#tabbar.back-in { animation: tb-back .36s cubic-bezier(.22, 1, 
 
 /* Coin picker, like MetaMask's: a network filter on top, the search under it, and only the list scrolls.
    The sheet keeps one height, so filtering never makes it jump. */
-#panel .sheet:has(.bx-pick) { height: calc(100% - max(56px, env(safe-area-inset-top, 0px) + 40px)); }
-.sheet-body:has(> .bx-pick) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+#panel .sheet.x-bxp { height: calc(100% - max(56px, env(safe-area-inset-top, 0px) + 40px)); }
+.sheet-body.x-bxpk { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
 .bx-pick { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
 .bx-pick > .bx-search { flex: none; }
 .bx-pick > #brlist { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 16px; -webkit-overflow-scrolling: touch; }
@@ -5840,8 +5844,8 @@ html:root[data-skin="ecrin"] .tk-netb { background: rgba(255, 255, 255, .08); bo
 #ntf .ntf.k-err .ntf-ic { color: #ffb0a4; background: rgba(255, 112, 92, .24); }
 
 /* Auto-lock and other choice rows: when the choices don't fit beside the label, they move under it instead of being cut off */
-.srow:has(.seg) { flex-wrap: wrap; row-gap: 10px; }
-.srow:has(.seg) .seg { margin-left: auto; max-width: 100%; }
+.srow.x-seg { flex-wrap: wrap; row-gap: 10px; }
+.srow.x-seg .seg { margin-left: auto; max-width: 100%; }
 /* Protect / Withdraw: the screen fills the window, so the slider sits at the bottom instead of floating mid-screen */
 .pane > .mv2 { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .pane > .mv2 > * { flex: none; }
@@ -5932,7 +5936,7 @@ html:root[data-theme] .wrow .wr-r .btn.wr-x { background: transparent !important
 .st-pill.pend { background: color-mix(in srgb, var(--warn, #ffb547) 18%, transparent); color: var(--warn, #ffb547); }
 .ptx-foot { display: grid; gap: 10px; }
 /* the floating "Sending…" pill steps aside while that transaction's own details are open */
-body:has(#panel .ptx-foot) #txpill { opacity: 0 !important; pointer-events: none !important; }
+body.x-ptx #txpill { opacity: 0 !important; pointer-events: none !important; }
 
 /* 0.30.110: the send flow never covers what's on screen */
 /* on home, the send in flight is a row in the page; the floating pill steps aside there */
@@ -5945,9 +5949,9 @@ body:has(#panel .ptx-foot) #txpill { opacity: 0 !important; pointer-events: none
 .home-flight.ok { background: color-mix(in srgb, var(--pos, #3ddc97) 14%, var(--s1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pos, #3ddc97) 40%, transparent); }
 @keyframes hf-in { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes tp-spin { to { transform: rotate(360deg); } }
-body:has(.home-flight) #txpill { opacity: 0 !important; pointer-events: none !important; }
+body.x-flight #txpill { opacity: 0 !important; pointer-events: none !important; }
 /* on any other screen, the pill sits at the top under the title, clear of the buttons at the bottom */
-body:has(#panel .pane) #txpill { top: calc(env(safe-area-inset-top, 0px) + 60px); bottom: auto; }
+body.x-pane #txpill { top: calc(env(safe-area-inset-top, 0px) + 60px); bottom: auto; }
 /* review: content fades out well before the Cancel / Confirm buttons */
 html:root[data-theme] #panel .pfoot.snd-foot { padding-top: 34px !important; }
 html:root[data-skin="ecrin"] #panel .pfoot.snd-foot:not(#z) { background: linear-gradient(to bottom, rgba(5, 10, 30, 0), rgba(5, 10, 30, .92) 46%, #050a1e 70%) !important; }
@@ -6331,7 +6335,7 @@ html .rl-who .rl-more { font-size: 16px; font-weight: 500; min-width: 28px; padd
 html:root[data-theme] #panel .rev-l dt { white-space: nowrap; }
 html:root[data-theme] #panel .rev-card > .warn-n { margin: 0 0 14px; }
 /* Finished screen: the transaction id and its copy button stay on one line */
-html:root[data-theme] #panel .mo-rc b:has(> .ib) { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; overflow-wrap: normal; }
+html:root[data-theme] #panel .mo-rc b.x-ib { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; overflow-wrap: normal; }
 /* Safe: Rules sits the same distance under the coin list as every other section (it was 32 + 10 + 12 px) */
 html .sb .sb-list + .sb-rules { margin-top: 0; }
 /* Setup: "Later" / "Check later" sit right under the main button (the main button keeps the bottom) */
@@ -6548,7 +6552,7 @@ html:root[data-theme] #panel .w-empty + .pfoot .btn.ghost:not(.primary):not(.dan
 /* Pages: in from 16 pt with a fade (280 ms), back toward 16 pt (220 ms); Home stays where it is. Sheets keep their slide. */
 html:root[data-theme] #panel .pane:not(.as-sheet):not(.grow) { transform: translate3d(16px, 0, 0); opacity: 0; transition: transform 260ms var(--spr-out, cubic-bezier(.4, 0, .6, 1)), opacity 220ms cubic-bezier(.4, 0, .6, 1) !important; }
 html:root[data-theme] #panel.in .pane:not(.as-sheet):not(.grow) { transform: none; opacity: 1; transition: transform 420ms var(--spr-in, cubic-bezier(.2, .75, .25, 1)), opacity 280ms cubic-bezier(.2, .75, .25, 1) !important; }
-html:root[data-theme] body.stacked:not(:has(#panel .pane.as-sheet)) #root { transform: none !important; filter: none !important; }
+html:root[data-theme] body.stacked:not(.x-sheet) #root { transform: none !important; filter: none !important; }
 /* Opening: the diamond settles once (98 % → 100 %, 280 ms) and the balance fades in; no cascade, nothing when hidden */
 .home.intro > :not(.aura), .home.intro .tab-body > .list > .arow { animation: none !important; }
 .home.intro .lz { animation: lz-settle 280ms cubic-bezier(.2, .75, .25, 1) both; transform-origin: 50% 50%; }
@@ -6564,7 +6568,7 @@ html:root[data-theme] body.stacked:not(:has(#panel .pane.as-sheet)) #root { tran
 
 /* Send review: Cancel / Confirm sit on the bottom edge on every browser. WebKit keeps a sticky footer above the
    page's bottom padding, so the page drops that padding (as the keypad footer already does). */
-html:root[data-theme] #panel .pane:has(.pfoot.snd-foot) { padding-bottom: 0 !important; }
+html:root[data-theme] #panel .pane.x-snd { padding-bottom: 0 !important; }
 html:root[data-theme] #panel .pfoot.snd-foot:not(#z) { bottom: 0 !important; }
 /* Fees that arrive later fill a space already kept for them: nothing below moves */
 #panel .fee-row .fr-v { min-width: 7.5em; text-align: right; }

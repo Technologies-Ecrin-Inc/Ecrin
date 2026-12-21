@@ -1224,7 +1224,7 @@ function render() {
   }
   if (FULL) for (const el of document.querySelectorAll(".fp-side, .fp-h")) if (el.dataset.lang !== S.lang) { translate(el, S.lang); el.dataset.lang = S.lang; }
   if (FULL) { const on = S.tour != null && S.tour < TOUR.length ? S.tour : -1; for (const e of document.querySelectorAll(".fp-ft")) e.classList.toggle("on", Number(e.dataset.ti) === on); }
-  stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") fitHome(root, html); globalThis.__pm?.("r:fitHome"); fitLz(root); globalThis.__pm?.("r:fitLz"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
+  stageHome(root); globalThis.__pm?.("r:stage"); if (S.screen === "home") fitHome(root); globalThis.__pm?.("r:fitHome"); fitLz(root); globalThis.__pm?.("r:fitLz"); maybeNews(); tourLive(root); globalThis.__pm?.("r:news"); const tr = root.querySelector(".tour2"); if (tr && S.tourDir) { tr.dataset.dir = S.tourDir; S.tourDir = null; }
   // The three floating buttons live outside #root, made once, so re-renders and panels never make them blink.
   let tb = document.getElementById("tabbar");
   if (S.screen === "home" && !tb) { (document.querySelector(".device") || document.body).insertAdjacentHTML("beforeend", TABBAR); tb = document.getElementById("tabbar"); tb.classList.add("enter"); setTimeout(() => tb.classList.remove("enter"), 1400); }
@@ -1798,13 +1798,9 @@ function lozenge(w, loading) {
  *  gets smaller (never cut). Runs again whenever the number changes. */
 /** Home's height budget: account, network, balance, the Wallet/Safe split and the four actions always fit above the
  *  bottom bar. The diamond takes whatever height is left (between 150 and 300 pt), measured on the real screen. */
-function fitHome(root, html) {
+function fitHome(root) {
   const home = root.querySelector(".home"), wrap = root.querySelector(".home .lz-wrap"), acts = root.querySelector(".home .acts"); if (!home || !wrap || !acts) return;
-  // Same screen size and the same things above the actions (a tab switch, new prices): the diamond keeps its size,
-  // no need to measure the page again.
-  const tbOn = !!document.getElementById("tabbar") && !document.getElementById("tabbar").hidden, i = html ? html.indexOf('class="acts') : -1;
-  const key = i > 0 && S.lzSize ? `${innerWidth}x${innerHeight}|${tbOn}|${S.lang}|${viewSig(html.slice(0, i)).replace(/>[^<]*\d[^<]*</g, "><")}` : null;
-  if (key && key === S.fitKey) { if (wrap.style.getPropertyValue("--lz") !== `${S.lzSize}px`) wrap.style.setProperty("--lz", `${S.lzSize}px`); return; }
+  // (when nothing moved, this only reads the layout the browser does anyway: no second layout)
   const tb = document.getElementById("tabbar"), rr = root.getBoundingClientRect();
   const dockTop = tb && !tb.hidden && tb.getBoundingClientRect().height ? tb.getBoundingClientRect().top : rr.bottom;
   const limit = dockTop - rr.top - 10; // the actions' labels end 10 pt above the bar
@@ -1814,7 +1810,6 @@ function fitHome(root, html) {
     if (Math.abs(next - cur) < 2) break;
     wrap.style.setProperty("--lz", `${next}px`); S.lzSize = next;
   }
-  S.fitKey = key;
 }
 function fitLz(root) {
   const big = root.querySelector(".lz-in .big"), wrap = big?.closest(".lz-wrap"); if (!big || !wrap) return;
@@ -2729,6 +2724,41 @@ function closePanel() { if (S.earnNet != null) earnLeave(); if (S.panel?.mo && (
     if (S.screen === "home" && !S.fly && S.homeSig && viewSig(homeView()) === S.homeSig) { syncTabbar(); return; }
     render();
   })); }
+// Layout that depends on what an element contains ("a row holding a switch", "a page with the keypad"). CSS :has()
+// did this, but with 80 such rules every change anywhere made the browser re-check them all. Instead these classes
+// are set right after the page changes (a MutationObserver runs before the browser styles anything), so the look is
+// the same and changes stay cheap. [container, what it holds, class, direct child only]
+const HAS = [
+  [".mv2", ".kp-foot", "x-kp"], [".amt", ".amt-pad", "x-pad"], [".pane", ".amt-pad", "x-pad"], [".srow", ".seg", "x-seg"], [".sv", ".tsw", "x-tsw"],
+  [".cv-art", ".mv", "x-mv"], [".cv-art", ".sf", "x-sf"], [".pane", ".sf", "x-sf"], [".pane", ".pfoot.kp-foot", "x-kpf"], [".pane", ".pfoot.snd-foot", "x-snd"],
+  [".ar-t small", ".up, .dn", "x-ud"], [".pane", ".tk-page", "x-tk"], [".pane", ".sx3", "x-sx3"], [".pane", ".sx", "x-sx"],
+  ["body", "#panel .pane.as-sheet", "x-sheet"], ["body", ".home-flight", "x-flight"], ["body", "#panel .ptx-foot", "x-ptx"], ["body", "#panel .pane", "x-pane"],
+  [".sheet-body", ".sheet-body > .bx-pick", "x-bxpk", 1], ["b", "b > .ib", "x-ib", 1], [".tk-prev", ".tk-res", "x-res"], [".tk-prev", ".tk-none", "x-none"],
+  [".sx-tl", "li:only-child", "x-one"], [".sheet", ".bx-search", "x-bxs"], [".sheet", ".bx-pick", "x-bxp"],
+];
+function markHas() {
+  const on = {};
+  for (const [sel, inner, cls, direct] of HAS) {
+    const set = (on[cls] ||= new Set());
+    for (const m of document.querySelectorAll(inner)) {
+      if (direct) { if (m.parentElement?.matches(sel)) set.add(m.parentElement); continue; }
+      for (let a = m.parentElement?.closest(sel); a; a = a.parentElement?.closest(sel)) set.add(a);
+    }
+  }
+  for (const [cls, set] of Object.entries(on)) {
+    for (const el of [...document.getElementsByClassName(cls)]) if (!set.has(el)) el.classList.remove(cls); // (copied: the live list shrinks as classes go)
+    for (const el of set) if (!el.classList.contains(cls)) el.classList.add(cls);
+  }
+}
+{ // Runs when elements come or go, and when an in-place update (morph) rewrote a class list and dropped one of these
+  // classes. Its own class changes only add or restore them, so it never loops.
+  const toks = new RegExp(`(^|\\s)(${[...new Set(HAS.flatMap(([, inner]) => inner.match(/\.[\w-]+/g) || []))].map((t) => t.slice(1)).join("|")})(?=\\s|$)`);
+  const xs = /(^|\s)x-/, cls = (v) => v || "";
+  const hit = (r) => r.type === "childList" || (xs.test(cls(r.oldValue)) && !xs.test(cls(r.target.getAttribute("class")))) || toks.test(cls(r.oldValue)) !== toks.test(cls(r.target.getAttribute("class"))) || (toks.test(cls(r.target.getAttribute("class"))) && cls(r.oldValue) !== cls(r.target.getAttribute("class")));
+  const run = (recs) => { if (!recs || recs.some(hit)) markHas(); };
+  new MutationObserver(run).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
+  if (document.body) run(); else addEventListener("DOMContentLoaded", () => run());
+}
 // The home markup minus anything that only encodes the passing time (animation offsets), to tell real changes apart.
 const viewSig = (h) => String(h).replace(/-?\d+(\.\d+)?ms/g, "").replace(/ (intro|draw|enter|fresh)(?=["\s])/g, "").replace(/ (?:[xy][12]|c[xy]|f[xy])="-?\d+\.\d{3}"/g, "");
 

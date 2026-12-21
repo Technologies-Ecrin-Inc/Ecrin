@@ -79,8 +79,11 @@ const bnb = (h, answers) => { const seen = []; globalThis.fetch = async (u, init
   if (who === "two" && b - a >= 100) return R({ error: { message: "ranges over 100 blocks are not supported on free plan" } }); seen.push([who, a, b]); return R({ result: [] }); }; return two(h, "bnbm").then(() => seen); };
 await test("BNB refused by the first RPC: 48 Club reads that same minute, and health says so", async () => { const h = hub(head - 134), seen = await bnb(h, { near: true });
   ok(Number(h.kv.get("c")) === head && seen.length === 1 && seen[0][0] === "near", JSON.stringify(seen)); ok(hl(h).err === null && hl(h).via === 2 && /rate limit/.test(hl(h).refused), JSON.stringify(hl(h))); });
-await test("BNB further behind than 48 Club goes: nothing skipped, the next source reads on", async () => { const h = hub(head - 700), seen = await bnb(h, { near: true, two: true });
-  ok(hl(h).skipped === 0 && seen[0][0] === "two" && seen[0][1] === head - 699, JSON.stringify(seen)); ok(Number(h.kv.get("c")) === head - 700 + 300, h.kv.get("c")); });
+await test("BNB further behind than 48 Club goes: newest blocks now, the rest as soon as another answers, each block once", async () => { const h = hub(head - 700);
+  const s1 = await bnb(h, { near: true }); ok(Number(h.kv.get("c")) === head && s1.length === 1 && s1[0][1] === head - 239 && s1[0][2] === head, JSON.stringify(s1)); ok(hl(h).holes === 460 && hl(h).skipped === 0 && hl(h).err === null, JSON.stringify(hl(h)));
+  const s2 = await bnb(h, { near: true, two: true }); ok(s2.length === 1 && s2[0][1] === head - 699 && s2[0][2] === head - 600 && hl(h).holes === 360, JSON.stringify([s2, hl(h)]));
+  const s3 = await bnb(h, { one: true }); ok(s3.length === 1 && s3[0][1] === head - 599 && s3[0][2] === head - 240 && hl(h).holes === 0, JSON.stringify([s3, hl(h)])); });
+await test("A hole too old for any source is counted as skipped, not kept forever", async () => { const h = hub(head); h.kv.set("holes:c", JSON.stringify([[head - 9000, head - 8901]])); await bnb(h, { near: true }); ok(hl(h).skipped === 100 && hl(h).holes === 0, JSON.stringify(hl(h))); });
 await test("BNB answered by the first RPC: the others aren't asked", async () => { const h = hub(head - 134), seen = await bnb(h, { one: true, near: true, two: true }); ok(seen.length === 1 && seen[0][0] === "one" && hl(h).via === 1); });
 await test("BNB refused everywhere: the cursor stays put", async () => { const h = hub(head - 134); await bnb(h, {}); ok(Number(h.kv.get("c")) === head - 134 && /rate limit/.test(hl(h).err)); });
 await test("Base refused for good (300 blocks a minute): the second RPC gains on it, no block skipped", async () => { const h = hub(head - 4200), seen = pair(() => "Rate limit exceeded"); await two(h, "basem");

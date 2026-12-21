@@ -358,6 +358,7 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/unsub") return await this.unsubscribe(url.searchParams.get("t") || "", request);
       if (url.pathname === "/recv") { await this.tickReceived(); return json({ ok: true }); }
       if (url.pathname === "/recvsub" && request.method === "POST") return this.recvSubscribe(await request.json());
+      if (url.pathname === "/tickmain") { await this.tickMain(); return json({ ok: true }); }
       if (url.pathname === "/ticktest") { await this.tickTest(); return json({ ok: true }); }
       if (url.pathname === "/tick") { await this.tick(); return json({ ok: true }); }
       if (url.pathname === "/report" && request.method === "POST") return await this.report(request);
@@ -775,13 +776,15 @@ export class AlertHub extends DurableObject {
     if (now % 300 < 60) await this.tickPrices().catch((e) => console.error("prices", e)); // every 5 minutes
     await this.tickSol(now).catch((e) => console.error("sol", e));
     for (const net of Object.keys(SUI_GQL)) await this.tickSui(net, now).catch((e) => console.error(net, e));
-    // One run may make only so many requests (Cloudflare's cap): real-money networks here, every minute; the test
-    // networks in tickTest, taking turns: the v1 Safes on even minutes and the v2 ones on odd minutes.
-    const nets = Object.keys(WATCH_EVM);
-    for (const net of nets.filter((k) => WATCH_EVM[k].real)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
     for (const net of Object.keys(WATCH_TRON)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
   }
-  /** The test networks, in their own call: real-money networks never wait for them or share their allowance of requests. */
+  /** Real-money Ethereum-style networks, every minute. One call may make only so many requests (Cloudflare's cap), and a
+   *  network catching up needs many, so these have a call of their own (Dec 21: a shared one ran out). */
+  async tickMain() {
+    const now = Math.floor(Date.now() / 1000);
+    for (const net of Object.keys(WATCH_EVM).filter((k) => WATCH_EVM[k].real)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
+  }
+  /** The test networks, in their own call, taking turns: the v1 Safes on even minutes and the v2 ones on odd minutes. */
   async tickTest() {
     const now = Math.floor(Date.now() / 1000), nets = Object.keys(WATCH_EVM), even = Math.floor(now / 60) % 2 === 0;
     if (even) for (const net of nets.filter((k) => !WATCH_EVM[k].real)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
@@ -974,19 +977,39 @@ export class AlertHub extends DurableObject {
     // further behind every minute while health showed no error (Dec 21).
     const near = LOG_NEAR[net], catchUp = Math.min(8, Math.max(2, Math.ceil(120 / (BLOCK_SEC[net] || 2) / 100)));
     const sources = [[url, Math.min(top, Number(this.get(`span:${ck}`)) || top), reqs, true], near && [near.url, near.span, 1, false], spare && [spare, Math.min(top, 100), catchUp, false]].filter(Boolean);
+    const holes = near ? JSON.parse(this.get(`holes:${ck}`) || "[]") : [], old = holes.length; // left by an earlier minute
     let via = 0, refused = null;
     for (const [u, span, max, learn] of sources) {
       via++;
-      try { start(await headOf(u)); if (await read(u, span, max, learn)) break; } catch (e) { err = String(e?.message || e).slice(0, 160); }
+      try {
+        start(await headOf(u));
+        // Further behind than this source goes: read the newest blocks now (a withdrawal starting this minute matters
+        // most) and keep the part in between as a hole, read below as soon as another source answers.
+        if (near && u === near.url && head - cursor > near.span) {
+          const from = head - near.span + 1; await run(from, head, u);
+          holes.push([cursor + 1, from - 1]); cursor = head; this.set(`holes:${ck}`, JSON.stringify(holes)); this.set(ck, head); err = null; break;
+        }
+        if (await read(u, span, max, learn)) break;
+      } catch (e) { err = String(e?.message || e).slice(0, 160); }
       refused ||= err;
     }
+    if (old && head) {
+      const tooOld = head - (KEEP_H[net] || 6) * 3600 / (BLOCK_SEC[net] || 2);
+      while (holes.length && holes[0][1] < tooOld) { const [a, b] = holes.shift(); skipped += b - a + 1; }
+      for (const [u, span] of holes.length ? [[url, top], spare && [spare, Math.min(top, 100)]].filter(Boolean) : []) {
+        const [a, b] = holes[0], to = Math.min(b, a + span - 1);
+        try { await run(a, to, u); if (to >= b) holes.shift(); else holes[0][0] = to + 1; break; } catch (e) { refused ||= String(e?.message || e).slice(0, 160); }
+      }
+      this.set(`holes:${ck}`, JSON.stringify(holes));
+    }
     // (no answer from either: it keeps showing how far behind it was, never "0")
-    this.health(ck, net, cursor, head || cursor + (JSON.parse(this.get(`health:${ck}`) || "{}").behind || 0), err, skipped, via, refused);
+    this.health(ck, net, cursor, head || cursor + (JSON.parse(this.get(`health:${ck}`) || "{}").behind || 0), err, skipped, via, refused, holes.reduce((n, [a, b]) => n + b - a + 1, 0));
   }
   /** What /health shows for one watcher: how far behind it is, its last error, which source
-   *  answered (via: 1 is the usual one) and why the usual one didn't (no addresses, nothing personal). */
-  health(ck, net, cursor, head, err, skipped, via = 1, refused = null) {
+   *  answered (via: 1 is the usual one) and why the usual one didn't, and blocks still
+   *  to go back for (holes) (no addresses, nothing personal). */
+  health(ck, net, cursor, head, err, skipped, via = 1, refused = null, holes = 0) {
     const was = JSON.parse(this.get(`health:${ck}`) || "{}");
-    this.set(`health:${ck}`, JSON.stringify({ net, behind: Math.max(0, head - cursor), at: Date.now(), err, ok: err ? was.ok || 0 : Date.now(), skipped: (was.skipped || 0) + skipped, via, refused }));
+    this.set(`health:${ck}`, JSON.stringify({ net, behind: Math.max(0, head - cursor), at: Date.now(), err, ok: err ? was.ok || 0 : Date.now(), skipped: (was.skipped || 0) + skipped, via, refused, holes }));
   }
 }

@@ -86,7 +86,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - **[P1] Google Play production:** 0.30.169 (everyone) and the 8 new phone pictures sent for Google's review Dec 21, owner's
   go. Check the public page shows both. French listing still missing (pictures ready in store/screenshots/android/fr).
 - Alerts request cap (HyperEVM missed a few minutes, Dec 21-22): the minute's checks started together and shared one
-  allowance; they now run one after the other (worker/hub.js CHECKS). Confirm no "Too many subrequests" in health.
+  allowance; they now run one after the other (worker/hub.js CHECKS). Confirmed Dec 22: 25 minutes, no
+  such error. Base missed one of those minutes (both sources refused) and caught up the next: a third Base source would help.
 - **[P1] Received alerts:** built in 0.30.168 (docs/plan/received-alerts.md). Next: owner's phone test; then other tokens, BTC, XRP, Tron.
 - **[P1] Emails: check in real inboxes (owner).** Astra's design is live since Dec 21 (572b64f4). Ask for alerts with a
   new address, screenshot Gmail and Apple Mail (light and dark), and one real alert email.

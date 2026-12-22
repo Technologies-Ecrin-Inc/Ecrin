@@ -34,6 +34,16 @@ From the providers' own pages, read through search on Dec 22; each site still ha
 **Recommendation:** start MoonPay's company check, since the work is done. Ask all three the same questions first:
 Are Quebec residents covered, for buying and selling, and under whose licence? What does a customer pay in total by Interac and by
 card? Is there a minimum volume or a setup fee? Is our role anything more than a link to your page?
+
+**Coinbase added Dec 22 (owner prefers Transak or Coinbase).** From search summaries of their pages, not yet checked directly:
+- Coinbase: says it is a restricted dealer in all provinces and territories, and a 2026 order says the same, so Quebec is likely
+  covered; interim status after April 2026 not confirmed. Interac funds a Coinbase account; Interac in Onramp itself not confirmed.
+  Fees listed: 2.5% credit card, 0.5% ACH; zero-fee USDC only for selected partners. Buying without an account (guest checkout)
+  was due to end June 30, 2026, and its replacement is US only: people in Canada may need a Coinbase account. New integration.
+- Transak: FINTRAC registered, cards and Interac in Canada (2024 announcement). Its own guide says Quebec needs an AMF licence and
+  doesn't say Transak has one. Fees for Canada not found.
+- Order: Coinbase first, Transak if it says yes to Quebec, MoonPay as the fallback already built. Owner decides Thursday.
+
 Whether Ecrin itself needs a registration (AMF, FINTRAC) for this is a question for a lawyer.
 
 ## 3. Safe v2 phase 3 (P3)

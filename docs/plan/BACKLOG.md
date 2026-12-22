@@ -80,10 +80,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
    with Max, withdraw, cancel, check Safe and History. On a new device, Safe tokens appear once the token is in the
    Wallet or added by address (the background scan of past deposits is slow on long chains).
 1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still WAITING_FOR_REVIEW Dec 22, day 8; owner sent the expedited request Dec 21, evening; owner can request an expedited review). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
-5. **[P1] Chrome Web Store**: 0.30.169 submitted for review Dec 21 (evening, owner's go); 0.30.159 was submitted Dec 20. Pictures by hand (owner).
+5. **[P1] Chrome Web Store**: 0.30.172 and the light pictures submitted for review Dec 22 (owner). Before that: 0.30.169 submitted for review Dec 21 (evening, owner's go); 0.30.159 was submitted Dec 20. Pictures by hand (owner).
 
 ## Next
-- **[P1] Chrome Web Store pictures (owner):** upload the new set by hand (extension/store/*.png). Link preview live; Google
+- **Chrome Web Store pictures:** done Dec 22 (owner), light blue-white set (extension/store/*.png). Link preview live; Google
   Play banner sent for review Dec 21.
 - Safe alerts, Dec 21: BNB reads 48 Club then dRPC when publicnode refuses; Base (300 blocks a minute) keeps up on its
   backup; test networks run in their own call. /api/alerts/health shows via (1 = usual source) and refused. Watch both a day.

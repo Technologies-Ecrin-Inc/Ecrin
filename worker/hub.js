@@ -109,7 +109,13 @@ const wantsFr = (request) => /^\s*fr\b/i.test(request?.headers?.get("accept-lang
 export const CHECKS = [...Object.keys(WATCH_EVM).filter((k) => WATCH_EVM[k].real).map((k) => `/ticknet?net=${k}`), "/tick", "/recv", "/tickrelay",
   ...Object.keys(WATCH_EVM).filter((k) => !WATCH_EVM[k].real && WATCH_EVM[k].address).map((k) => `/ticknet?net=${k}`)];
 export async function runChecks(send, at) {
-  for (const path of CHECKS) await Promise.resolve(send(`${path}${path.includes("?") ? "&" : "?"}at=${at}`)).catch((e) => console.error("check", path, e)); // one that fails never stops the others
+  const go = async (path) => { // one that fails never stops the others
+    try { const r = await send(`${path}${path.includes("?") ? "&" : "?"}at=${at}`); return !!(await r?.json?.())?.again; } catch (e) { console.error("check", path, e); return false; }
+  };
+  // A real-money network every source refused gets a second try at the end of the round, seconds later: free RPCs refuse
+  // in short bursts, and none of nine other free ones tried for Base is usable (Dec 22).
+  const again = []; for (const path of CHECKS) if (await go(path)) again.push(path);
+  for (const path of again) await go(path);
 }
 export class AlertHub extends DurableObject {
   constructor(ctx, env) {
@@ -366,7 +372,10 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/unsub") return await this.unsubscribe(url.searchParams.get("t") || "", request);
       const at = Number(url.searchParams.get("at")) || Math.floor(Date.now() / 1000), net = url.searchParams.get("net") || "";
       if (url.pathname === "/recv") return json({ ok: await this.once("recv", () => this.tickReceived()) });
-      if (url.pathname === "/ticknet") return json({ ok: await this.once(`net:${net}`, () => this.tickNet(net, at)) });
+      if (url.pathname === "/ticknet") {
+        const ok = await this.once(`net:${net}`, () => this.tickNet(net, at));
+        return json({ ok, again: ok && !!WATCH_EVM[net]?.real && !!JSON.parse(this.get(`health:cursor_${net}`) || "{}").err }); // every source refused
+      }
       if (url.pathname === "/tickrelay") return json({ ok: await this.once("relay", () => this.tickRelay(Math.floor(Date.now() / 1000))) });
       if (url.pathname === "/recvsub" && request.method === "POST") return this.recvSubscribe(await request.json());
       if (url.pathname === "/tick") return json({ ok: await this.once("tick", () => this.tick(at)) });

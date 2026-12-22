@@ -94,6 +94,15 @@ await test("The minute's checks run one at a time, real money first, and one tha
   ok(most === 1, `at once: ${most}`); ok(order.length === CHECKS.length && new Set(order).size === order.length && order.every((p) => p.includes("at=1200")));
   const i = (k) => order.findIndex((p) => p.includes(k)); ok(["ethm", "basem", "arbm", "opm", "polm", "bnbm", "avaxm", "hypem"].every((k) => i(`net=${k}&`) >= 0 && i(`net=${k}&`) < i("/tick?")), order.join(" ")); ok(i("/recv") > 0 && i("/tickrelay") > 0 && i("net=hoodi&") > 0);
 });
+await test("A real-money network every source refused is tried once more at the end of the round, never a third time", async () => {
+  const order = [], R = (x) => ({ json: async () => x }); await runChecks(async (p) => { order.push(p); return R({ ok: true, again: p.includes("net=basem&") }); }, 60);
+  ok(order.length === CHECKS.length + 1 && order.at(-1).includes("net=basem&") && order.filter((p) => p.includes("net=basem&")).length === 2, order.join(" "));
+});
+await test("The hub asks for that second try only when a real-money network ends with an error", async () => {
+  const ask = async (net, err, real = true) => { const h = Object.create(AlertHub.prototype); Object.assign(h, { env: {}, get: (k) => (k === `health:cursor_${net}` ? JSON.stringify({ err }) : null), tickNet: async () => {} });
+    return (await (await h.fetch(new Request(`https://hub/ticknet?net=${net}&at=60`, { method: "POST" }))).json()); };
+  ok((await ask("basem", "Rate limit exceeded")).again === true); ok((await ask("basem", null)).again === false); ok((await ask("base", "Rate limit exceeded")).again === false);
+});
 await test("A check still going from the minute before isn't started twice; it can run again after, even if it failed", async () => {
   const h = {}, once = AlertHub.prototype.once; let n = 0, free; const gate = new Promise((r) => (free = r));
   const first = once.call(h, "net:ethm", async () => { n++; await gate; }); ok((await once.call(h, "net:ethm", async () => { n++; })) === false && n === 1); ok(await once.call(h, "net:basem", async () => {}));

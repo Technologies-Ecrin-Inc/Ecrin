@@ -23,8 +23,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 ## Dated
 - This week (owner): send the promised 10 USDC on Arbitrum to the researcher who reported the trailing-dot phishing-shield
   bypass (fixed in 0.30.159; their address is in the security@ email). If they want credit, add a thanks line on the Security page.
-- Until Thu Dec 24 (owner, Dec 20): usage is low (about 20% left this week). Only small fixes and store/review checks; no new
-  features or restyling. Heavier work (Astra hand-offs, Solana trusted-wait, Safe v2 phase 3) resumes Thursday.
+- From Dec 22 (owner): 2 h 30 of owner work a day, from 8 AM Eastern. The light days until Thursday are over (usage was reset).
 - Thu Dec 24 (owner's pick, Dec 20): start (1) the multisig (owner brings 3 signer addresses), (2) the next Safe v2 phases
   (phase 3: Testnet app screens + rescue relay; then 4 and 5), (3) MoonPay or an alternative on/off ramp (compare options first).
 - Dec 19, 8–9 AM block (owner, ~25 min, P1): phone test of the redesign, 0.30.140–0.30.145, iPhone + Android,
@@ -87,7 +86,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   go. Check the public page shows both. French listing still missing (pictures ready in store/screenshots/android/fr).
 - Alerts request cap (HyperEVM missed a few minutes, Dec 21-22): the minute's checks started together and shared one
   allowance; they now run one after the other (worker/hub.js CHECKS). Confirmed Dec 22: 25 minutes, no
-  such error. Base missed one of those minutes (both sources refused) and caught up the next: a third Base source would help.
+  such error. A network
+  every source refuses is tried again at the end of the round (Dec 22; nine other free Base RPCs tried, none usable).
 - **[P1] Received alerts:** built in 0.30.168 (docs/plan/received-alerts.md). Next: owner's phone test; then other tokens, BTC, XRP, Tron.
 - **[P1] Emails: check in real inboxes (owner).** Astra's design is live since Dec 21 (572b64f4). Ask for alerts with a
   new address, screenshot Gmail and Apple Mail (light and dark), and one real alert email.

@@ -40,6 +40,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   7. Hide balances: no amounts anywhere (Home, Send available, notifications).
   8. Accounts: pencil → edit page, pick a mark and colour, Save; Cancel discards.
   9. Motion: pages slide in smoothly, buttons press without bounce, Home opens fast, only changed digits fade.
+- Dec 22: phone test PASSED (owner; daily use for days, up to 0.30.169). Don't ask for it again; the lists around this line are done.
 - Dec 20 (owner, P1): deeper phone test. Dec 19 evening: most of 0.30.140–0.30.153 checked on iPhone and OK (owner).
   Still to go deeper on: commitments on Sepolia (new account), Withdraw/Release/Cancel/Send confirmations, French once.
 - Dec 21, 05:30 UTC: Safe v2 live test, day-10 check: DONE, all four complete (Sepolia, Hoodi, Arbitrum Sepolia,
@@ -84,8 +85,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Polygon Amoy (test network) is refused by its first RPC and its second no longer exists: find another, wallet too.
 - **[P1] Google Play production:** 0.30.169 (everyone) and the 8 new phone pictures sent for Google's review Dec 21, owner's
   go. Check the public page shows both. French listing still missing (pictures ready in store/screenshots/android/fr).
-- **[P2] Alerts request cap:** HyperEVM missed one minute (Dec 21 23:51 UTC, "Too many subrequests") while Base caught up,
-  even with main networks in their own call; it recovered the next minute. Find what shares the cap; fewer requests a run.
+- Alerts request cap (HyperEVM missed a few minutes, Dec 21-22): the minute's checks started together and shared one
+  allowance; they now run one after the other (worker/hub.js CHECKS). Confirm no "Too many subrequests" in health.
 - **[P1] Received alerts:** built in 0.30.168 (docs/plan/received-alerts.md). Next: owner's phone test; then other tokens, BTC, XRP, Tron.
 - **[P1] Emails: check in real inboxes (owner).** Astra's design is live since Dec 21 (572b64f4). Ask for alerts with a
   new address, screenshot Gmail and Apple Mail (light and dark), and one real alert email.

@@ -3,7 +3,7 @@
 //   Version previews (<id>-solana-vault.<account>.workers.dev) are left alone.
 // - /api/alerts/* (Telegram link, email sign-up, confirm, unsubscribe), /api/telegram, /api/waitlist and /api/stats go to the AlertHub
 //   Durable Object; a cron runs its check every minute once a channel's secret is set.
-import { AlertHub } from "./hub.js";
+import { AlertHub, runChecks } from "./hub.js";
 import { handleSwap } from "./swap.js";
 import { handleRpc } from "./rpc.js";
 import { handleRpc2 } from "./rpc2.js";
@@ -140,13 +140,9 @@ const worker = {
     return res;
   },
 
-  async scheduled(_event, env, ctx) {
-    // Telegram and email need their secrets; phone notifications need nothing, so the check always runs.
-    ctx.waitUntil(hub(env).fetch("https://hub/tick", { method: "POST" }));
-    ctx.waitUntil(hub(env).fetch("https://hub/tickmain", { method: "POST" })); // real-money Ethereum-style networks
-    ctx.waitUntil(hub(env).fetch("https://hub/ticktest", { method: "POST" })); // test networks: their own allowance of requests
-    // Money received in Wallets: its own call, so it has its own allowance of requests
-    ctx.waitUntil(hub(env).fetch("https://hub/recv", { method: "POST" }));
+  async scheduled(event, env, ctx) {
+    // Telegram and email need their secrets; phone notifications need nothing, so the checks always run.
+    ctx.waitUntil(runChecks((path) => hub(env).fetch("https://hub" + path, { method: "POST" }), Math.floor((event?.scheduledTime || Date.now()) / 1000)));
   },
 };
 export default worker;

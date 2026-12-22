@@ -1,7 +1,7 @@
 // Tests for AlertHub.scan: reading a network's new blocks in windows its RPC accepts. Run: node worker/scan.test.mjs
 import { register } from "node:module";
 register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { if (s === "cloudflare:workers") return { url: "data:text/javascript,export class DurableObject {}", shortCircuit: true }; return n(s, c); }`));
-const { AlertHub } = await import("./hub.js");
+const { AlertHub, CHECKS, runChecks } = await import("./hub.js");
 
 let passed = 0, failed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { failed++; console.log("FAIL", name, "\n ", e.message); } };
@@ -88,6 +88,21 @@ await test("BNB answered by the first RPC: the others aren't asked", async () =>
 await test("BNB refused everywhere: the cursor stays put", async () => { const h = hub(head - 134); await bnb(h, {}); ok(Number(h.kv.get("c")) === head - 134 && /rate limit/.test(hl(h).err)); });
 await test("Base refused for good (300 blocks a minute): the second RPC gains on it, no block skipped", async () => { const h = hub(head - 4200), seen = pair(() => "Rate limit exceeded"); await two(h, "basem");
   ok(Number(h.kv.get("c")) === head - 4200 + 600 && hl(h).skipped === 0, h.kv.get("c")); ok(seen[0][0] === head - 4199 && seen.every((x, i) => !i || x[0] === seen[i - 1][1] + 1), "contiguous"); });
+await test("The minute's checks run one at a time, real money first, and one that fails doesn't stop the rest", async () => {
+  let live = 0, most = 0; const order = [];
+  await runChecks(async (path) => { live++; most = Math.max(most, live); order.push(path); await new Promise((r) => setTimeout(r, 1)); live--; if (path.includes("bnbm")) throw new Error("down"); }, 1200);
+  ok(most === 1, `at once: ${most}`); ok(order.length === CHECKS.length && new Set(order).size === order.length && order.every((p) => p.includes("at=1200")));
+  const i = (k) => order.findIndex((p) => p.includes(k)); ok(["ethm", "basem", "arbm", "opm", "polm", "bnbm", "avaxm", "hypem"].every((k) => i(`net=${k}&`) >= 0 && i(`net=${k}&`) < i("/tick?")), order.join(" ")); ok(i("/recv") > 0 && i("/tickrelay") > 0 && i("net=hoodi&") > 0);
+});
+await test("A check still going from the minute before isn't started twice; it can run again after, even if it failed", async () => {
+  const h = {}, once = AlertHub.prototype.once; let n = 0, free; const gate = new Promise((r) => (free = r));
+  const first = once.call(h, "net:ethm", async () => { n++; await gate; }); ok((await once.call(h, "net:ethm", async () => { n++; })) === false && n === 1); ok(await once.call(h, "net:basem", async () => {}));
+  free(); ok(await first); ok((await once.call(h, "net:ethm", async () => { throw new Error("test: expected"); })) === false); ok(await once.call(h, "net:ethm", async () => { n++; }) && n === 2);
+});
+await test("Test networks: v1 on even minutes, v2 on odd; main networks every minute", async () => {
+  const seen = [], h = { tickEvm: async (k) => seen.push("v1:" + k), tickEvmV2: async (k) => seen.push("v2:" + k) }, T = AlertHub.prototype.tickNet;
+  for (const at of [1200, 1260]) for (const k of ["hypem", "arb", "nope"]) await T.call(h, k, at); ok(seen.join() === "v1:hypem,v1:arb,v1:hypem,v2:arb", seen.join());
+});
 await test("First run on a network: starts at the head", async () => {
   fakeRpc(100); const h = hub(0); await reader(h, "arbm"); ok(Number(h.kv.get("c")) === head);
 });

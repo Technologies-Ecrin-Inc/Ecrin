@@ -103,6 +103,14 @@ const wantsFr = (request) => /^\s*fr\b/i.test(request?.headers?.get("accept-lang
 
 // ------------------------------------------------------------------ the hub
 
+/** Every check of one minute, in order: real money first. The worker's cron runs them one after the other, because calls
+ *  that reach the hub at the same moment share one allowance of outgoing requests (Dec 21–22: with four at once, HyperEVM,
+ *  the last network, went without some minutes). */
+export const CHECKS = [...Object.keys(WATCH_EVM).filter((k) => WATCH_EVM[k].real).map((k) => `/ticknet?net=${k}`), "/tick", "/recv", "/tickrelay",
+  ...Object.keys(WATCH_EVM).filter((k) => !WATCH_EVM[k].real && WATCH_EVM[k].address).map((k) => `/ticknet?net=${k}`)];
+export async function runChecks(send, at) {
+  for (const path of CHECKS) await Promise.resolve(send(`${path}${path.includes("?") ? "&" : "?"}at=${at}`)).catch((e) => console.error("check", path, e)); // one that fails never stops the others
+}
 export class AlertHub extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -356,11 +364,12 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/email" && request.method === "POST") return mail ? await this.subscribeEmail(await request.json()) : json({ error: "Email alerts aren't switched on yet." }, 503);
       if (url.pathname === "/confirm") return this.confirmEmail(url.searchParams.get("t") || "", request);
       if (url.pathname === "/unsub") return await this.unsubscribe(url.searchParams.get("t") || "", request);
-      if (url.pathname === "/recv") { await this.tickReceived(); return json({ ok: true }); }
+      const at = Number(url.searchParams.get("at")) || Math.floor(Date.now() / 1000), net = url.searchParams.get("net") || "";
+      if (url.pathname === "/recv") return json({ ok: await this.once("recv", () => this.tickReceived()) });
+      if (url.pathname === "/ticknet") return json({ ok: await this.once(`net:${net}`, () => this.tickNet(net, at)) });
+      if (url.pathname === "/tickrelay") return json({ ok: await this.once("relay", () => this.tickRelay(Math.floor(Date.now() / 1000))) });
       if (url.pathname === "/recvsub" && request.method === "POST") return this.recvSubscribe(await request.json());
-      if (url.pathname === "/tickmain") { await this.tickMain(); return json({ ok: true }); }
-      if (url.pathname === "/ticktest") { await this.tickTest(); return json({ ok: true }); }
-      if (url.pathname === "/tick") { await this.tick(); return json({ ok: true }); }
+      if (url.pathname === "/tick") return json({ ok: await this.once("tick", () => this.tick(at)) });
       if (url.pathname === "/report" && request.method === "POST") return await this.report(request);
       if (url.pathname === "/waitlist" && request.method === "POST") return mail ? await this.joinWaitlist(await request.json()) : json({ error: "The waitlist isn't open yet." }, 503);
       if (url.pathname === "/wconfirm") return this.confirmWaitlist(url.searchParams.get("t") || "", request);
@@ -770,26 +779,27 @@ export class AlertHub extends DurableObject {
     }
   }
 
-  async tick() {
+  async tick(at) {
     await this.ensureWebhook();
     const now = Math.floor(Date.now() / 1000);
-    if (now % 300 < 60) await this.tickPrices().catch((e) => console.error("prices", e)); // every 5 minutes
+    if (at % 300 < 60) await this.tickPrices().catch((e) => console.error("prices", e)); // every 5 minutes
     await this.tickSol(now).catch((e) => console.error("sol", e));
     for (const net of Object.keys(SUI_GQL)) await this.tickSui(net, now).catch((e) => console.error(net, e));
     for (const net of Object.keys(WATCH_TRON)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
   }
-  /** Real-money Ethereum-style networks, every minute. One call may make only so many requests (Cloudflare's cap), and a
-   *  network catching up needs many, so these have a call of their own (Dec 21: a shared one ran out). */
-  async tickMain() {
-    const now = Math.floor(Date.now() / 1000);
-    for (const net of Object.keys(WATCH_EVM).filter((k) => WATCH_EVM[k].real)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
+  /** One Ethereum-style network's Safes. The test networks take turns: v1 Safes on even minutes, v2 ones on odd minutes. */
+  async tickNet(net, at) {
+    if (!WATCH_EVM[net]) return;
+    const now = Math.floor(Date.now() / 1000), real = WATCH_EVM[net].real, even = Math.floor(at / 60) % 2 === 0;
+    if (real || even) return this.tickEvm(net, now);
+    return this.tickEvmV2(net, now);
   }
-  /** The test networks, in their own call, taking turns: the v1 Safes on even minutes and the v2 ones on odd minutes. */
-  async tickTest() {
-    const now = Math.floor(Date.now() / 1000), nets = Object.keys(WATCH_EVM), even = Math.floor(now / 60) % 2 === 0;
-    if (even) for (const net of nets.filter((k) => !WATCH_EVM[k].real)) await this.tickEvm(net, now).catch((e) => console.error(net, e));
-    if (!even) for (const net of nets) await this.tickEvmV2(net, now).catch((e) => console.error(net, "v2", e));
-    await this.tickRelay(now).catch((e) => console.error("relay", e));
+  /** Runs one check unless the same one is still going from the minute before: two at once would alert twice. */
+  async once(name, fn) {
+    const busy = (this.busy ||= new Map()), since = busy.get(name);
+    if (since && Date.now() - since < 300_000) return false;
+    const mine = Date.now(); busy.set(name, mine);
+    try { await fn(); return true; } catch (e) { console.error(name, e); return false; } finally { if (busy.get(name) === mine) busy.delete(name); }
   }
 
   /** Solana vaults someone watches, with their owners. */

@@ -2015,7 +2015,7 @@ const SRCH_ACTS = () => [
   ["Accounts", "accounts wallets switch add import new wallet", I.key, 'data-act="srch-go" data-x="panel" data-p="accts"'], ["Networks", "networks mainnet testnet chains", I.globe, 'data-act="srch-go" data-x="panel" data-p="nets"'],
 ];
 const SRCH_SETS = () => [
-  ["Settings", "settings preferences options", I.gear, 'data-act="srch-go" data-x="settings"'], ["Recovery phrase", "recovery phrase seed secret 12 words backup", I.words || I.key, 'data-act="srch-go" data-x="panel" data-p="reveal"'],
+  ["Settings", "settings preferences options", I.gear, 'data-act="srch-go" data-x="settings"'], ["Recovery phrase", "recovery phrase seed secret 12 words backup", I.words || I.key, 'data-act="srch-go" data-x="panel" data-p="phrase"'],
   ["Safety", "safety score spending limit cooling off daily", I.shield, 'data-act="srch-go" data-x="panel" data-p="safety"'], ["Price alerts", "alerts price notifications", I.bell, 'data-act="srch-go" data-x="panel" data-p="alerts"'], ["Safe alerts", "alerts safe withdrawal notifications telegram email", I.shield, 'data-act="srch-go" data-x="panel" data-p="salerts"'],
   ["Currency", "currency dollar euro cad pound yen fiat", I.coinD || I.card, 'data-act="srch-go" data-x="panel" data-p="currency"'], ["Numbers", "numbers font decimals cents digits", I.sort || I.gear, 'data-act="srch-go" data-x="panel" data-p="numbers"'],
   ["Appearance", "appearance theme dark light ecrin automatic colors", I.moon || I.gear, 'data-act="srch-go" data-x="settings"'], ["Auto-lock", "auto lock timeout minutes", I.lock, 'data-act="srch-go" data-x="settings"'],
@@ -2927,7 +2927,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
@@ -4110,14 +4110,12 @@ function settingsView() {
   const sec = (title, body) => `<div class="set-h">${title}</div><div class="sets">${body}</div>`;
   return `${phead("Settings")}
     ${(() => { const b = S.backup, st = b?.done ? ["ok", S.lang === "fr" ? "Confirmée" : "Confirmed"] : b?.skipped ? ["wt", "Save my phrase"] : ["wt", "Check your 12 words"]; // never "confirmed" from a missing record
-      return sec("Device & backup", `
-      <button class="srow set-bk" data-act="panel" data-p="backup"><span>${I.shield}<span class="set-2"><b>Backup</b><small><i class="st-dot ${st[0]}"></i>${st[1]}</small></span></span><span class="sv">${I.arrow}</span></button>
+      return sec("Your phrase & keys", `
+      <button class="srow set-bk" data-act="panel" data-p="phrase"><span>${I.words}<span class="set-2"><b>Recovery phrase</b><small><i class="st-dot ${st[0]}"></i>${st[1]}</small></span></span><span class="sv">${I.arrow}</span></button>
+      ${row("panel", I.key, "Export private key", I.arrow, 'data-p="pkey"')}`) + sec("This device", `
       <div class="srow"><span>${I.clock}Auto-lock</span><span class="seg">${[0, 1, 5, 15, 60].map((m) => `<button data-act="autolock" data-v="${m}" aria-pressed="${S.autolock === m}">${m === 0 ? "Always" : m < 60 ? m + "m" : "1h"}</button>`).join("")}</span></div>
       ${globalThis.ECRIN_WEB && bioPossible() ? row("bio-toggle", I.face, bioName() === "Face ID" ? "Face ID" : "Biometric unlock", onOff(S.bio)) : ""}
       ${row("lock", I.lock, "Lock now", "")}`); })()}
-    ${sec("Protected access", `
-      ${row("panel", I.words, "Recovery phrase", I.arrow, 'data-p="reveal"')}
-      ${row("panel", I.key, "Export private key", I.arrow, 'data-p="pkey"')}`)}
     ${sec("Accounts", `
       <button class="srow" data-act="panel" data-p="accts"><span>${I.users}<span class="set-2"><b>Switch account</b><small>${esc(curAcct().name)}</small></span></span><span class="sv">${I.arrow}</span></button>`)}
     ${sec("Safe rules", `
@@ -4307,6 +4305,16 @@ function numbersView() {
 async function phraseOfOpenWallet(main) {
   const a = curAcct(); if (a?.kind !== "phrase") return main;
   const m = await openKeys((await local.get("keysBox")).keysBox, main).catch(() => ({})); return m[a.id] || main;
+}
+/** The one place for the 12 words: see them again, or check the paper copy. */
+function phraseView() {
+  const b = S.backup, done = !!b?.done;
+  if (!done && b?.skipped) return backupNewView(); // never seen yet: show them, then check
+  return `${phead("Recovery phrase")}<p class="p-intro">${done ? "Your paper copy is checked. You can see your 12 words again or check the copy any time." : "These 12 words are the only way back to your Wallet if you lose this device. Check that your paper copy is right."}</p>
+    <div class="sets">
+      <button class="srow" data-act="panel" data-p="backup"><span>${I.shield}Check my paper copy</span><span class="sv">${I.arrow}</span></button>
+      <button class="srow" data-act="panel" data-p="reveal"><span>${I.eye}Show my 12 words</span><span class="sv">${I.arrow}</span></button>
+    </div>`;
 }
 function revealView(title = "Recovery phrase") {
   const P = S.panel, a = curAcct(), own = a?.kind === "phrase", key = a?.kind === "key";

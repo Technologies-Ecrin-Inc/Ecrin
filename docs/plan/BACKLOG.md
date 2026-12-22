@@ -21,6 +21,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- Tue Dec 22 (owner, 2 h 30): Apple expedite request, reply to the guardian-report researcher, 10 USDC, Chrome pictures,
+  0.30.171 phone check, received-money alert; evening: guardian test on a new Sepolia Safe, emails in real inboxes, pick the 3 signers.
+  Claude, after the owner's go: received alerts for USDT and USDC on BNB, Polygon Amoy address, multisig plan and on/off ramp
+  comparison for Thursday, brief for Astra on in-app notifications.
 - This week (owner): send the promised 10 USDC on Arbitrum to the researcher who reported the trailing-dot phishing-shield
   bypass (fixed in 0.30.159; their address is in the security@ email). If they want credit, add a thanks line on the Security page.
 - From Dec 22 (owner): 2 h 30 of owner work a day, from 8 AM Eastern. The light days until Thursday are over (usage was reset).
@@ -66,14 +70,14 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Decided Dec 17: the 8 AM plan stays in the long session (owner's choice).
 
 ## Now (this week)
-0. **[P1] Google Play: LIVE (approved Dec 21, store build 0.30.146).** Next, after the owner's go: send the latest version
+0. **[P1] Google Play: LIVE; the public page shows 0.30.169 since Dec 22 (morning check).** History: approved Dec 21 with 0.30.146. Next, after the owner's go: send the latest version
    to production (0.30.146 lacks the 0.30.159 phishing-shield fix and everything since), add Google Play to the site's
    download window. The upload flag that failed on Dec 19 (changesNotSentForReview) is removed: Google now sends every
    upload for review by itself. French listing still missing.
 0b. **[P2] Any token in the Safe**: shipped in 0.30.129 (Dec 18). Phone test on Testnet: add a test token, Protect
    with Max, withdraw, cancel, check Safe and History. On a new device, Safe tokens appear once the token is in the
    Wallet or added by address (the background scan of past deposits is slow on long chains).
-1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still waiting Dec 20, day 6; owner can request an expedited review). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
+1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still WAITING_FOR_REVIEW Dec 22, day 8; owner can request an expedited review). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
 5. **[P1] Chrome Web Store**: 0.30.169 submitted for review Dec 21 (evening, owner's go); 0.30.159 was submitted Dec 20. Pictures by hand (owner).
 
 ## Next
@@ -82,8 +86,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Safe alerts, Dec 21: BNB reads 48 Club then dRPC when publicnode refuses; Base (300 blocks a minute) keeps up on its
   backup; test networks run in their own call. /api/alerts/health shows via (1 = usual source) and refused. Watch both a day.
   Polygon Amoy (test network) is refused by its first RPC and its second no longer exists: find another, wallet too.
-- **[P1] Google Play production:** 0.30.169 (everyone) and the 8 new phone pictures sent for Google's review Dec 21, owner's
-  go. Check the public page shows both. French listing still missing (pictures ready in store/screenshots/android/fr).
+- **[P1] Google Play production:** 0.30.169 is public (checked Dec 22). New pictures: owner to confirm on the page.
+  French listing still missing (pictures ready in store/screenshots/android/fr).
 - Alerts request cap (HyperEVM missed a few minutes, Dec 21-22): the minute's checks started together and shared one
   allowance; they now run one after the other (worker/hub.js CHECKS). Confirmed Dec 22: 25 minutes, no
   such error. A network

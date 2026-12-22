@@ -18,10 +18,10 @@ on:
         description: 'For record: "network:deployTx:wotsAddress:safeStakeAddress" entries, space-separated'
         required: false
       network:
-        description: Where (all = every test network)
+        description: Where (all = every test network; recorded = a new version everywhere v2 already is)
         type: choice
         default: all
-        options: [all, sepolia, hoodi, baseSepolia, arbitrumSepolia, optimismSepolia, polygonAmoy, bscTestnet, avalancheFuji, hyperevmTestnet]
+        options: [all, recorded, sepolia, hoodi, baseSepolia, arbitrumSepolia, optimismSepolia, polygonAmoy, bscTestnet, avalancheFuji, hyperevmTestnet]
   schedule:
     - cron: "17 13 * * *"
 
@@ -64,7 +64,9 @@ jobs:
         if: env.MODE == 'deploy'
         run: |
           [ -n "$DEPLOYER_KEY" ] || { echo "::error::Add the EVM_DEPLOYER_KEY secret first."; exit 1; }
-          if [ "$NET" = all ]; then nets="$ALL"; redeploy=0; else nets="$NET"; redeploy=1; fi
+          if [ "$NET" = all ]; then nets="$ALL"; redeploy=0
+          elif [ "$NET" = recorded ]; then redeploy=1; nets=$(node -e 'const t=require("fs").readFileSync("../app/deployments-evm-v2.js","utf8");console.log(Object.keys(JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))).join(" "))')
+          else nets="$NET"; redeploy=1; fi
           failed=""
           for n in $nets; do
             echo "::group::$n"

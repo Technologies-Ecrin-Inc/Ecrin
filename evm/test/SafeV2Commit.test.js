@@ -139,12 +139,51 @@ describe("Safe v2: commitments", () => {
     expect((await c.safe.getVault(c.owner.address))[5]).to.equal(c.guardian2.address);
   });
 
-  it("adding a protection (watcher, heir, rescue key) never needs the guardian", async () => {
+  // Reported privately on Dec 22, 2026: these three kinds used to skip the guardian, whatever they did.
+  const THIEF_SEED = ethers.keccak256(ethers.toUtf8Bytes("thief seed"));
+  const HEIR = BigInt(NINETY) + (BigInt(NINETY) << 64n);
+  const committed = async (...first) => {
     const c = await setup(Strong);
+    for (const mk of first) await c.safe.applyChange(c.owner.address, await queueAndWait(c, mk(c)));
     await c.safe.connect(c.owner).proposeChange(change(K.SetCommit, C.GuardianLoosens));
-    const id = await queueAndWait(c, change(K.SetWatcher, 0, c.watcher.address));
-    await c.safe.applyChange(c.owner.address, id);
+    return c;
+  };
+  const watcher = (c) => change(K.SetWatcher, 0, c.watcher.address), heir = (c) => change(K.SetHeir, HEIR, c.heir.address), key = () => change(K.SetRescueKey, W.fingerprint(SEED, 0));
+
+  it("naming a first watcher never needs the guardian", async () => {
+    const c = await committed();
+    await c.safe.applyChange(c.owner.address, await queueAndWait(c, watcher(c)));
     expect((await c.safe.getRoles(c.owner.address)).watcher).to.equal(c.watcher.address);
+  });
+
+  for (const [name, first, next] of [
+    ["removing the watcher", [watcher], () => change(K.SetWatcher)],
+    ["replacing the watcher", [watcher], (c) => change(K.SetWatcher, 0, c.thief.address)],
+    ["removing the heir", [heir], () => change(K.SetHeir)],
+    ["replacing the heir", [heir], (c) => change(K.SetHeir, HEIR, c.thief.address)],
+    ["naming a first heir", [], heir],
+    ["removing the rescue key", [key], () => change(K.SetRescueKey)],
+    ["replacing the rescue key", [key], () => change(K.SetRescueKey, W.fingerprint(THIEF_SEED, 0))],
+    ["setting a first rescue key", [], key],
+  ]) it(`attack: ${name} needs the guardian, on top of the wait`, async () => {
+    const c = await committed(...first), before = await c.safe.getRoles(c.owner.address);
+    const id = await queueAndWait(c, next(c));
+    await expect(c.safe.connect(c.thief).applyChange(c.owner.address, id)).to.be.revertedWithCustomError(c.safe, "NeedsGuardian");
+    const same = await c.safe.getRoles(c.owner.address);
+    for (const f of ["watcher", "heir", "rescueKey"]) expect(same[f]).to.equal(before[f]);
+    await c.safe.connect(c.guardian).guardianApproveChange(c.owner.address, id);
+    await c.safe.applyChange(c.owner.address, id);
+    const after = await c.safe.getRoles(c.owner.address);
+    expect(["watcher", "heir", "rescueKey"].filter((f) => after[f] !== before[f]).length).to.equal(1);
+  });
+
+  it("attack: a watcher change queued before the first watcher was named can't replace them after", async () => {
+    const c = await committed();
+    await c.safe.connect(c.owner).proposeChange(watcher(c)); const good = await last(c);
+    await c.safe.connect(c.owner).proposeChange(change(K.SetWatcher, 0, c.thief.address)); const bad = await last(c);
+    await later(await ruleDelay(c));
+    await c.safe.applyChange(c.owner.address, good);
+    await expect(c.safe.applyChange(c.owner.address, bad)).to.be.revertedWithCustomError(c.safe, "NeedsGuardian");
   });
 
   it("a rescue to a new wallet keeps the commitments; the heir's takeover starts clean", async () => {

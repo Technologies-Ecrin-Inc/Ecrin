@@ -117,6 +117,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     Dec 20; wallet 0.30.154), guardian approval in the protocol app (Dec 20). New Safes start with "Trusted sends also
     wait" on (0.30.150; not on Solana yet). Phone test pending (owner): commitments + a guardian approving a loosening.
     In scope for the audit.
+    **Private report, Dec 22 (confirmed, fixed):** with "My guardian approves any loosening" on, changes to the watcher, heir
+    and rescue key skipped the guardian. Now everything that waits needs them, except naming a first watcher. v2 only, so
+    test networks only; redeployed on all five (v7). Then: tell the reporter it's ready to retest, credit and reward (owner decides).
+    The next wallet build picks up the new contracts; test Safes on the old ones stay there.
 10b. **Done Dec 21 (0.30.169): Astra's Safe screen** (design/safe) built in, from real data only. Rescue key says "On", never
     "Backed up"; Requested time only from this device's record; "Ready to release" is blue, green stays for confirmed outcomes.
 10a. **[P2] Any token in the Safe** (approved Dec 16; precision fix shipped in 0.30.126; wallet side: see 0b): the contract already accepts any ERC-20; let Protect pick any token held on the network (warn on rebasing tokens like stETH, hide unknown tokens behind "Show all").

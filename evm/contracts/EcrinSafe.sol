@@ -393,9 +393,10 @@ contract EcrinSafe {
         PendingChange memory c = v.changes[i];
         _live(id, cid);
         if (block.timestamp < c.readyAt) revert TooEarly();
-        // Adding a protection (watcher, heir, rescue key) never needs the guardian; anything looser does, when committed.
-        if (v.commits & COMMIT_GUARDIAN_LOOSENS != 0 && c.change.kind != Kind.SetWatcher && c.change.kind != Kind.SetHeir
-            && c.change.kind != Kind.SetRescueKey && !loosenOk[id][cid]) revert NeedsGuardian();
+        // Committed to "the guardian approves any loosening": everything that waits needs them, but naming a first watcher.
+        // Replacing or removing a protection is looser, and a new heir or rescue key is a new way in.
+        if (v.commits & COMMIT_GUARDIAN_LOOSENS != 0 && !loosenOk[id][cid]
+            && !(c.change.kind == Kind.SetWatcher && roles[id].watcher == address(0))) revert NeedsGuardian();
         _checkCommits(v, c.change);
         _removeC(v.changes, i);
         _apply(id, v, owner, c.change);

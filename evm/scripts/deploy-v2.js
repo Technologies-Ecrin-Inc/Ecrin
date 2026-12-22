@@ -68,7 +68,7 @@ async function main() {
   if ((await safe.c.safeCount()) !== 0n) throw new Error("Unexpected Safe on a fresh contract");
 
   const all = read();
-  all[network.name] = { address, fromBlock: safe.rc.blockNumber, v: 6, libraries, args: [...lidoArgs, feeBps], staking: !!cfg.lidoLocator };
+  all[network.name] = { address, fromBlock: safe.rc.blockNumber, v: 7, libraries, args: [...lidoArgs, feeBps], staking: !!cfg.lidoLocator };
   fs.writeFileSync(OUT, `// Safe v2 on test networks (phase 2), written by the deploy-evm-v2 workflow (evm/scripts/deploy-v2.js).
 // The app doesn't read this yet; v1 Safes stay in deployments-evm.js.
 export const DEPLOYED_V2 = ${JSON.stringify(all, null, 2)};

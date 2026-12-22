@@ -1482,8 +1482,8 @@ function rowsChanges(v, asGuardian) {
     const g = S.wallet && v.guardian?.equals(S.wallet);
     const ids = `data-id="${c.id}" data-asset="${c.asset || "native"}"`;
     // A Safe v2 whose owner committed to "my guardian approves any loosening": every looser change needs the guardian
-    // (adding a watcher, heir or rescue key never does), and the approval adds to the wait, never skips it.
-    const committed = v.v2 && v.commits & 8, needs = committed && !["SetWatcher", "SetHeir", "SetRescueKey"].includes(c.change.kind);
+    // (only naming a first watcher doesn't), and the approval adds to the wait, never skips it.
+    const committed = v.v2 && v.commits & 8, needs = committed && !(c.change.kind === "SetWatcher" && !v.watcher);
     const acts = asGuardian
       ? (g && needs ? `<button class="btn sm good" data-act="approve" ${ids} ${S.busy ? "disabled" : ""}>Approve</button><span class="muted small">It still applies only after the wait.</span>`
         : g && !committed && c.change.kind === "AddTrusted" ? `<button class="btn sm good" data-act="approve" ${ids} ${S.busy ? "disabled" : ""}>Approve now</button>` : `<span class="muted small">Guardians can't speed this up.</span>`)
@@ -1654,7 +1654,7 @@ const actions = {
     S.watchOwner = k.toBase58(); S.watched = undefined; S.watchedX = null; render();
     let v = await readVault(k).catch(() => null);
     // No Safe on the v1 contract: a Safe v2 (test networks), with its commitments
-    if (!v && C.x2) { v = await C.x2.fetchVault(k).catch(() => null); if (v) { const r = await C.x2.roles.fetch(k).catch(() => null); v.v2 = true; v.commits = r?.commits || 0; S.watchedX = C.x2; } }
+    if (!v && C.x2) { v = await C.x2.fetchVault(k).catch(() => null); if (v) { const r = await C.x2.roles.fetch(k).catch(() => null); v.v2 = true; v.commits = r?.commits || 0; v.watcher = r?.watcher || null; S.watchedX = C.x2; } }
     S.watched = v; render();
   },
   release: (el) => send("Approved an emergency release", () => (S.watchedX && el.dataset.asset === "native" ? S.watchedX.ops : assetOps(el.dataset.asset)).guardianRelease(keyOf(S.watchOwner), Number(el.dataset.id), keyOf(el.dataset.dest))),

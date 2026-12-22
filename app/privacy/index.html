@@ -42,7 +42,7 @@
     <section class="doc-hero">
       <span class="kicker">Privacy</span>
       <h1>Your keys stay <em>with you.</em> So does almost everything else.</h1>
-      <p>Last updated December 21, 2026. This covers Ecrin Wallet (the Chrome extension, the phone wallet at ecrinprotocol.app/wallet and the iPhone and Android apps), the website at ecrinprotocol.app and the Ecrin alerts.</p>
+      <p>Last updated December 22, 2026. This covers Ecrin Wallet (the Chrome extension, the phone wallet at ecrinprotocol.app/wallet and the iPhone and Android apps), the website at ecrinprotocol.app and the Ecrin alerts.</p>
     </section>
 
     <section id="wallet" class="doc-sec">
@@ -57,8 +57,8 @@
         <li><b>Websites you visit (Chrome extension).</b> So sites can find the wallet and so scam sites can be blocked, the extension runs a small script on web pages. The scam check happens on your computer against public lists (MetaMask and ScamSniffer) downloaded once a day from GitHub. Ecrin doesn't record or send the sites you visit. A site only sees your address after you approve "Connect", and you can disconnect it in Settings → Connected sites.</li>
         <li><b>Who it talks to.</b> To show balances and send transactions, the wallet talks to blockchain servers: public ones (such as Solana's, PublicNode's, Sui's and TronGrid's) and Ecrin's own server at ecrinprotocol.app, which passes requests on to network providers so their keys stay private. Prices come from Ecrin's server, which gets them from CoinGecko, Coinbase or Kraken. Like any website, these services see your IP address and the public addresses being looked up. Your transactions are public on the blockchain by nature.</li>
         <li><b>Swaps and moving coins between networks</b> are quoted by Jupiter (on Solana) and LI.FI (everything else) through Ecrin's server. They see the coins, the amount and your public address, which they need to build the transaction. You sign it in the wallet; nobody else can.</li>
-        <li><b>Buying crypto with a card</b> opens MoonPay with your address filled in. MoonPay handles the payment and its own identity checks under its own privacy policy; Ecrin never sees your card or identity documents.</li>
-        <li><b>Selling crypto for cash</b> opens MoonPay the same way. MoonPay gives the address to send to. For purchases and sales, Ecrin's server keeps each one's status for 7 days so the Wallet can show it: the coin, amounts, MoonPay's sending address and a random reference. Never your name, email, card or bank details.</li>
+        <li><b>Buying or selling crypto</b> opens our payment partner's page, with your address filled in. Ecrin names the partner before you continue (on test networks today, it's MoonPay). The partner handles the payment and its own identity checks under its own privacy policy; Ecrin never sees your card or identity documents.</li>
+        <li><b>Status of purchases and sales.</b> When you sell, the partner gives the address to send to. For purchases and sales, Ecrin's server keeps each one's status for 7 days so the Wallet can show it: the coin, amounts, the partner's address to send to and a random reference. Never your name, email, card or bank details.</li>
         <li><b>Connecting to a website with WalletConnect</b> goes through WalletConnect's relay (Reown), which passes encrypted messages between the site and your wallet.</li>
         <li><b>Chrome extension permissions.</b> <i>storage</i> and <i>unlimitedStorage</i> keep the encrypted wallet and settings; <i>alarms</i> runs auto-lock; <i>notifications</i> tells you when money arrives; <i>clipboardWrite</i> copies an address when you ask; <i>sidePanel</i> lets the wallet open beside the page. It can read no web page.</li>
       </ul>

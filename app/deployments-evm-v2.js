@@ -2,12 +2,12 @@
 // The app doesn't read this yet; v1 Safes stay in deployments-evm.js.
 export const DEPLOYED_V2 = {
   "sepolia": {
-    "address": "0xbb893B62105768c9CDC8fCbF8b2Dd4c2338aaEf2",
-    "fromBlock": 12371081,
-    "v": 6,
+    "address": "0xd15046Ea835De388Be33Fdd5F0C0D777c97CD18b",
+    "fromBlock": 12386946,
+    "v": 7,
     "libraries": {
-      "Wots": "0x05Dcb26cf69eFa2bC8F57bafc98Fe863925020C7",
-      "SafeStake": "0xFBDFA5B6D885803c9b16Ee9Eb4070e1b60a26B97"
+      "Wots": "0xe54E419470B0a475C2ed59cDcaFC05f42b3e46e5",
+      "SafeStake": "0x47B2482A841D6360F207Cf21728936E37d07Bf4A"
     },
     "args": [
       "0x0000000000000000000000000000000000000000",
@@ -18,12 +18,12 @@ export const DEPLOYED_V2 = {
     "staking": false
   },
   "hoodi": {
-    "address": "0x96C1b49D807cD514089ea7E520A538F81aDcf864",
-    "fromBlock": 4252032,
-    "v": 6,
+    "address": "0xB6d96D8713f6bB57F5ecB647995E689512C00Cbc",
+    "fromBlock": 4261662,
+    "v": 7,
     "libraries": {
-      "Wots": "0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
-      "SafeStake": "0x66E959db41fd31a41CB8E0f5f8e2B20660fBcd99"
+      "Wots": "0xCbD155e6EE6c0ed4806cba8Ba6Ec61d61c296dF3",
+      "SafeStake": "0x602f71aC0c522bd9631eD52e4A0D5ae22aC3654c"
     },
     "args": [
       "0x3508A952176b3c15387C97BE809eaffB1982176a",
@@ -34,12 +34,12 @@ export const DEPLOYED_V2 = {
     "staking": true
   },
   "baseSepolia": {
-    "address": "0xe27059C6954544907408070BEBb71123168264Fb",
-    "fromBlock": 74309824,
-    "v": 6,
+    "address": "0x81eA8DA40600a095a5C6262b08F44686229736e4",
+    "fromBlock": 74929144,
+    "v": 7,
     "libraries": {
-      "Wots": "0xA6A4aDad8Fb34Afc0F46Cb42b000058C92c722cf",
-      "SafeStake": "0xADfA45D7Fbf0896345c77C79585A334f37bbC254"
+      "Wots": "0x138f863c5E1A58f1d37845fc8706615D3540Fb9d",
+      "SafeStake": "0xa338195C6B8d67CDB6abc7ef2ED3e7b3abd76196"
     },
     "args": [
       "0x0000000000000000000000000000000000000000",
@@ -50,12 +50,12 @@ export const DEPLOYED_V2 = {
     "staking": false
   },
   "arbitrumSepolia": {
-    "address": "0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
-    "fromBlock": 339367634,
-    "v": 6,
+    "address": "0x9e0CCdd129e2C6E6525E8aD8f7B6d8623CdF3146",
+    "fromBlock": 339800732,
+    "v": 7,
     "libraries": {
-      "Wots": "0x213e52025E44324A14A76e7c7dD282938680255a",
-      "SafeStake": "0xE28EDCfC28778f69CB9eddA48d59e7506Ac496ed"
+      "Wots": "0x96C1b49D807cD514089ea7E520A538F81aDcf864",
+      "SafeStake": "0x45A8b4ED1cAfdeb994C77a78cd3E7432d2Ad280A"
     },
     "args": [
       "0x0000000000000000000000000000000000000000",
@@ -66,12 +66,12 @@ export const DEPLOYED_V2 = {
     "staking": false
   },
   "optimismSepolia": {
-    "address": "0x9e0CCdd129e2C6E6525E8aD8f7B6d8623CdF3146",
-    "fromBlock": 52990853,
-    "v": 6,
+    "address": "0x05Dcb26cf69eFa2bC8F57bafc98Fe863925020C7",
+    "fromBlock": 53052589,
+    "v": 7,
     "libraries": {
-      "Wots": "0x96C1b49D807cD514089ea7E520A538F81aDcf864",
-      "SafeStake": "0x45A8b4ED1cAfdeb994C77a78cd3E7432d2Ad280A"
+      "Wots": "0x602f71aC0c522bd9631eD52e4A0D5ae22aC3654c",
+      "SafeStake": "0xB6d96D8713f6bB57F5ecB647995E689512C00Cbc"
     },
     "args": [
       "0x0000000000000000000000000000000000000000",

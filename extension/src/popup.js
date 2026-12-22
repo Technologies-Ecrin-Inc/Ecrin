@@ -2760,7 +2760,7 @@ function goBack() {
   if (P.p === "bridge" && P.step === "review") { P.step = "form"; return renderPanel(); }
   if (P.p === "acctNew" && P.st && P.st !== "words") { P.nm = $("#panel [data-pkname]")?.value ?? P.nm; P.st = { check: "words", name: "check", confirm: "words" }[P.st] || "words"; return renderPanel(); }
   if (P.p === "send" && P.whoPick && !P.whoDone) { P.whoPick = false; return renderPanel(); }
-  if (P.p === "send" && P.step === "receipt") { P.step = "done"; return renderPanel(); }
+  if ((P.p === "send" || P.p === "bridge") && P.step === "receipt") { P.step = "done"; return renderPanel(); }
   if (P.p === "send" && P.step === "form" && P.whoDone) { P.whoDone = false; P.anim = false; return renderPanel(); }
   if (P.step === "review" || P.step === "to") { P.step = P.p === "withdraw" && P.step === "review" && P.dest ? "form" : "form"; P.anim = false; return renderPanel(); }
   const prev = S.pstack?.pop();
@@ -3448,21 +3448,21 @@ function protectView(P, n, a, d) {
 /** Astra's confirmation for every Safe moment: the lock, the diamond's edge traced once, then the receipt. o: { title: [while, done],
  *  what, cap, sum (a total, optional), note, rows: [[label, value]], keep (the lock stays closed: something now waits) }. */
 function sealView(P, o) {
-  const done = P.step === "done"; P.seal = true; P.sealKeep = !!o.keep;
+  const done = P.step === "done", arrows = o.icon === "send" || o.icon === "swap"; P.seal = true; P.sealKeep = !!o.keep;
   const sealArt = `<svg class="pr-seal" viewBox="0 0 240 240" aria-hidden="true"><g class="pr-echo">${[1.085, 1, 0.9].map((k, i) => `<path opacity="${[0.14, 0.32, 0.23][i]}" d="${SEAL_D}" transform="translate(120 120) scale(${k}) translate(-120 -120)"/>`).join("")}</g>
     <path class="pr-trace" d="${SEAL_D}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${done && P.sealDone ? 0 : 1}"/>
-    <g class="pr-icon">${o.icon === "send" ? `<path class="pr-bow" d="M123 109l11 11-11 11"/><path class="pr-body" d="M104 120h29"/><path class="pr-key" d="M120 120"/>` : `<path class="pr-bow" d="M108 115v-8a12 12 0 0 1 24 0v8"/><path class="pr-body" d="M102 124v-5q0-4 4-4h28q4 0 4 4v5"/><path class="pr-key" d="M120 125v5"/>`}<path class="pr-tick" d="${sealTick(done && P.sealDone && !o.keep ? 1 : 0)}"${o.icon === "send" && !(done && P.sealDone) ? ` opacity="0"` : ""}/></g></svg>`;
-  const N = NETS[P.k] || NETS[S.net], link = done && P.sig && !/^demo/.test(P.sig) ? N.explorer("tx", P.sig) : null;
-  const rows = done ? [...(o.rows || []), ["Network", esc(nname(N))], ...(P.sig && !/^demo/.test(P.sig) ? [["Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`]] : [])] : [];
+    <g class="pr-icon">${o.icon === "swap" ? `<path class="pr-bow" d="M105 113h30M128 106l7 7-7 7"/><path class="pr-body" d="M135 127h-30M112 120l-7 7 7 7"/><path class="pr-key" d="M120 120"/>` : o.icon === "send" ? `<path class="pr-bow" d="M123 109l11 11-11 11"/><path class="pr-body" d="M104 120h29"/><path class="pr-key" d="M120 120"/>` : `<path class="pr-bow" d="M108 115v-8a12 12 0 0 1 24 0v8"/><path class="pr-body" d="M102 124v-5q0-4 4-4h28q4 0 4 4v5"/><path class="pr-key" d="M120 125v5"/>`}<path class="pr-tick" d="${sealTick(done && P.sealDone && !o.keep ? 1 : 0)}"${arrows && !(done && P.sealDone) ? ` opacity="0"` : ""}/></g></svg>`;
+  const N = NETS[o.k] || NETS[P.k] || NETS[S.net], link = done && !o.noLink && P.sig && !/^demo/.test(P.sig) ? N.explorer("tx", P.sig) : null;
+  const rows = done ? [...(o.rows || []), ["Network", o.net || esc(nname(N))], ...(P.sig && !/^demo/.test(P.sig) ? [["Transaction", `<span class="mono">${esc(short(P.sig))}</span> <button class="ib sm" data-act="copy" data-v="${esc(P.sig)}" aria-label="Copy transaction id">${I.copy}</button>`]] : [])] : [];
   return `${phead(o.head || "Safe")}
-  <div class="pr${done ? " pr-ok" : ""}${o.keep ? " pr-keep" : ""}${o.icon === "send" ? " pr-send" : ""}">
+  <div class="pr${done ? " pr-ok" : ""}${o.keep ? " pr-keep" : ""}${arrows ? " pr-send" : ""}">
     <div class="pr-art">${sealArt}</div>
     ${done ? `<div class="pr-copy"><h2 class="pr-title">${o.title[1]}</h2><p class="pr-what">${o.what}</p>
       <div class="pr-receipt">${o.cap ? `<span class="pr-cap">${o.cap}</span><b class="pr-sum">${o.sum}</b>` : ""}<p class="pr-note">${o.note}</p>
         ${rows.length ? `<div class="pr-rows">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>` : ""}${link ? `<a class="pr-ln" href="${link}" target="_blank" rel="noopener">View on the explorer ${I.ext}</a>` : ""}</div>${o.extra || ""}</div>`
       : `<div class="pr-copy"><h2 class="pr-title">${o.title[0]}</h2><p class="pr-what">${o.what}</p><p class="pr-note">${o.runNote || "Waiting for network confirmation."}</p></div>`}
   </div>
-  <div class="pfoot ${done ? "two snd-foot pr-acts" : "snd-foot"}">${done ? (o.doneBtns || `<button class="btn xl ghost" data-act="pr-view">View Safe</button><button class="btn primary xl" data-act="close">Done</button>`) : (o.runBtns || `<button class="btn xl ghost" data-act="pr-activity">View activity</button>`)}</div>`;
+  <div class="pfoot ${done ? "two snd-foot pr-acts" : o.runTwo ? "two snd-foot" : "snd-foot"}">${done ? (o.doneBtns || `<button class="btn xl ghost" data-act="pr-view">View Safe</button><button class="btn primary xl" data-act="close">Done</button>`) : (o.runBtns || `<button class="btn xl ghost" data-act="pr-activity">View activity</button>`)}</div>`;
 }
 /** The lock's lower edge (t = 0) unfolding into the check (t = 1): both share their endpoints at the join. */
 function sealTick(t) { let k = 0; return "M_ _ L_ _ Q_ _ _ _ L_ _ L_ _ Q_ _ _ _ L_ _".replaceAll("_", () => { const i = k++; return (SEAL_P0[i] + (SEAL_P1[i] - SEAL_P0[i]) * t).toFixed(3); }); }
@@ -5201,6 +5201,8 @@ const actions = {
   "br-review": () => { const P = S.panel; if (!P.quote || P.quote.key !== brKey(P)) return; P.step = "review"; P.anim = true; renderPanel(); },
   "br-back": () => { S.panel.step = "form"; renderPanel(); },
   "br-go": () => bridgeNow(),
+  "br-again": () => { const P = S.panel; Object.assign(P, { step: "form", err: null, sig: null, mo: null, seal: false, sealDone: false, got: null, link: null, late: false, partial: false, refunded: false, quote: null }); renderPanel(); bridgeQuoteSoon(0); },
+  "br-gas": () => brGasSheet(S.panel),
   "swap-sol": async () => { await useNet(SWAP_NET); openPanel("swap", { jup: true }); const e = await eng(); S.panel.reserve = await e.reserve("native"); renderPanel(); },
   "ap-ok": async (el) => {
     const R = S.req; if (!R || R.busy) return;
@@ -7161,16 +7163,8 @@ function bridgeView() {
   const fees = q ? q.feesUSD + q.gasUSD : 0;
   const netTag = (id) => `<small class="bx-net">${coin(brK(id))}${esc(NETS[brK(id)].name)}</small>`;
 
-  // ---- after confirming: the same live sheet as every send, then a receipt
-  if (P.step === "sending" || P.step === "done") {
-    const got = P.got != null ? P.got : outN, done = P.step === "done";
-    return motionView(P, { kind: "swap", closable: bxSent(P), N: NETS[from], title: [cross ? "Swapping across networks" : "Swapping", cross ? `${tsym} arrived on ${NETS[to].name}` : "Swapped"],
-      amount: `${esc(P.amount)} ${sym} <i class="mo-to">→</i> ${done && P.got != null ? "" : "≈ "}${nf(got, ta)} ${tsym}`, usd: inUsd != null ? money(inUsd) : "",
-      line: cross ? `${esc(NETS[from].name)} → ${esc(NETS[to].name)}` : esc(NETS[from].name),
-      // Like other wallets: what leaves on top, what arrives below, each with its coin and network.
-      pair: [{ ic: brIcon(fa), amt: esc(P.amount), sym, sub: `${esc(NETS[from].name)}${inUsd != null ? ` · ${money(inUsd)}` : ""}` }, { ic: brIcon(ta), amt: `${done && P.got != null ? "" : "≈ "}${nf(got, ta)}`, sym: tsym, sub: `${esc(NETS[to].name)}${brPx(ta) ? ` · ${money(got * brPx(ta))}` : ""}` }],
-      rows: [["You paid", `${esc(P.amount)} ${sym}`], ["You got", `${done && P.got != null ? "" : "≈ "}${nf(got, ta)} ${tsym}`], ...(P.rateTxt ? [["Rate", P.rateTxt]] : []), ["Ecrin fee", `${feePct(BRIDGE.fee)} (included)`], ...(P.feesUSD ? [["Network fees", `≈ ${money(P.feesUSD)}`]] : []), ...(P.link ? [["Details", `<a class="mo-link" href="${esc(P.link)}" target="_blank" rel="noopener">LI.FI explorer ${I.ext}</a>`]] : [])] });
-  }
+  // ---- after confirming: the same screens as every send (Astra), then a receipt
+  if (["sending", "done", "failed", "declined", "unknown", "receipt"].includes(P.step)) return swapStatusView(P);
 
   // ---- choosing a coin: search, your coins first, then every coin, filtered by network
   if (P.pick && S.sheetBuild) { return `
@@ -7216,7 +7210,7 @@ function bridgeView() {
   const fxSw = brFiatOk(fa) ? `<button class="fx-sw sxb-fx" data-act="br-fx" aria-label="${fiat ? `Type in ${esc(sym)}` : `Type in ${curCode()}`}"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>${fiat ? esc(sym) : curCode()}</button>` : "";
   const getAmt = pad ? `<button class="sxb-amt get${P.kf === "out" ? " on" : ""}${outV ? "" : " zero"}${quoting && P.dir !== "out" ? " ld" : ""}" data-act="br-kf" data-v="out" aria-label="Amount you get">${esc(outV || "0")}</button>`
     : `<input class="sxb-amt get${quoting && P.dir !== "out" ? " ld" : ""}" data-brout inputmode="decimal" placeholder="0" aria-label="Amount you get" value="${esc(outV)}" autocomplete="off"/>`;
-  const line = raw && !over ? (q ? `<button class="sxb-line${P.qOpen ? " open" : ""}" data-act="bx-more" aria-expanded="${!!P.qOpen}"><span>${rateTxt}${fees > 0 ? ` · ≈ ${fees < 0.01 ? "< " + money(0.01) : money(fees)}` : ""}${q.seconds ? ` · ${brSecs(q.seconds)}` : ""}</span>${I.chev}</button>`
+  const line = gas ? `<button class="sxb-line err sxb-gas" data-act="br-gas"><span>Not enough ${esc(gas.unit)} on ${esc(gas.net)} for the fee</span>${I.chev}</button>` : raw && !over ? (q ? `<button class="sxb-line${P.qOpen ? " open" : ""}" data-act="bx-more" aria-expanded="${!!P.qOpen}"><span>${rateTxt}${fees > 0 ? ` · ≈ ${fees < 0.01 ? "< " + money(0.01) : money(fees)}` : ""}${q.seconds ? ` · ${brSecs(q.seconds)}` : ""}</span>${I.chev}</button>`
     : P.qErr ? `<p class="sxb-line err">${esc(P.qErr)}</p>` : `<p class="sxb-line"><span class="bx-dots">Getting the best price<i></i><i></i><i></i></span></p>`)
     : cross ? `<p class="sxb-line">Swapped and moved to ${esc(NETS[to].name)} in one step</p>` : "";
   return `${phead("Swap")}
@@ -7224,8 +7218,7 @@ function bridgeView() {
       <div class="sxb-side">
         <div class="sxb-trow">${tokBtn("from", fa)}${bxNetBtn(P, "from", fa, all)}</div>
         ${payAmt}
-        <p class="sxb-sub">${over ? `<span class="bad">More than you have</span>` : fiat ? `≈ ${nf(Number(P.amount || 0), fa)} ${esc(sym)}` : money(inUsd || 0)} <button class="sxb-max" data-act="br-pct" data-v="100">Max ${nf(brHeld(fa), fa)}</button></p>
-        ${fxSw}
+        <p class="sxb-sub">${over ? `<span class="bad">More than you have</span>` : fiat ? `≈ ${nf(Number(P.amount || 0), fa)} ${esc(sym)}` : money(inUsd || 0)} <button class="sxb-max" data-act="br-pct" data-v="100">Max ${nf(brHeld(fa), fa)}</button>${fxSw}</p>
       </div>
       <div class="sxb-mid"><i></i><button class="sxb-flip br-flip" data-act="br-flip" aria-label="Switch"><svg viewBox="0 0 24 24"><path d="M8 4v15M8 19l-4-4M8 19l4-4M16 20V5M16 5l-4 4M16 5l4 4"/></svg></button><i></i></div>
       <div class="sxb-side">
@@ -7240,11 +7233,48 @@ function bridgeView() {
           <div class="bx-qt"><span>${I.clock}New quote in <b data-qtimer>${Math.max(0, 25 - Math.floor((Date.now() - (q.at || Date.now())) / 1000))}</b> s</span><small>Ecrin fee ${feePct(BRIDGE.fee)} included</small></div>
         </div>` : ""}
       </div>
-      ${gas ? `<p class="br-note warn">${I.shield}<span>${gas.native ? `The network fee is about <b>${bxNum(gas.need, `${from}:native`)} ${gas.unit}</b>, on top of what you swap. Lower the amount or tap Max, which keeps the fee aside.` : `Sending ${sym} on ${esc(gas.net)} costs a small fee paid in <b>${gas.unit}</b>: about ${bxNum(gas.need, `${from}:native`)} ${gas.unit}. You have ${bxNum(gas.have, `${from}:native`)} ${gas.unit}. Add a little ${gas.unit} to this Wallet first${from === "solm" ? `, or swap with <button class="link" data-act="swap-sol">Jupiter</button>, which can pay the Solana fee for you` : ""}.`}</span></p>` : ""}
       ${from === "tronm" ? `<p class="br-note">${I.clock}<span>Swapping from Tron burns some TRX for the network (often 10 to 40 TRX). Keep some TRX in this Wallet.</span></p>` : ""}
       ${!BRIDGE.on ? `<p class="br-note">${I.clock}<span>Swaps open very soon: Ecrin is finishing its setup with LI.FI.</span></p>` : ""}
     </div>
     <div class="pfoot sxb-foot${pad ? " kp-foot" : ""}">${pad ? kpHTML("br-key") : ""}<button class="btn primary xl" data-act="br-review" ${BRIDGE.on && raw && !over && !gas && q ? "" : "disabled"}>${btn}</button></div>`;
+}
+/** The network-fee shortfall in full, one tap from the form's short line. */
+async function brGasSheet(P) {
+  const fa = P?.fa; if (!fa) return; const k = brK(fa), g = brGasShort(fa, P.amount); if (!g) return;
+  const n = (v) => `${bxNum(v, `${k}:native`)} ${g.unit}`, jup = k === "solm" && !g.native;
+  const body = g.native ? [`The network fee is about ${n(g.need)}, on top of what you swap.`, "Lower the amount or tap Max, which keeps the fee aside."] : [`Swapping ${brSym(fa)} on ${g.net} costs a small fee paid in ${g.unit}: about ${n(g.need)}.`, `You have ${n(g.have)}. Add a little ${g.unit} on ${g.net} to this Wallet first.`];
+  const c = await choose({ icon: I.shield, title: `Not enough ${g.unit} for the fee`, text: body.map((x) => `<p>${esc(trText(x, S.lang))}</p>`).join(""), safe: "Got it", go: jup ? "Use Jupiter instead" : g.native ? "Use Max" : `Receive ${g.unit}` });
+  if (c !== "go" || S.panel !== P) return;
+  if (jup) return actions["swap-sol"](); if (g.native) return actions["br-pct"]({ dataset: { v: "100" } });
+  await useNet(k); openPanel("receive", { a: "native" });
+}
+/** A swap after you confirm: submitted, then confirmed only once the coins are really there (across networks, that's when
+ *  they arrive). Declined says nothing left; failed says where your coins are; unknown never invites a second swap. */
+function swapStatusView(P) {
+  const nf = (n, id) => bxNum(n, id);
+  const { fa, ta } = P, from = brK(fa), to = brK(ta), cross = from !== to, sym = esc(brSym(fa)), tsym = esc(brSym(ta)), A0 = NETS[from], B0 = NETS[to];
+  const known = P.got != null, got = known ? P.got : fromRaw(P.quote?.toAmount || "0", brDec(ta)), paid = `${esc(P.amount)} ${sym}`, gotT = `${known ? "" : "≈ "}${nf(got, ta)} ${tsym}`, what = P.partial ? `${paid} · ${esc(B0.name)}` : `${paid} → ${gotT}`;
+  const nets = cross ? `${esc(A0.name)} → ${esc(B0.name)}` : esc(nname(A0)), sent = bxSent(P), act = `<button class="btn xl ghost" data-act="snd-activity">View activity</button>`;
+  if (P.step === "receipt") {
+    const link = P.sig && !/^demo/.test(P.sig) && A0.explorer ? A0.explorer("tx", P.sig) : null, row = (k, v) => `<div class="rv-r"><span>${k}</span><b>${v}</b></div>`;
+    return `${phead("Receipt")}<div class="pr pr-rc"><div class="rc-amt">${brIcon(ta)}<b>${P.partial ? paid : gotT}</b><small class="ok-dot">Confirmed</small></div>
+      <div class="rv-card">${row("You paid", paid)}${P.partial ? "" : row("You got", gotT)}${P.rateTxt ? row("Rate", P.rateTxt) : ""}${row("Network", nets)}${P.feesUSD ? row("Network fees", `≈ ${P.feesUSD < 0.01 ? "< " + money(0.01) : money(P.feesUSD)}`) : ""}${row("Ecrin fee", `${feePct(BRIDGE.fee)} (included)`)}</div></div>
+      <div class="pfoot ${link && P.link ? "two " : ""}snd-foot pr-acts">${link ? `<a class="btn xl ghost" href="${esc(link)}" target="_blank" rel="noopener">View transaction</a>` : ""}${P.link ? `<a class="btn xl ghost" href="${esc(P.link)}" target="_blank" rel="noopener">Follow on LI.FI</a>` : ""}${link || P.link ? "" : `<button class="btn xl ghost" data-act="close">Done</button>`}</div>`;
+  }
+  if (P.step === "sending" || P.step === "done") {
+    // still waiting on the first network after 20 s: a higher fee, or cancelling, right here
+    const stuck = P.step === "sending" && P.mo?.t0 && performance.now() - P.mo.t0 > 20000 ? pendingNow().filter((x) => x.k === from && x.mode !== "cancel").sort((a, b) => b.at - a.at)[0] : null;
+    return sealView(P, { icon: "swap", head: "Swap", k: from, net: nets, title: [!sent ? "Swapping" : cross ? `On its way to ${esc(B0.name)}` : "Swap submitted", cross ? `Arrived on ${esc(B0.name)}` : "Swap confirmed"], what,
+      runNote: !sent ? "Signing on this device." : P.late ? "This is taking longer than usual. You can close this: Activity keeps it." : cross ? "Your coins are moving between networks. You can close this and keep using Ecrin." : `Waiting for confirmation on ${esc(nname(A0))}.`,
+      note: P.partial ? "It ended with a different coin than you chose. See the details on LI.FI's page." : `Your ${tsym} is in your Wallet now.`,
+      runBtns: stuck ? `<button class="btn xl ghost" data-act="tx-cancel" data-h="${stuck.hash}">Cancel</button><button class="btn primary xl" data-act="tx-speed" data-h="${stuck.hash}">Speed up</button>` : act, runTwo: !!stuck,
+      doneBtns: `<button class="btn xl ghost" data-act="snd-receipt">View receipt</button><button class="btn primary xl" data-act="close">Done</button>` });
+  }
+  const again = `<button class="btn primary xl" data-act="br-again">Edit swap</button>`;
+  const st = { declined: ["x", "Swap declined", "Nothing was swapped. Check the details before trying again.", again],
+    failed: ["x", P.refunded ? "Swap refunded" : "Swap failed", paid, again],
+    unknown: ["clock", "Checking status", "This swap may still go through. Don't make it again.", act] }[P.step];
+  return `${phead("Swap")}<div class="pr pr-${st[0]}"><div class="pr-art">${outcomeArt(st[0])}</div><div class="pr-copy"><h2 class="pr-title">${st[1]}</h2><p class="pr-what">${st[2]}</p>${P.err && P.step !== "unknown" ? `<p class="pr-note pr-why">${esc(P.err)}</p>` : ""}</div></div><div class="pfoot snd-foot pr-acts">${st[3]}</div>`;
 }
 /** Coins by symbol: ETH lives on Ethereum, Base, Arbitrum and Optimism; USDC on most networks. */
 const brGrp = (id) => (brIsTok(id) ? String(brT(id)?.ck || brSym(id)).toUpperCase() : brSym(id));
@@ -7465,7 +7495,7 @@ async function bridgeNow() {
   const usd = brPx(fa) ? Number(amount) * brPx(fa) : null, outN = fromRaw(P.quote.toAmount, brDec(ta));
   const lim = await limitCheck(usd); if (lim) { P.step = "form"; renderPanel(); return toast(lim, "err"); }
   P.rateTxt = Number(amount) > 0 ? `1 ${unit} ≈ ${(outN / Number(amount)).toLocaleString(S.lang === "fr" ? "fr-CA" : "en-US", { maximumSignificantDigits: 5 })} ${tunit}` : ""; P.feesUSD = (P.quote.feesUSD || 0) + (P.quote.gasUSD || 0); P.got = null; P.link = null;
-  clearTimeout(S.brRe); P.step = "sending"; P.sig = null; P.pick = null;
+  clearTimeout(S.brRe); Object.assign(P, { step: "sending", sig: null, pick: null, err: null, late: false, partial: false, refunded: false, sealDone: false }); let gone = false;
   motionStart(P, [{ k: "sign", run: "Signing on this device", ok: "Signed on this device" }, { k: "sent", run: `Sending on ${NETS[from].name}`, ok: `Sent on ${NETS[from].name}` },
     { k: "conf", run: cross ? `Arriving on ${NETS[to].name}` : "Swapping", ok: cross ? `Arrived on ${NETS[to].name}` : "Swapped" }]);
   renderPanel();
@@ -7482,7 +7512,7 @@ async function bridgeNow() {
       if (d.toAmountMin && P.quote.toAmount && BigInt(d.toAmountMin) < (BigInt(P.quote.toAmount) * 97n) / 100n) throw new Error("The price moved more than 3% since your review. Check the new price and try again.");
       sig = await e.bridgeSend({ tx: d.tx, approval: d.approval, fromToken: d.fromToken, fromAmount: d.fromAmount });
     }
-    P.sig = typeof sig === "string" ? sig : P.sig; motionStep(P, "conf");
+    gone = true; P.sig = typeof sig === "string" ? sig : P.sig; motionStep(P, "conf");
     followTok(ta);
     S.lastTx = Date.now(); haptic("success");
     await logActivity({ t: "bridge", k: from, to: NETS[to].name, toK: to, got: Number(outN.toPrecision(6)), a: coinK === "usdc" ? "usdc" : "native", n: coinK === "usdc" ? Number(amount) * USDC_BASE : 0, sym: unit, toSym: tunit, amt: amount, sig: P.sig || null });
@@ -7493,19 +7523,25 @@ async function bridgeNow() {
       if (here()) renderPanel(); else txPill("ok", cross ? `${tunit} arrived on ${NETS[to].name}` : `Swapped to ${tunit}`, `${amount} ${unit} swapped`, link || null, tunit);
       loadAll(); refresh();
     };
+    const lost = (why, back, link) => { txEvents.sent = null; Object.assign(P, { step: "failed", mo: null, err: why, refunded: back, link: link || null }); if (here()) renderPanel(); else { txPill(null); toast(why, back ? "warn" : "err"); } loadAll(); refresh(); };
     if (globalThis.ECRIN_DEMO) { await new Promise((r) => setTimeout(r, 2500)); return finish(d.toAmount, null); }
     // Follow it until it lands (across networks this is where the bridge works).
     for (let i = 0; i < 90; i++) {
       await new Promise((r) => setTimeout(r, i < 6 ? 5000 : 15000));
       const t = await fetch(`${BRIDGE.api}/track?` + new URLSearchParams({ tx: String(sig), from: String(d.fromChain), to: String(d.toChain), bridge: d.bridge || "" }), { cache: "no-store" }).then((x) => x.json()).catch(() => ({}));
-      if (t.status === "DONE") return finish(t.got, t.link);
-      if (t.status === "FAILED") { motionEnd(P); P.step = "form"; P.mo = null; if (here()) renderPanel(); txPill(null); return toast(`The swap didn't complete. LI.FI refunds it on ${NETS[from].name}${t.link ? " (see its page)" : ""}.`, "err"); }
+      // "Done" at LI.FI can also mean refunded, or finished with another coin: neither is the swap you asked for.
+      if (t.status === "DONE" && t.substatus === "REFUNDED") return lost(`LI.FI couldn't complete it and sent your ${unit} back.`, true, t.link);
+      if (t.status === "DONE") { P.partial = t.substatus === "PARTIAL"; return finish(P.partial ? null : t.got, t.link); }
+      if (t.status === "FAILED") return lost(cross ? `LI.FI couldn't complete it. It refunds your ${unit}, usually on ${NETS[from].name}.` : `Your ${unit} stayed in your Wallet. Only the network fee was spent.`, false, t.link);
       pill("run", `Swapping ${amount} ${unit}`, cross ? `Arriving on ${NETS[to].name}` : "Confirming");
     }
-    pill("ok", `Still on its way to ${NETS[to].name}`, "Check Activity in a few minutes");
+    P.late = true; if (here()) patchPanel(); pill("ok", cross ? `Still on its way to ${NETS[to].name}` : "Still waiting for confirmation", "Check Activity in a few minutes");
   } catch (err) {
-    console.warn(err); txEvents.sent = null; P.mo = null; P.step = "review"; if (here()) renderPanel(); else txPill(null);
-    toast(errText(err, brK(P.fa)), "err");
+    // Once anything reached the network, never say "nothing was swapped" and never offer the same swap again.
+    console.warn(err); txEvents.sent = null; P.mo = null; const maybe = gone || !!P.sig;
+    P.step = maybe ? "unknown" : "declined"; P.err = errText(err, brK(P.fa));
+    if (here()) renderPanel(); else { txPill(null); toast(maybe ? "Checking status: this swap may still go through. Don't make it again." : P.err, maybe ? "warn" : "err"); }
+    if (maybe) refresh().then(() => { loadActivity(); loadAll(); });
   }
 }
 

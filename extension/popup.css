@@ -6675,3 +6675,12 @@ html[data-theme="light"] .vt-sp.glint { stroke: var(--rim); }
 @media (prefers-reduced-motion: reduce) { .vt *, .vt *::before, .vt *::after { animation: none !important; transition: none !important; } }
 /* Receipts: the explorer link's icon is a line icon (it was drawn as a filled blob) */
 .pr-ln svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Swap: the converted amount, Max and the currency switch share one line, and the fee shortfall is one line too, so the
+   form fits above the keypad without scrolling. */
+html:root[data-theme] #panel .sxb .sxb-sub .sxb-fx { margin: 0 !important; }
+.sxb-gas { color: #ffb4a6; min-height: 32px; } :root[data-theme="light"] .sxb-gas { color: #b3261e; }
+.sxb-gas svg { transform: rotate(-90deg); }
+.sxb-tok > svg, .sxb-line > svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Send, Safe and Swap status screens end exactly at their buttons: the old filler under the footer let them slide 18px. */
+html:root[data-theme] #panel .pane.x-snd > .pfoot.snd-foot:not(#z)::after { display: none; }
+@media (max-height: 720px) { #panel .pane.x-sx3 .bx-rv .br-note { margin-top: 0; font-size: 12px; } #panel .pane.x-sx3 .bx-rv .sx-kv { gap: 6px; padding: 10px 16px; } }

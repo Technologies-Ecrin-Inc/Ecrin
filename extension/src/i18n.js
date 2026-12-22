@@ -1008,3 +1008,26 @@ FR_RE.unshift(
 Object.assign(FR, { "Your phrase & keys": "Votre phrase et vos clés", "This device": "Cet appareil", "Check my paper copy": "Vérifier ma copie papier", "Show my 12 words": "Afficher mes 12 mots",
   "Your paper copy is checked. You can see your 12 words again or check the copy any time.": "Votre copie papier est vérifiée. Vous pouvez revoir vos 12 mots ou revérifier la copie à tout moment.",
   "These 12 words are the only way back to your Wallet if you lose this device. Check that your paper copy is right.": "Ces 12 mots sont le seul moyen de retrouver votre Wallet si vous perdez cet appareil. Vérifiez que votre copie papier est exacte." });
+// Swap: the same status screens as Send, and the one-line fee shortfall.
+Object.assign(FR, { "Swap submitted": "Échange envoyé", "Swap confirmed": "Échange confirmé", "Swap declined": "Échange refusé", "Swap failed": "Échec de l'échange", "Swap refunded": "Échange remboursé", "Edit swap": "Modifier l'échange",
+  "Nothing was swapped. Check the details before trying again.": "Rien n'a été échangé. Vérifiez les détails avant de réessayer.",
+  "This swap may still go through. Don't make it again.": "Cet échange peut encore aboutir. Ne le refaites pas.",
+  "Checking status: this swap may still go through. Don't make it again.": "Vérification en cours : cet échange peut encore aboutir. Ne le refaites pas.",
+  "This is taking longer than usual. You can close this: Activity keeps it.": "C'est plus long que d'habitude. Vous pouvez fermer : l'échange reste dans Activité.",
+  "Your coins are moving between networks. You can close this and keep using Ecrin.": "Vos cryptos passent d'un réseau à l'autre. Vous pouvez fermer et continuer à utiliser Ecrin.",
+  "It ended with a different coin than you chose. See the details on LI.FI's page.": "Vous avez reçu une autre crypto que celle choisie. Voyez les détails sur la page de LI.FI.",
+  "Follow on LI.FI": "Voir sur LI.FI", "View transaction": "Voir la transaction", "Still waiting for confirmation": "Toujours en attente de confirmation",
+  "Lower the amount or tap Max, which keeps the fee aside.": "Baissez le montant ou touchez Max, qui garde les frais de côté.", "Use Max": "Utiliser Max", "Use Jupiter instead": "Passer par Jupiter" });
+FR_RE.unshift([/^On its way to (.+)$/, "En route vers $1"], [/^Arrived on (.+)$/, "Arrivé sur $1"], [/^Not enough (\S+) on (.+) for the fee$/, "Pas assez de $1 sur $2 pour les frais"], [/^Not enough (\S+) for the fee$/, "Pas assez de $1 pour les frais"],
+  [/^Your (.+) is in your Wallet now\.$/, "Vos $1 sont maintenant dans votre Wallet."],
+  [/^LI\.FI couldn't complete it\. It refunds your (.+), usually on (.+)\.$/, "LI.FI n'a pas pu terminer. Vos $1 vous sont remboursés, en général sur $2."], [/^LI\.FI couldn't complete it and sent your (.+) back\.$/, "LI.FI n'a pas pu terminer et vous a rendu vos $1."],
+  [/^Your (.+) stayed in your Wallet\. Only the network fee was spent\.$/, "Vos $1 sont restés dans votre Wallet. Seuls les frais de réseau ont été payés."],
+  [/^The network fee is about (.+), on top of what you swap\.$/, "Les frais de réseau sont d'environ $1, en plus de ce que vous échangez."],
+  [/^Swapping (.+) on (.+) costs a small fee paid in (\S+): about (.+)\.$/, "Échanger des $1 sur $2 coûte de petits frais payés en $3 : environ $4."],
+  [/^You have (.+)\. Add a little (\S+) on (.+) to this Wallet first\.$/, "Vous avez $1. Ajoutez d'abord un peu de $2 sur $3 dans ce Wallet."], [/^Receive ([A-Z]{2,6})$/, "Recevoir des $1"]);
+Object.assign(FR, { "Rate": "Taux", "At least": "Au moins", "Network fees": "Frais de réseau", "included": "inclus", "a few minutes": "quelques minutes", "Bridge fee": "Frais de passage", "Route fee": "Frais de route",
+  "The price moved more than 3% since your review. Check the new price and try again.": "Le prix a bougé de plus de 3 % depuis votre vérification. Regardez le nouveau prix et réessayez." });
+FR_RE.unshift([/^Swapped and moved to (.+) in one step$/, "Échangé et envoyé sur $1 en une étape"], [/^about (\d+) seconds$/, "environ $1 secondes"], [/^about (\d+) min(?:utes?)?$/, "environ $1 min"], [/^([\d.,]+\s?%) \(included\)$/, "$1 (inclus)"],
+  [/^(1 .+ ≈ .+) · about (\d+) seconds$/, "$1 · environ $2 s"], [/^(1 .+ ≈ .+) · about (\d+) min(?:utes?)?$/, "$1 · environ $2 min"],
+  [/^It arrives at your own address on (.+)\. Ecrin checks the transaction before you sign: only the (.+) you chose can leave\.$/, "Ça arrive à votre propre adresse sur $1. Ecrin vérifie la transaction avant que vous signiez : seuls les $2 choisis peuvent partir."],
+  [/^Ecrin checks the transaction before you sign: only the (.+) you chose can leave\.$/, "Ecrin vérifie la transaction avant que vous signiez : seuls les $1 choisis peuvent partir."]);

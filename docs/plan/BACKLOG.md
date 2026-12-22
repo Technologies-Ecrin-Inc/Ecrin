@@ -138,7 +138,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     - Must first: the Safe client keeps token amounts as JS numbers, which lose precision past 2^53 base units (an 18-decimal token above ~0.009 units). Switch Safe token amounts to exact BigInt end to end before allowing any 18-decimal token. Money correctness, so tests on the local chain with an 18-decimal token, deposit, withdraw, cancel, release.
     - Token discovery: tokens held in the wallet + tokens remembered from deposits + TokenDeposited events for this owner.
     - About a day, then a phone test.
-10. **[P2] MoonPay** on/off ramp.
+10. **[P2] On/off ramp:** Transak next, then Banxa (MoonPay and Coinbase not options for now; docs/plan/dec-24.md).
 10c. **[P2] Homepage "Ecrin Safe / How it works" redesign (Astra)**: her design (one glowing diamond showing "24 h",
     "300 USDC", "0x71…9A3C", then a check; headings "The wait begins", "Check the address"; shorter copy) was never
     pushed (not in PR #2–6 or any of her branches as of Dec 19). Keep the current section for now. When her usage is

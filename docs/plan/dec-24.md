@@ -44,7 +44,8 @@ card? Is there a minimum volume or a setup fee? Is our role anything more than a
   doesn't say Transak has one. Fees for Canada not found.
 - Dec 22: Coinbase Business signup offers only Singapore and the USA (owner saw it). Whether a Canadian company can use the
   developer platform for Onramp is not confirmed, so Coinbase is parked.
-- Order now: MoonPay (already built, its terms have Quebec clauses), then Transak if it confirms Quebec. Owner decides.
+- MoonPay is not an option for now (owner, Dec 22). This replaces the recommendation below.
+- Order now: Transak, then Banxa. Quebec and Canadian companies still to be confirmed with each.
 
 Whether Ecrin itself needs a registration (AMF, FINTRAC) for this is a question for a lawyer.
 

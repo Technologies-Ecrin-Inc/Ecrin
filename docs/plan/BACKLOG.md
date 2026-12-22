@@ -23,11 +23,11 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 ## Dated
 - Thursday's plan and the on/off ramp comparison: docs/plan/dec-24.md. Astra's in-app notification brief: docs/design/astra-in-app-notifications.md
   (owner sends it Dec 22, around 10 PM).
-- Tue Dec 22 (owner, 2 h 30): Apple expedite request (sent Dec 21, evening), reply to the guardian-report researcher, 10 USDC, Chrome pictures,
+- Tue Dec 22 (owner, 2 h 30): Apple expedite request (sent Dec 21, evening), reply to the guardian-report researcher (done), 10 USDC (done), Chrome pictures (done),
   0.30.171 phone check (done), received-money alert (later, owner); evening: guardian test on a new Sepolia Safe, emails in real inboxes, pick the 3 signers.
   Claude, after the owner's go: received alerts for USDT and USDC on BNB, Polygon Amoy address, multisig plan and on/off ramp
   comparison for Thursday, brief for Astra on in-app notifications.
-- This week (owner): send the promised 10 USDC on Arbitrum to the researcher who reported the trailing-dot phishing-shield
+- DONE Dec 22 (owner says sent): the promised 10 USDC on Arbitrum to the researcher who reported the trailing-dot phishing-shield
   bypass (fixed in 0.30.159; their address is in the security@ email). If they want credit, add a thanks line on the Security page.
 - From Dec 22 (owner): 2 h 30 of owner work a day, from 8 AM Eastern. The light days until Thursday are over (usage was reset).
 - Thu Dec 24 (owner's pick, Dec 20): start (1) the multisig (owner brings 3 signer addresses), (2) the next Safe v2 phases

@@ -21,6 +21,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- Thursday's plan and the on/off ramp comparison: docs/plan/dec-24.md. Astra's in-app notification brief: docs/design/astra-in-app-notifications.md
+  (owner sends it Dec 22, around 10 PM).
 - Tue Dec 22 (owner, 2 h 30): Apple expedite request (sent Dec 21, evening), reply to the guardian-report researcher, 10 USDC, Chrome pictures,
   0.30.171 phone check, received-money alert; evening: guardian test on a new Sepolia Safe, emails in real inboxes, pick the 3 signers.
   Claude, after the owner's go: received alerts for USDT and USDC on BNB, Polygon Amoy address, multisig plan and on/off ramp
@@ -85,7 +87,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Play banner sent for review Dec 21.
 - Safe alerts, Dec 21: BNB reads 48 Club then dRPC when publicnode refuses; Base (300 blocks a minute) keeps up on its
   backup; test networks run in their own call. /api/alerts/health shows via (1 = usual source) and refused. Watch both a day.
-  Polygon Amoy (test network): its dead second RPC is replaced by dRPC in 0.30.172 (Dec 22), alerts and wallet.
+  Polygon Amoy (test network): its dead second RPC is replaced by dRPC in 0.30.172 (Dec 22): good for the
+  wallet, but it times out on event reads, so alerts there come late when the first is busy. No free source is reliable for that; left as is.
 - **[P1] Google Play production:** 0.30.169 is public (checked Dec 22). New pictures: owner to confirm on the page.
   French listing still missing (pictures ready in store/screenshots/android/fr).
 - Alerts request cap (HyperEVM missed a few minutes, Dec 21-22): the minute's checks started together and shared one

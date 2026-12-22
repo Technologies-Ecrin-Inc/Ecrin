@@ -42,7 +42,9 @@ card? Is there a minimum volume or a setup fee? Is our role anything more than a
   was due to end June 30, 2026, and its replacement is US only: people in Canada may need a Coinbase account. New integration.
 - Transak: FINTRAC registered, cards and Interac in Canada (2024 announcement). Its own guide says Quebec needs an AMF licence and
   doesn't say Transak has one. Fees for Canada not found.
-- Order: Coinbase first, Transak if it says yes to Quebec, MoonPay as the fallback already built. Owner decides Thursday.
+- Dec 22: Coinbase Business signup offers only Singapore and the USA (owner saw it). Whether a Canadian company can use the
+  developer platform for Onramp is not confirmed, so Coinbase is parked.
+- Order now: MoonPay (already built, its terms have Quebec clauses), then Transak if it confirms Quebec. Owner decides.
 
 Whether Ecrin itself needs a registration (AMF, FINTRAC) for this is a question for a lawyer.
 

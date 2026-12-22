@@ -94,50 +94,50 @@ export const CHANGES = [
   "network": "Arbitrum Sepolia",
   "mainnet": false,
   "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
-  "url": "https://sepolia.arbiscan.io/address/0x6459906Aa02cD2D3985A1868afAaEB6f346E3817",
-  "date": "2026-12-20"
+  "v": 7,
+  "address": "0x9e0CCdd129e2C6E6525E8aD8f7B6d8623CdF3146",
+  "url": "https://sepolia.arbiscan.io/address/0x9e0CCdd129e2C6E6525E8aD8f7B6d8623CdF3146",
+  "date": "2026-12-22"
  },
  {
   "chain": "baseSepolia:v2",
   "network": "Base Sepolia",
   "mainnet": false,
   "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0xe27059C6954544907408070BEBb71123168264Fb",
-  "url": "https://sepolia.basescan.org/address/0xe27059C6954544907408070BEBb71123168264Fb",
-  "date": "2026-12-20"
+  "v": 7,
+  "address": "0x81eA8DA40600a095a5C6262b08F44686229736e4",
+  "url": "https://sepolia.basescan.org/address/0x81eA8DA40600a095a5C6262b08F44686229736e4",
+  "date": "2026-12-22"
  },
  {
   "chain": "hoodi:v2",
   "network": "Ethereum Hoodi",
   "mainnet": false,
   "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0x96C1b49D807cD514089ea7E520A538F81aDcf864",
-  "url": "https://hoodi.etherscan.io/address/0x96C1b49D807cD514089ea7E520A538F81aDcf864",
-  "date": "2026-12-20"
- },
- {
-  "chain": "optimismSepolia:v2",
-  "network": "Optimism Sepolia",
-  "mainnet": false,
-  "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0x9e0CCdd129e2C6E6525E8aD8f7B6d8623CdF3146",
-  "url": "https://sepolia-optimism.etherscan.io/address/0x9e0CCdd129e2C6E6525E8aD8f7B6d8623CdF3146",
-  "date": "2026-12-20"
+  "v": 7,
+  "address": "0xB6d96D8713f6bB57F5ecB647995E689512C00Cbc",
+  "url": "https://hoodi.etherscan.io/address/0xB6d96D8713f6bB57F5ecB647995E689512C00Cbc",
+  "date": "2026-12-22"
  },
  {
   "chain": "sepolia:v2",
   "network": "Ethereum Sepolia",
   "mainnet": false,
   "what": "Safe v2 (rescue key, watcher, heir)",
-  "v": 6,
-  "address": "0xbb893B62105768c9CDC8fCbF8b2Dd4c2338aaEf2",
-  "url": "https://sepolia.etherscan.io/address/0xbb893B62105768c9CDC8fCbF8b2Dd4c2338aaEf2",
-  "date": "2026-12-19"
+  "v": 7,
+  "address": "0xd15046Ea835De388Be33Fdd5F0C0D777c97CD18b",
+  "url": "https://sepolia.etherscan.io/address/0xd15046Ea835De388Be33Fdd5F0C0D777c97CD18b",
+  "date": "2026-12-22"
+ },
+ {
+  "chain": "optimismSepolia:v2",
+  "network": "Optimism Sepolia",
+  "mainnet": false,
+  "what": "Safe v2 (rescue key, watcher, heir)",
+  "v": 7,
+  "address": "0x05Dcb26cf69eFa2bC8F57bafc98Fe863925020C7",
+  "url": "https://sepolia-optimism.etherscan.io/address/0x05Dcb26cf69eFa2bC8F57bafc98Fe863925020C7",
+  "date": "2026-12-22"
  },
  {
   "chain": "tron:nile",

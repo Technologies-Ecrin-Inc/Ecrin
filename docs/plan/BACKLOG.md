@@ -123,6 +123,9 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
     The next wallet build picks up the new contracts; test Safes on the old ones stay there.
 10b. **Done Dec 21 (0.30.169): Astra's Safe screen** (design/safe) built in, from real data only. Rescue key says "On", never
     "Backed up"; Requested time only from this device's record; "Ready to release" is blue, green stays for confirmed outcomes.
+10c. **Done Dec 21 (0.30.170, 0.30.171):** wallet on the v7 test contracts; Safe screen polish (cards line up, confirmations clear on
+    time, cancel receipt). Owner keeps the diamond's gold while a withdrawal waits. To confirm on the owner's iPhone: the light
+    under the diamond no longer cuts off in a straight line.
 10a. **[P2] Any token in the Safe** (approved Dec 16; precision fix shipped in 0.30.126; wallet side: see 0b): the contract already accepts any ERC-20; let Protect pick any token held on the network (warn on rebasing tokens like stETH, hide unknown tokens behind "Show all").
     - Must first: the Safe client keeps token amounts as JS numbers, which lose precision past 2^53 base units (an 18-decimal token above ~0.009 units). Switch Safe token amounts to exact BigInt end to end before allowing any 18-decimal token. Money correctness, so tests on the local chain with an 18-decimal token, deposit, withdraw, cancel, release.
     - Token discovery: tokens held in the wallet + tokens remembered from deposits + TokenDeposited events for this owner.

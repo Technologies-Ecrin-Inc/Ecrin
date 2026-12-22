@@ -274,6 +274,8 @@ const tokWalletRaw = (a = "usdc") => (isTokA(a) ? BigInt(tokMeta(S.net, tokAddrO
 const safeSide = (a, v = S.vault) => (a === "native" ? v?.main : a === "usdc" ? v?.usdc : isTokA(a) ? v?.toks?.[tokAddrOf(a)] : null);
 /** What an asset is called: the network's coin, USDC, or the token's symbol. */
 const unitOfA = (a, k = S.net) => (a === "usdc" ? "USDC" : isTokA(a) ? tokMeta(k, tokAddrOf(a)).sym : NETS[k].unit);
+/** Is this address this account's own, on the network in use? */
+const isOwnAddress = (d) => { const m = [ENG?.address, ACCT?.sol?.publicKey?.toBase58?.(), ACCT?.evm?.address].filter(Boolean).map(String); return m.includes(String(d)) || (/^0x/i.test(String(d)) && m.some((x) => x.toLowerCase() === String(d).toLowerCase())); };
 /** Everything waiting to leave one network's Safe (its coin, USDC, other tokens), each tagged with its asset. */
 const pendIn = (v, r) => [...(v?.main?.withdrawals || []).map((x) => ({ ...x, a: "native", r })), ...(v?.usdc?.withdrawals || []).map((x) => ({ ...x, a: "usdc", r })),
   ...Object.entries(v?.toks || {}).flatMap(([ad, t]) => (t.withdrawals || []).map((x) => ({ ...x, a: `tok:${ad}`, r })))];
@@ -3226,7 +3228,7 @@ function keptView() {
   const P = S.panel, u = esc(unitOfA(P.a, P.k)), usd = usdOfEntry({ a: P.a, n: P.amount, k: P.k }) || null;
   return sealView(P, { title: ["Cancelling", "Withdrawal cancelled"], what: `${mask(amtOn(P.amount, P.a, P.k))} ${u}${usd != null ? `  ·  ${mask(money(usd))}` : ""}`,
     note: "It stays in your Safe. To move it out again, a new withdrawal waits the full delay.",
-    rows: P.dest ? [["Was going to", `<span class="mono">${esc(short(P.dest))}</span>`]] : [] });
+    rows: P.dest ? [["Was going to", isOwnAddress(P.dest) ? "Your Wallet" : `<span class="mono">${esc(short(P.dest))}</span>`]] : [] });
 }
 /** o: { kind, N, title: [while, done], amount, usd, line, rows: [[label, value]], note, extra } */
 function motionView(P, o) {
@@ -3889,6 +3891,9 @@ function vaultView() {
   const recent = (S.activity || []).filter((e) => e.at && Date.now() - e.at < 600_000);
   const done = recent.filter((e) => (e.t === "cancel" || e.t === "release") && e.w && !pend.some((x) => x.r.k === e.k && x.a === (e.a || "native") && x.id === e.w.id)).slice(0, 3);
   const prot = recent.find((e) => e.t === "protect" && e.n && Date.now() - e.at < 120_000);
+  // …and gone on time while the screen stays open: one redraw when the first of them is due to leave
+  const ends = [prot && prot.at + 120_000, ...done.map((e) => e.at + 600_000)].filter(Boolean);
+  clearTimeout(S.vtGone); if (ends.length) S.vtGone = setTimeout(() => { if (S.panel?.p === "vault") renderPanel(); }, Math.max(200, Math.min(...ends) - Date.now() + 200));
 
   // ---- assets, by coin
   const by = {}; for (const i of w.items.filter((i) => i.sav > 0)) { const g = (by[i.unit] ||= { ...i, sav: 0, val: 0, nets: [] }); g.noPx = g.noPx !== false && i.usd == null; g.sav += i.sav; g.val += i.usd != null && i.chq + i.sav ? (i.usd * i.sav) / (i.chq + i.sav) : 0; if (!g.nets.includes(i.net)) g.nets.push(i.net); }

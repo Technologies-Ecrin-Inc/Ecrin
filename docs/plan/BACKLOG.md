@@ -21,7 +21,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
-- Tue Dec 22 (owner, 2 h 30): Apple expedite request, reply to the guardian-report researcher, 10 USDC, Chrome pictures,
+- Tue Dec 22 (owner, 2 h 30): Apple expedite request (sent Dec 21, evening), reply to the guardian-report researcher, 10 USDC, Chrome pictures,
   0.30.171 phone check, received-money alert; evening: guardian test on a new Sepolia Safe, emails in real inboxes, pick the 3 signers.
   Claude, after the owner's go: received alerts for USDT and USDC on BNB, Polygon Amoy address, multisig plan and on/off ramp
   comparison for Thursday, brief for Astra on in-app notifications.
@@ -77,7 +77,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 0b. **[P2] Any token in the Safe**: shipped in 0.30.129 (Dec 18). Phone test on Testnet: add a test token, Protect
    with Max, withdraw, cancel, check Safe and History. On a new device, Safe tokens appear once the token is in the
    Wallet or added by address (the background scan of past deposits is slow on long chains).
-1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still WAITING_FOR_REVIEW Dec 22, day 8; owner can request an expedited review). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
+1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still WAITING_FOR_REVIEW Dec 22, day 8; owner sent the expedited request Dec 21, evening; owner can request an expedited review). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
 5. **[P1] Chrome Web Store**: 0.30.169 submitted for review Dec 21 (evening, owner's go); 0.30.159 was submitted Dec 20. Pictures by hand (owner).
 
 ## Next
@@ -85,14 +85,15 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Play banner sent for review Dec 21.
 - Safe alerts, Dec 21: BNB reads 48 Club then dRPC when publicnode refuses; Base (300 blocks a minute) keeps up on its
   backup; test networks run in their own call. /api/alerts/health shows via (1 = usual source) and refused. Watch both a day.
-  Polygon Amoy (test network) is refused by its first RPC and its second no longer exists: find another, wallet too.
+  Polygon Amoy (test network): its dead second RPC is replaced by dRPC in 0.30.172 (Dec 22), alerts and wallet.
 - **[P1] Google Play production:** 0.30.169 is public (checked Dec 22). New pictures: owner to confirm on the page.
   French listing still missing (pictures ready in store/screenshots/android/fr).
 - Alerts request cap (HyperEVM missed a few minutes, Dec 21-22): the minute's checks started together and shared one
   allowance; they now run one after the other (worker/hub.js CHECKS). Confirmed Dec 22: 25 minutes, no
   such error. A network
   every source refuses is tried again at the end of the round (Dec 22; nine other free Base RPCs tried, none usable).
-- **[P1] Received alerts:** built in 0.30.168 (docs/plan/received-alerts.md). Next: owner's phone test; then other tokens, BTC, XRP, Tron.
+- **[P1] Received alerts:** built in 0.30.168 (docs/plan/received-alerts.md). USDT on every network
+  and USDC on BNB Chain added Dec 22. Next: owner's phone test; then BTC, XRP, Tron, other tokens.
 - **[P1] Emails: check in real inboxes (owner).** Astra's design is live since Dec 21 (572b64f4). Ask for alerts with a
   new address, screenshot Gmail and Apple Mail (light and dark), and one real alert email.
 - **[P1] Notifications, right after Astra's visual work (owner, Dec 21).** Push alerts don't reach the owner's phone:

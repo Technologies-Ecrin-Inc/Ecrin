@@ -1,6 +1,7 @@
 // Ecrin Wallet popup. Two accounts on every network: Wallet (spend instantly) and Safe (the
 // Ecrin vault: anything leaving waits its delay and can be cancelled). One recovery phrase, encrypted on disk;
 // while unlocked it sits only in the browser's memory (chrome.storage.session) and is wiped by auto-lock.
+import { recvTokenKey } from "../../app/config-tokens.js";
 import { startCrashReports, reportMessage } from "./crash.js";
 import { usedIndexes } from "./discover.js";
 import * as web3 from "@solana/web3.js";
@@ -527,8 +528,9 @@ const recvSoon = () => recvSync().catch((e) => console.warn("received alerts", e
 /** You're looking at Ecrin and it just showed this arrival: the server doesn't push the same money a minute later. */
 async function recvSeen(got) {
   if (document.hidden || !recvWanted() || !(await local.get("recvSig")).recvSig) return;
-  const seen = got.filter((x) => x.i.a === "usdc" || x.i.a === "native").map((x) => { const fam = NETS[x.i.k]?.fam, dec = x.i.a === "usdc" ? 6 : fam === "evm" ? 18 : 9;
-    return { net: x.i.k, addr: recvAddrs().find((y) => y.fam === fam)?.addr, asset: x.i.a === "usdc" ? "usdc" : "nat", amount: String(toRaw(x.d.toFixed(Math.min(dec, 9)), dec)) }; }).filter((x) => x.addr && x.amount !== "0");
+  const keyOf = (i) => (i.a === "usdc" ? "usdc" : i.a === "native" ? "nat" : isTokA(i.a) ? recvTokenKey(i.k, tokAddrOf(i.a)) : null);
+  const seen = got.filter((x) => keyOf(x.i)).map((x) => { const fam = NETS[x.i.k]?.fam, dec = x.i.a === "usdc" ? 6 : isTokA(x.i.a) ? tokMeta(x.i.k, tokAddrOf(x.i.a)).dec : fam === "evm" ? 18 : 9;
+    return { net: x.i.k, addr: recvAddrs().find((y) => y.fam === fam)?.addr, asset: keyOf(x.i), amount: String(toRaw(x.d.toFixed(Math.min(dec, 9)), dec)) }; }).filter((x) => x.addr && x.amount !== "0");
   if (seen.length) await recvPost({ sub: { endpoint: (await pushSub()).endpoint }, seen });
 }
 async function pushStop() {

@@ -22,6 +22,8 @@ for dust (under $1, unless the coin has no price). First reading of a wallet nev
 ## Built (Dec 21)
 worker/received.js (reading, rules, wording), hub.js (recv_subs, recv_bal, recv_out; /recv every minute in its own call),
 POST /api/push/received. App: Settings › Notifications › Coins received; on by itself only for phones with phone alerts
-already on. Solana needed no key: the server's Solana connection answers mainnet. Sui: 10 wallets a request (21 balances max).
-Not yet: other tokens, USDT, USDC on BNB, Tron, Bitcoin, XRP, Telegram and email.
+already on. Solana needed no key: the server's Solana connection answers mainnet. Sui: 21 balances max a request.
+**Dec 22:** USDT on all ten networks and USDC on BNB Chain (18 decimals); addresses in app/config-tokens.js, checked on-chain.
+Wallets a request: 100 (Ethereum-style), 7 (Sui), 33 (Solana); two requests a network a minute, then wallets take turns.
+Not yet: other tokens, Tron, Bitcoin, XRP, Telegram and email.
 **Checked Dec 21:** Safe alerts follow Solana devnet only, which is right for now: there is no Solana mainnet Safe. Add it with the mainnet deploy.

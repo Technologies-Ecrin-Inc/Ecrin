@@ -42,7 +42,7 @@ import { relayRescue, relayFinish, relayAddress, checkRequest, RelayError } from
 import { handlePrices } from "./prices.js";
 import { priceAlertInput, priceAlertDue, priceAlertText } from "./pricealert.js";
 import { emailFrom, emailPage, webPage } from "./email.js";
-import { RECV, goodAddr, readBalances, step as recvStep, receivedText } from "./received.js";
+import { RECV, goodAddr, readBalances, step as recvStep, receivedText, assetKey } from "./received.js";
 import { newVapidKeys, vapidPublic, sendPush, allowedEndpoint, setFcm, lastPushErr, fcmReady } from "./push.js";
 import { CoSafe } from "./cosafe/core.js";
 import { realChain } from "./cosafe/chain.js";
@@ -542,7 +542,7 @@ export class AlertHub extends DurableObject {
     // The app was open and already said it: the same money isn't pushed a minute later (matched like a Safe's release)
     if (Array.isArray(seen)) {
       const mine = this.sql.exec("SELECT fam, addr FROM recv_subs WHERE endpoint = ?", String(sub?.endpoint || "")).toArray();
-      for (const x of seen.slice(0, 10)) { const n = RECV[x?.net], to = mine.find((m) => m.fam === n?.fam && m.addr.toLowerCase() === String(x.addr || "").toLowerCase()); if (to && (x.asset === "nat" || x.asset === "usdc") && /^\d{1,40}$/.test(x.amount)) this.sql.exec("INSERT INTO recv_out (net, addr, asset, amount, at) VALUES (?, ?, ?, ?, ?)", x.net, to.addr.toLowerCase(), x.asset, x.amount, Date.now()); }
+      for (const x of seen.slice(0, 10)) { const n = RECV[x?.net], to = mine.find((m) => m.fam === n?.fam && m.addr.toLowerCase() === String(x.addr || "").toLowerCase()); if (to && (x.asset === "nat" || Object.hasOwn(n.toks, x.asset)) && /^\d{1,40}$/.test(x.amount)) this.sql.exec("INSERT INTO recv_out (net, addr, asset, amount, at) VALUES (?, ?, ?, ?, ?)", x.net, to.addr.toLowerCase(), x.asset, x.amount, Date.now()); }
       return json({ ok: true });
     }
     const endpoint = String(sub?.endpoint || ""), p256dh = String(sub?.keys?.p256dh || ""), auth = String(sub?.keys?.auth || "");
@@ -556,7 +556,7 @@ export class AlertHub extends DurableObject {
   /** Remembers a Safe's release to its own owner's wallet (kept 20 minutes). */
   noteRelease(net, owner, e) {
     if (!RECV[net] || !["sent", "sentAny", "sentTrusted"].includes(e.type) || !e.amount || (e.dest && String(e.dest).toLowerCase() !== String(owner).toLowerCase())) return;
-    const asset = !e.asset ? "nat" : e.asset.unit === "USDC" ? "usdc" : null; if (!asset) return;
+    const asset = assetKey(net, e.asset); if (!asset) return;
     this.sql.exec("INSERT INTO recv_out (net, addr, asset, amount, at) VALUES (?, ?, ?, ?, ?)", net, String(owner).toLowerCase(), asset, String(e.amount), Date.now());
   }
   /** Every minute, in its own run: read each followed wallet's balances, announce what arrived. */

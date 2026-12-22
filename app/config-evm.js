@@ -32,7 +32,7 @@ const NETWORKS = {
   },
   pol: {
     hardhat: "polygonAmoy", name: "Polygon", net: "Amoy", chainId: 80002, unit: "POL", cg: "polygon-ecosystem-token",
-    rpc: "https://polygon-amoy-bor-rpc.publicnode.com", rpc2: "https://rpc-amoy.polygon.technology", explorer: "https://amoy.polygonscan.com",
+    rpc: "https://polygon-amoy-bor-rpc.publicnode.com", rpc2: "https://polygon-amoy.drpc.org", explorer: "https://amoy.polygonscan.com",
     usdc: "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582",
     faucet: "https://faucet.polygon.technology", faucetName: "the Polygon faucet",
   },

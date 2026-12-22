@@ -14,6 +14,7 @@ import { SUI, SUI_MAIN, suiEngine } from "./sui.js";
 import { BTC, BTC_MAIN, btcEngine } from "./btc.js";
 import { XRP, XRP_MAIN, xrpEngine } from "./xrp.js";
 import { emitSent, viaProxy } from "./netmode.js";
+import { scanTokens } from "./tokenscan.js";
 
 // When a network's public server is busy or down, try the next one. Only connection problems (refused, timed out,
 // rate limited, 5xx) move on to a backup; an answer from the network, even an error, is final.
@@ -596,6 +597,8 @@ function evmEngine({ ethers, acct, N, dev }) {
         } catch (_) { return { ...t, raw: "0", err: true }; }
       })));
     },
+    /** The tokens in Ecrin's coin list this address holds here (read-only, see tokenscan.js). */
+    findTokens: (coins, skip) => scanTokens({ who: wallet.address, k: N.key, coins, skip: new Set([...skip, String(E.usdc || "").toLowerCase()]), call: (data) => provider.send("eth_call", [{ data }, "latest"]) }),
     async tokenInfo(addr) {
       const c = new ethers.Contract(ethers.getAddress(addr), ["function symbol() view returns (string)", "function name() view returns (string)", "function decimals() view returns (uint8)"], provider);
       const [symbol, name, dec] = await Promise.all([c.symbol(), c.name().catch(() => ""), c.decimals()]);

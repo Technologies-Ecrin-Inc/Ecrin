@@ -2143,7 +2143,7 @@ async function readNet(k, dev) {
 function finishAll(rows, acct, mode, dev) {
   if (ACCT !== acct || S.mode !== mode) return; // switched account or networks while this was loading
   S.all = rows; queueMicrotask(checkIncoming); saveSnap(rows); liveSync();
-  loadExtras(dev).then(() => scanSafeToks(rows, dev));
+  loadExtras(dev).then(() => { findTokens(dev).catch((e) => console.warn("find tokens", e)); return scanSafeToks(rows, dev); });
   if (S.panel?.p === "all") { S.panel.rows = rows; bgDraw("panel", () => S.panel?.p === "all" && renderPanel()); }
   if (S.panel?.p === "vault" || S.panel?.p === "rules" || S.panel?.p === "nets") bgDraw("panel", () => ["vault", "rules", "nets"].includes(S.panel?.p) && renderPanel());
   if (S.screen === "home" && !S.scrubbing) bgDraw("root", () => S.screen === "home" && !S.scrubbing && render());
@@ -2160,8 +2160,27 @@ const tokAmt = (t) => Number(BigInt(t.raw)) / 10 ** t.dec;
 const tokName = (t) => t.name || t.symbol || `Token ${short(t.mint)}`;
 const ipfs = (u) => String(u || "").replace(/^ipfs:\/\//, "https://ipfs.io/ipfs/").replace(/^ar:\/\//, "https://arweave.net/");
 const safeImg = (u) => (/^https:\/\/[^\s"'<>]+$/.test(u) ? u : "");
+/** Finds tokens this account holds that nobody added by hand (ARB sent from an exchange…), on the EVM mainnets, from
+ *  Ecrin's coin list. Every 30 minutes per account and network while the wallet is used, and on pull-to-refresh.
+ *  What it finds joins the list of added tokens, so it can be sent, swapped, protected or hidden like any other. */
+const TOK_SCAN = {};
+async function findTokens(dev, force) {
+  const acct = ACCT, who = acct?.evm?.address, mode = S.mode; if (!who || !isMain() || globalThis.ECRIN_DEMO) return;
+  const due = netKeys().filter((k) => NETS[k].fam === "evm" && NETS[k].real && Date.now() - (TOK_SCAN[`${who}:${k}`] || 0) > (force ? 20_000 : 30 * 60_000)); if (!due.length) return;
+  for (const k of due) TOK_SCAN[`${who}:${k}`] = Date.now();
+  const coins = await coinIndex(); if (!coins.length) { for (const k of due) delete TOK_SCAN[`${who}:${k}`]; return; }
+  const same = () => ACCT === acct && S.mode === mode; if (!same()) return;
+  const found = await Promise.all(due.map(async (k) => {
+    try { return [k, await engine({ web3, ethers, acct, net: k, dev: dev || {} }).findTokens(coins, (S.tokList?.[k] || []).map((t) => String(t.mint).toLowerCase()))]; }
+    catch (_) { TOK_SCAN[`${who}:${k}`] = Date.now() - 28 * 60_000; return [k, []]; } // no answer: again in two minutes
+  }));
+  if (!found.some(([, l]) => l.length)) return;
+  const cur = (await local.get("tokList")).tokList || {};
+  for (const [k, l] of found) if (l.length) { const have = new Set((cur[k] || []).map((t) => String(t.mint).toLowerCase())); cur[k] = [...(cur[k] || []), ...l.filter((t) => !have.has(t.mint.toLowerCase()))]; }
+  S.tokList = cur; await local.set({ tokList: cur }); if (same()) await loadExtras(dev);
+}
 async function loadExtras(dev) {
-  const mode = S.mode, pr = await local.get(["tokPref", "tokList", "nftMeta", "brTok"]); S.tokPref = pr.tokPref || {}; S.tokList = pr.tokList || {}; S.brTok = { ...(pr.brTok || {}), ...(S.brTok || {}) };
+  const acct = ACCT, mode = S.mode, pr = await local.get(["tokPref", "tokList", "nftMeta", "brTok"]); S.tokPref = pr.tokPref || {}; S.tokList = pr.tokList || {}; S.brTok = { ...(pr.brTok || {}), ...(S.brTok || {}) };
   const meta = pr.nftMeta || {};
   const lists = await Promise.all(netKeys().map(async (k) => {
     try {
@@ -2170,7 +2189,7 @@ async function loadExtras(dev) {
       return (await e.listTokens(NETS[k].fam === "evm" ? S.tokList[k] || [] : undefined)).map((t) => ({ ...t, k }));
     } catch (_) { return []; }
   }));
-  if (S.mode !== mode) return;
+  if (S.mode !== mode || ACCT !== acct) return;
   S.delegs = lists.flat().filter((t) => t.delegate);
   S.extra = lists.flat().filter((t) => !t.usdc && BigInt(t.raw || 0) > 0n);
   // Pictures for collectibles (and token logos): read each item's public metadata file once, never for hidden spam.
@@ -4937,6 +4956,15 @@ const actions = {
     const k = P.sel || best?.k || P.n || (P.u === "SOL" ? "sol" : P.u === "POL" ? "pol" : "eth"), a = P.u === "USDC" ? "usdc" : "native";
     // Swap from a coin's page: that coin is what you get; you pay with your biggest other holding.
     if (p === "swap" && isMain()) return swapToCoin(P);
+    // A token (ARB, LINK…): Send and Protect act on that token, never on the network's own coin in its place.
+    if ((p === "send" || p === "protect") && P.u !== "USDC" && P.u !== NETS[k].unit) {
+      const mint = await listedTok(P.u, P.name, k); if (S.panel !== P) return;
+      const xt = mint && (S.extra || []).find((t) => t.k === k && String(t.mint).toLowerCase() === mint.toLowerCase());
+      if (!xt) return toast(`You don't have any ${P.u} on ${NETS[k].name} in your Wallet yet.`, "info");
+      if (p === "send") return openPanel("xtok", { m: xt.mint, n: k });
+      if (!tokSafeOk(k, xt.mint)) return toast(`The Safe can't hold ${P.u} on ${NETS[k].name} yet.`, "info");
+      await useNet(k); openPanel("protect", { a: `tok:${mint.toLowerCase()}` }); const e = await eng(); S.panel.reserve = await e.reserve(S.panel.asset); return renderPanel();
+    }
     await useNet(k); openPanel(p, { a }); if (p === "send" || p === "protect" || p === "swap") { const e = await eng(); S.panel.reserve = await e.reserve(a); renderPanel(); } },
   "tk-net": (el) => { const P = S.panel; if (!P || P.p !== "tok") return; P.sel = el.dataset.k; P.netPop = false; renderPanel(); },
   "tk-netpop": () => { const P = S.panel; if (!P || P.p !== "tok") return; P.netPop = !P.netPop; renderPanel(); },
@@ -5207,7 +5235,8 @@ const actions = {
     if (S.panel) { S.panel = null; S.pstack = []; if (toHome) { $("#panel").innerHTML = ""; $("#panel").classList.remove("in"); document.body.classList.remove("stacked"); } }
     if (d.x === "panel") return actions.panel({ dataset: { p: d.p } });
     if (d.x === "activity") { S.tab = "activity"; render(); loadActivity(); return requestAnimationFrame(() => document.querySelector(".home .tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
-    if (d.x === "mkt") { return (async () => { if (d.px) S.prices[d.cg] = { usd: Number(d.px), usd_24h_change: d.ch === "" ? null : Number(d.ch) }; openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th || null });
+    if (d.x === "mkt") { const mine = heldListed(d.u, d.nm); if (mine) return openTokPage(mine); // you hold it: its own page, with your balance
+      return (async () => { if (d.px) S.prices[d.cg] = { usd: Number(d.px), usd_24h_change: d.ch === "" ? null : Number(d.ch) }; openPanel("tok", { u: d.u.toUpperCase(), cg: d.cg, name: d.nm, thumb: d.th || null });
       if (d.cg.startsWith("dex:") || d.cg.startsWith("lifi:")) return;
       try { const j = await getJSON(`https://ecrinprotocol.app/api/coin-price?id=${encodeURIComponent(d.cg)}`).catch(() => getJSON(`https://api.coingecko.com/api/v3/simple/price?ids=${d.cg}&vs_currencies=usd&include_24hr_change=true`)); if (j[d.cg]) S.prices[d.cg] = j[d.cg]; } catch (_) {}
       loadSeriesFor(d.cg).then(() => S.panel?.p === "tok" && patchTok()); })(); }
@@ -6936,7 +6965,7 @@ if (globalThis.ECRIN_WEB) {
     if (d >= 110) {
       busy = true; ptr.classList.add("going"); set(1);
       // a network that never answers can't keep the spinner up: 10 s at most, the refresh carries on underneath
-      S.histAt = 0; await Promise.race([Promise.allSettled([refresh(), loadAll(), loadPrices(), loadActivity()]), new Promise((r) => setTimeout(r, 10_000))]);
+      S.histAt = 0; await Promise.race([Promise.allSettled([refresh(), loadAll(), loadPrices(), loadActivity(), local.get("dev").then(({ dev }) => findTokens(dev, true))]), new Promise((r) => setTimeout(r, 10_000))]);
       await new Promise((r) => setTimeout(r, 350)); busy = false; ptr.classList.remove("going");
     }
     ptr.classList.remove("pull"); set(0); ptr._tick = false;
@@ -7269,7 +7298,23 @@ function coinNets(u, name, held = []) {
     for (const k of Object.keys(c?.on || {})) if (ks.includes(k)) out.add(k);
   }
   const usd = (k) => held.filter((i) => i.k === k).reduce((a, i) => a + (i.usd || 0), 0);
-  return [...out].sort((a, b) => usd(b) - usd(a) || ks.indexOf(a) - ks.indexOf(b));
+  const own = { ARB: "arbm", OP: "opm", CAKE: "bnbm" }[U]; // a network's own token opens on that network first
+  return [...out].sort((a, b) => usd(b) - usd(a) || (b === own) - (a === own) || ks.indexOf(a) - ks.indexOf(b));
+}
+/** The token you hold behind a search result: matched by contract through the coin list, never by its name alone; the biggest holding if it's on several networks. */
+function heldListed(u, name) {
+  if (!isMain() || !S.coinIx) return null;
+  const U = String(u || "").toUpperCase(), nm = String(name || "").toLowerCase(), all = S.coinIx.filter((c) => c.s.toUpperCase() === U), c = all.find((x) => x.n.toLowerCase() === nm) || (all.length === 1 ? all[0] : null);
+  if (!c || MAIN_UNITS().has(U)) return null;
+  return (S.extra || []).filter((t) => !t.nft && c.on[t.k] && String(c.on[t.k][0]).toLowerCase() === String(t.mint).toLowerCase()).sort((a, b) => tokAmt(b) - tokAmt(a))[0] || null;
+}
+/** A listed token's contract on one mainnet network, from the coin list (ARB on Arbitrum); null when the network's own coin is meant or it isn't listed there. */
+async function listedTok(u, name, k) {
+  const U = String(u || "").toUpperCase(), N = NETS[k]; if (!N?.real || U === N.unit || U === "USDC") return null;
+  if (U === "USDT" && k === "tronm") return "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"; // Tron isn't in the coin list
+  const nm = String(name || "").toLowerCase(), all = (await coinIndex()).filter((c) => c.s.toUpperCase() === U && c.on[k]);
+  const c = all.find((x) => x.n.toLowerCase() === nm) || all.sort((x, y) => Object.keys(y.on).length - Object.keys(x.on).length)[0];
+  return c ? String(c.on[k][0]) : null;
 }
 // Coins people look for most, shown before you type.
 const BX_POPULAR = ["WBTC", "LINK", "UNI", "AAVE", "PEPE", "ARB", "SHIB", "LDO", "ONDO", "CRV"];

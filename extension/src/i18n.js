@@ -843,6 +843,7 @@ Object.assign(FR, {
 });
 FR_RE.push(
   [/^Show all tokens \((\d+) hidden as likely spam\)$/, "Afficher tous les jetons ($1 masqués, probablement indésirables)"],
+  [/^You don't have any (.+) on (.+) in your Wallet yet\.$/, "Vous n'avez pas encore de $1 sur $2 dans votre Portefeuille."], [/^The Safe can't hold (.+) on (.+) yet\.$/, "Le Safe ne peut pas encore garder de $1 sur $2."],
   [/^No (.+) in your Wallet to send\. What's in your Safe leaves with Withdraw\.$/, "Aucun $1 à envoyer dans votre Portefeuille. Ce qui est dans votre Safe en sort avec Retirer."],
 );
 FR_RE.unshift([/^Your Safe on (.+) is open\. Not copied yet: (.+)\. Add (them|it) in Rules\.$/, (_, net, what, n) => {

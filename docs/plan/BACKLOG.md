@@ -24,7 +24,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Thursday's plan and the on/off ramp comparison: docs/plan/dec-24.md. Astra's in-app notification brief: docs/design/astra-in-app-notifications.md
   (owner sends it Dec 22, around 10 PM).
 - Tue Dec 22 (owner, 2 h 30): Apple expedite request (sent Dec 21, evening), reply to the guardian-report researcher, 10 USDC, Chrome pictures,
-  0.30.171 phone check, received-money alert; evening: guardian test on a new Sepolia Safe, emails in real inboxes, pick the 3 signers.
+  0.30.171 phone check (done), received-money alert (later, owner); evening: guardian test on a new Sepolia Safe, emails in real inboxes, pick the 3 signers.
   Claude, after the owner's go: received alerts for USDT and USDC on BNB, Polygon Amoy address, multisig plan and on/off ramp
   comparison for Thursday, brief for Astra on in-app notifications.
 - This week (owner): send the promised 10 USDC on Arbitrum to the researcher who reported the trailing-dot phishing-shield
@@ -132,8 +132,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 10b. **Done Dec 21 (0.30.169): Astra's Safe screen** (design/safe) built in, from real data only. Rescue key says "On", never
     "Backed up"; Requested time only from this device's record; "Ready to release" is blue, green stays for confirmed outcomes.
 10c. **Done Dec 21 (0.30.170, 0.30.171):** wallet on the v7 test contracts; Safe screen polish (cards line up, confirmations clear on
-    time, cancel receipt). Owner keeps the diamond's gold while a withdrawal waits. To confirm on the owner's iPhone: the light
-    under the diamond no longer cuts off in a straight line.
+    time, cancel receipt). Owner keeps the diamond's gold while a withdrawal waits. The yellow glow
+    under the tip is removed in 0.30.173 (owner, Dec 22).
 10a. **[P2] Any token in the Safe** (approved Dec 16; precision fix shipped in 0.30.126; wallet side: see 0b): the contract already accepts any ERC-20; let Protect pick any token held on the network (warn on rebasing tokens like stETH, hide unknown tokens behind "Show all").
     - Must first: the Safe client keeps token amounts as JS numbers, which lose precision past 2^53 base units (an 18-decimal token above ~0.009 units). Switch Safe token amounts to exact BigInt end to end before allowing any 18-decimal token. Money correctness, so tests on the local chain with an 18-decimal token, deposit, withdraw, cancel, release.
     - Token discovery: tokens held in the wallet + tokens remembered from deposits + TokenDeposited events for this owner.

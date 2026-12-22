@@ -118,7 +118,10 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   content ~180 ms, exit ~220 ms; haptics; green only for confirmed success, amber attention, red danger. Chime and a
   notification centre (bell) are new features, decided separately.
 6. **[P1] Ethereum mainnet roles**: owner funds the deployer (about 0.0006 ETH), then move the brake and fee roles (owner approves first).
-7. **[P1] Multisig**: needs 3 signer addresses from the owner.
+7. **[P1] Multisig**: 2 of 3, created on Base Dec 22 (`0x1Eca8d2EFCcAEacB7de14f625d5C77Cbfcc29295`, same address planned on
+   every network); it holds no role yet. Next, with the owner: a little ETH on Base for the signer that sends, two empty test
+   transactions so that all 3 signers approve at least once, then (his go) propose the brake on Base and accept it. Then the
+   other networks, Ethereum last (deployer needs a top-up there only, about 0.001 ETH; checked Dec 22).
 8. **[P3] Safe v2 phase 3** (Testnet app screens + rescue relay) to finish; then phases 4 and 5.
 9. **[P3] Safe v2 live test**: day-10 check on Dec 21 (scheduled).
 9c. **[P1] Commitments (Safe v2)**: on every v2 test network (Sepolia Dec 19; Hoodi, Base/Arbitrum/Optimism Sepolia

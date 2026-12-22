@@ -9,9 +9,8 @@ the same address on every network; `propose` offers it the role; the multisig th
 
 1. Owner: 3 signer addresses, on 3 separate devices, at least one a hardware wallet, one kept somewhere else. Their order sets
    the multisig's address, so it must be the same everywhere. Never one recovery phrase for two of them.
-2. Owner: sign one test message with each, to prove it works before it holds a role.
-3. Owner: top up the deployer's gas. Dec 22: Arbitrum is empty, Ethereum nearly empty, BNB Chain very low;
-   Polygon, Avalanche and HyperEVM have some; Base and Optimism still to read.
+2. Owner: prove all 3 signers with two empty test transactions in the multisig (created on Base Dec 22), before it holds a role.
+3. Owner: top up the deployer on Ethereum only, about 0.001 ETH (read Dec 22: the other seven have enough at current prices).
 4. Claude, after a go per step: create it on one cheap network, propose, owner accepts (two signatures), check with `status`.
 5. Then the other networks, Ethereum last. HyperEVM also has a fee role (`propose-fee`).
 6. Update admin-keys.md and the Security page.

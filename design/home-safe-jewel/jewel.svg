@@ -1,15 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none" aria-hidden="true">
-<defs>
-<linearGradient id="rim" x1=".12" y1=".12" x2=".88" y2=".9"><stop stop-color="#527edc"/><stop offset=".18" stop-color="#e9f5ff"/><stop offset=".4" stop-color="#81a9ff"/><stop offset=".75" stop-color="#456bdb"/><stop offset=".91" stop-color="#dfedff"/><stop offset="1" stop-color="#8eb5ff"/></linearGradient>
-<linearGradient id="face" x2=".26" y2="1"><stop stop-color="#6195ff"/><stop offset="1" stop-color="#1836ae"/></linearGradient>
-<radialGradient id="air"><stop stop-color="#477dff" stop-opacity=".25"/><stop offset="1" stop-color="#376eff" stop-opacity="0"/></radialGradient>
-</defs>
-<circle cx="90" cy="90" r="89" fill="url(#air)"/>
-<g stroke-linejoin="round">
-<path d="M90 9 158 90 90 171 22 90Z" stroke="url(#rim)" stroke-width="1.6"/>
-<path d="M90 14 153 90 90 166 27 90Z" stroke="url(#rim)" stroke-width=".7" opacity=".45"/>
-<path d="M90 56 118 90 90 124 62 90Z" fill="url(#face)" stroke="url(#rim)" stroke-width="1.2"/>
-<path d="M90 56 62 90 90 82 118 90Z" fill="#c8e0ff" opacity=".26"/>
-<path d="M90 82V124L118 90Z" fill="#0d2786" opacity=".24"/>
-</g>
+ <defs>
+  <linearGradient id="sapphire" x1=".18" y1="0" x2=".72" y2="1">
+   <stop stop-color="#f1fbff"/><stop offset=".34" stop-color="#a8ceff"/>
+   <stop offset=".73" stop-color="#6086ff"/><stop offset="1" stop-color="#a7bfff"/>
+  </linearGradient>
+  <radialGradient id="halo"><stop stop-color="#638fff" stop-opacity=".29"/><stop offset="1" stop-color="#638fff" stop-opacity="0"/></radialGradient>
+ </defs>
+ <circle cx="90" cy="90" r="89" fill="url(#halo)"/>
+ <path d="M90 15 154 90 90 165 26 90Z" stroke="url(#sapphire)" stroke-width="11" stroke-linejoin="round"/>
+ <path d="M90 57 119 90 90 123 61 90Z" fill="url(#sapphire)"/>
 </svg>

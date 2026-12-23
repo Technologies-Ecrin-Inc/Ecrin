@@ -34,22 +34,19 @@ $('#lang').onclick=()=>{fr=!fr;redraw()}
 $('#theme').onclick=()=>{light=!light;redraw()}
 ui.onclick=e=>{const b=e.target.closest('button');if(b)act(b.dataset.id)}
 document.onkeydown=e=>{if(e.key==='Escape')act('back')}
-const names={home:['Home','Accueil'],normal:['Safe · At rest','Safe · Au repos'],waiting:['Waiting','En attente'],ready:['Ready to release','Prêt à libérer'],protected:['Just protected','Ajout confirmé'],frozen:['Frozen','Gelé'],many:['Several withdrawals','Plusieurs retraits'],empty:['Empty','Vide'],loading:['Loading','Chargement'],unavailable:['Balance unavailable','Solde indisponible']}
+const names={home:['Home','Accueil'],mainnet:['Home · Mainnet','Accueil · Réseau principal'],normal:['Safe · At rest','Safe · Au repos'],waiting:['Waiting','En attente'],ready:['Ready to release','Prêt à libérer'],protected:['Just protected','Ajout confirmé'],frozen:['Frozen','Gelé'],many:['Several withdrawals','Plusieurs retraits'],empty:['Empty','Vide'],loading:['Loading','Chargement'],unavailable:['Balance unavailable','Solde indisponible']}
 const GFX={"eth": "<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#627EEA\"></circle><path d=\"M16 4.5v8.6l7.3 3.3z\" fill=\"#fff\" fill-opacity=\".6\"></path><path d=\"M16 4.5L8.7 16.4l7.3-3.3z\" fill=\"#fff\"></path><path d=\"M16 21.9v5.6l7.3-10.1z\" fill=\"#fff\" fill-opacity=\".6\"></path><path d=\"M16 27.5v-5.6l-7.3-4.5z\" fill=\"#fff\"></path><path d=\"M16 20.6l7.3-4.2-7.3-3.3z\" fill=\"#fff\" fill-opacity=\".2\"></path><path d=\"M8.7 16.4l7.3 4.2v-7.5z\" fill=\"#fff\" fill-opacity=\".6\"></path></svg>", "usdc": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#2775CA\"></circle><g fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\"><path stroke-width=\"1.7\" d=\"M12.6 7.4a9.4 9.4 0 0 0 0 17.2M19.4 7.4a9.4 9.4 0 0 1 0 17.2\"></path><path stroke-width=\"1.9\" d=\"M16 8.6v14.8M19.3 12.6c-.4-1.3-1.6-2.1-3.3-2.1-1.9 0-3.3 1-3.3 2.5 0 3.6 6.8 2 6.8 5.9 0 1.6-1.5 2.7-3.5 2.7-1.9 0-3.3-.9-3.7-2.4\"></path></g></svg>", "sol": "<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\"><defs><linearGradient id=\"ecrin-solg\" x1=\"30\" y1=\"300\" x2=\"370\" y2=\"10\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0\" stop-color=\"#9945FF\"></stop><stop offset=\".5\" stop-color=\"#5497D5\"></stop><stop offset=\"1\" stop-color=\"#19FB9B\"></stop></linearGradient></defs><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#000\"></circle><g transform=\"translate(7 8.9) scale(.04526 .04556)\"><path fill=\"url(#ecrin-solg)\" d=\"M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM64.6 3.8C67.1 1.4 70.4 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1z\"></path></g></svg>", "sui": "<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\"><g clip-path=\"url(#SUI__a)\"><path fill=\"#4BA2FF\" d=\"M24 0H0v24h24z\"></path><path fill=\"#fff\" d=\"M15.67 10.674a4.84 4.84 0 0 1 1.021 2.983 4.86 4.86 0 0 1-1.05 3.021l-.056.07-.014-.094a5 5 0 0 0-.047-.23c-.33-1.473-1.393-2.739-3.152-3.764-1.186-.687-1.868-1.515-2.047-2.457a3.6 3.6 0 0 1 .14-1.75c.135-.44.343-.854.617-1.223l.687-.857a.295.295 0 0 1 .461 0zm1.082-.856L12.17 4.082a.215.215 0 0 0-.263-.06.2.2 0 0 0-.075.06l-4.584 5.74-.014.014a6.3 6.3 0 0 0-1.35 3.915C5.883 17.201 8.62 20 12 20s6.117-2.8 6.117-6.249a6.3 6.3 0 0 0-1.35-3.915zm-8.408.837.41-.513.013.094.033.226c.268 1.426 1.214 2.612 2.8 3.53 1.379.804 2.178 1.726 2.409 2.738.094.423.113.837.07 1.2v.023l-.018.01c-.64.32-1.346.485-2.061.484-2.588 0-4.691-2.145-4.691-4.79a4.83 4.83 0 0 1 1.035-3.002\"></path></g><defs><clipPath id=\"SUI__a\"><path fill=\"#fff\" d=\"M0 0h24v24H0z\"></path></clipPath></defs></svg>", "btc": "<svg viewBox=\"0 0 64 64\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"32\" cy=\"32\" r=\"32\" fill=\"#F7931A\"></circle><path d=\"M46.11 27.441c.636-4.258-2.606-6.547-7.039-8.074l1.438-5.768-3.512-.875-1.4 5.616c-.922-.23-1.87-.447-2.812-.662l1.41-5.653-3.509-.875-1.439 5.766c-.764-.174-1.514-.346-2.242-.527l.004-.018-4.842-1.209-.934 3.75s2.605.597 2.55.634c1.422.355 1.68 1.296 1.636 2.042l-1.638 6.571c.098.025.225.061.365.117l-.37-.092-2.297 9.205c-.174.432-.615 1.08-1.609.834.035.051-2.552-.637-2.552-.637l-1.743 4.019 4.57 1.139c.85.213 1.683.436 2.502.646l-1.453 5.835 3.507.875 1.44-5.772c.957.26 1.887.5 2.797.726L27.504 50.8l3.511.875 1.453-5.823c5.987 1.133 10.49.676 12.384-4.739 1.527-4.36-.075-6.875-3.226-8.515 2.294-.531 4.022-2.04 4.483-5.157zM38.087 38.69c-1.086 4.36-8.426 2.004-10.807 1.412l1.928-7.729c2.38.594 10.011 1.77 8.88 6.317zm1.085-11.312c-.99 3.966-7.1 1.951-9.083 1.457l1.748-7.01c1.983.494 8.367 1.416 7.335 5.553z\" fill=\"#fff\"></path></svg>", "base": "<svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#1256fb\"/><path fill=\"white\" d=\"M6 15a10 10 0 1 1 0 2h12v-2z\"/></svg>"}
 const stone=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none" aria-hidden="true">
-<defs>
-<linearGradient id="rim" x1=".12" y1=".12" x2=".88" y2=".9"><stop stop-color="#527edc"/><stop offset=".18" stop-color="#e9f5ff"/><stop offset=".4" stop-color="#81a9ff"/><stop offset=".75" stop-color="#456bdb"/><stop offset=".91" stop-color="#dfedff"/><stop offset="1" stop-color="#8eb5ff"/></linearGradient>
-<linearGradient id="face" x2=".26" y2="1"><stop stop-color="#6195ff"/><stop offset="1" stop-color="#1836ae"/></linearGradient>
-<radialGradient id="air"><stop stop-color="#477dff" stop-opacity=".25"/><stop offset="1" stop-color="#376eff" stop-opacity="0"/></radialGradient>
-</defs>
-<circle cx="90" cy="90" r="89" fill="url(#air)"/>
-<g stroke-linejoin="round">
-<path d="M90 9 158 90 90 171 22 90Z" stroke="url(#rim)" stroke-width="1.6"/>
-<path d="M90 14 153 90 90 166 27 90Z" stroke="url(#rim)" stroke-width=".7" opacity=".45"/>
-<path d="M90 56 118 90 90 124 62 90Z" fill="url(#face)" stroke="url(#rim)" stroke-width="1.2"/>
-<path d="M90 56 62 90 90 82 118 90Z" fill="#c8e0ff" opacity=".26"/>
-<path d="M90 82V124L118 90Z" fill="#0d2786" opacity=".24"/>
-</g>
+ <defs>
+  <linearGradient id="sapphire" x1=".18" y1="0" x2=".72" y2="1">
+   <stop stop-color="#f1fbff"/><stop offset=".34" stop-color="#a8ceff"/>
+   <stop offset=".73" stop-color="#6086ff"/><stop offset="1" stop-color="#a7bfff"/>
+  </linearGradient>
+  <radialGradient id="halo"><stop stop-color="#638fff" stop-opacity=".29"/><stop offset="1" stop-color="#638fff" stop-opacity="0"/></radialGradient>
+ </defs>
+ <circle cx="90" cy="90" r="89" fill="url(#halo)"/>
+ <path d="M90 15 154 90 90 165 26 90Z" stroke="url(#sapphire)" stroke-width="11" stroke-linejoin="round"/>
+ <path d="M90 57 119 90 90 123 61 90Z" fill="url(#sapphire)"/>
 </svg>
 `
 let hidden=false,total=3059.93,step=true,tab=false,last,until,selAccount=1
@@ -79,12 +76,12 @@ function number(intro=false){
 }
 function list(){
  if(!total)return '<p class="section">'+T('No assets yet','Aucun actif')+'</p>'
- return holdings.map(([ic,n,f,p])=>'<div class="row holding">'+asset(ic)+'<div class="grow"><b>'+n+'</b><small>'+T('Testnet','Réseau test')+'</small></div><div><b>'+cash(total*f)+'</b><small>'+(hidden?'••••':format(total*f/p,p===1?2:5)+' '+ic.toUpperCase())+'</small></div></div>').join('')
+ return holdings.map(([ic,n,f,p])=>'<div class="row holding">'+asset(ic)+'<div class="grow"><b>'+n+'</b><small>'+(k==='mainnet'?T('Mainnet','Réseau principal'):T('Testnet','Réseau test'))+'</small></div><div><b>'+cash(total*f)+'</b><small>'+(hidden?'••••':format(total*f/p,p===1?2:5)+' '+ic.toUpperCase())+'</small></div></div>').join('')
 }
 function home(){
  const split=(n,f,icon='')=>btn(n,'<span>'+icon+n+'</span><b>'+cash(f)+'</b>')
  const protectedValue=Math.round(total*36)/100
- return `<div class="center hero"><span class="test">TESTNET</span>
+ return `<div class="center hero portfolio">${k==='home'?'<span class="test">TESTNET</span>':''}
  <div class="row eyeline"><span class="label">${T('Net worth','Valeur totale')}</span>${eye()}</div>
  <div class="number" role="img"></div>
  <div class="line ${!total||hidden?'flat':''}" aria-hidden="true">${!total||hidden?'':holdings.map(([i,n,f,p,c])=>'<i style="flex:'+f+';background:'+c+'"></i>').join('')}</div>
@@ -98,34 +95,44 @@ function home(){
 }
 function jewel(){
  let state=k==='many'?'waiting':k
- const wait=state==='waiting',icon=({ready:'check',protected:'protect',frozen:'lock'})[state]
+ const wait=state==='waiting',icon=({protected:'check',frozen:'lock'})[state]
  const ring='<svg viewBox="0 0 180 180" aria-hidden="true"><path class="track" d="M90 4L162 90 90 176 18 90Z"/><path class="arc" pathLength="100" stroke-dasharray="100" d="M90 4L162 90 90 176 18 90Z"/></svg>'
- return '<div class="jewel '+state+'">'+stone+(wait||icon?ring:'')+(icon?'<span class="stamp">'+ico(icon,18)+'</span>':'')+'</div>'
+ return '<div class="jewel '+state+'">'+stone+(wait||icon||state==='ready'?ring:'')+(icon?'<span class="stamp">'+ico(icon,18)+'</span>':'')+'</div>'
 }
 function request(i){
  const ready=k==='ready'||(k==='many'&&i===0&&until<=Date.now())
- return `<div class="request"><div class="row">${asset(i===1?'usdc':'eth')}<div class="grow"><b>${hidden?'••••':i===1?'100 USDC':format(i===0?.1:.02,2)+' ETH'}</b><small>${T('To your Wallet','Vers votre Wallet')}</small></div><span class="${ready?'green':'gold'}">${ready?T('Ready','Prêt'):'<time data-n="'+i+'"></time>'}</span></div>
+ return `<div class="request"><div class="row">${asset(i===1?'usdc':'eth')}<div class="grow"><b>${hidden?'••••':i===1?'100 USDC':format(i===0?.1:.02,2)+' ETH'}</b><small>${T('To your Wallet','Vers votre Wallet')}</small></div><span class="${ready?'complete':'gold'}">${ready?T('Ready','Prêt'):'<time data-n="'+i+'"></time>'}</span></div>
  ${ready?'<p class="wait">'+T('It stays in your Safe until you release it.','Les fonds restent dans le Safe jusqu’à la libération.')+'</p>':''}
- <div class="buttons">${pill('cancel',T('Cancel','Annuler'),'')}${ready?pill('release',T('Release','Libérer')):''}</div></div>`
+ <div class="buttons">${pill('cancel',T('Cancel','Annuler'),'')}${ready?pill('release',T('Release','Libérer'),'primary release'):''}</div></div>`
 }
 function safe(){
  const wait=['waiting','ready','many'].includes(k),fail=k==='unavailable',load=k==='loading',empty=k==='empty',frozen=k==='frozen'
- const info=({ready:title(k),protected:T('Added to Safe','Ajout au Safe confirmé'),frozen:T('Safe frozen','Safe gelé'),many:T('3 withdrawals waiting','3 retraits en attente'),empty:T('No funds in your Safe','Votre Safe est vide'),loading:T('Checking balance…','Vérification du solde…'),unavailable:T('Try again','Réessayer')})[k]||T('24 h withdrawal delay','Délai de retrait de 24 h')
- const controls='<div class="buttons">'+pill('protect',ico('protect',18)+T('Protect','Protéger'),'signature')+(empty||frozen?'':pill('withdraw',ico('receive',18)+T('Withdraw','Retirer'),''))+'</div>'
+ const info=({ready:title(k),protected:T('Added to Safe','Ajout au Safe confirmé'),frozen:T('Frozen until 12 Jan 2027','Gelé jusqu’au 12 janv. 2027'),many:T('3 withdrawals waiting','3 retraits en attente'),empty:T('No funds in your Safe','Votre Safe est vide'),loading:T('Checking balance…','Vérification du solde…'),unavailable:T('Try again','Réessayer')})[k]||T('24 h withdrawal delay','Délai de retrait de 24 h')
+ const secondary=k==='ready'||(k==='many'&&until<=Date.now())
+ const controls='<div class="buttons">'+pill('protect',ico('protect',18)+T('Protect','Protéger'),secondary?'':'primary')+(empty||frozen?'':pill('withdraw',ico('receive',18)+T('Withdraw','Retirer'),''))+'</div>'
  return `<div class="hero safe center">${jewel()}<span class="label">${T('In your Safe','Dans le Safe')}</span>
  ${load?'<div class="skel"></div>':fail?'<h2>'+title(k)+'</h2>':'<div class="number" role="img"></div>'}
- ${fail?btn('retry',info,'state'): '<div class="row state '+(k==='ready'||k==='protected'?'green':wait?'gold':'')+'">'+ico(frozen?'lock':k==='ready'||k==='protected'?'check':'clock',16)+info+'</div>'}</div>
- ${load||fail?'':(wait?Array.from({length:k==='many'?3:1},(_,i)=>request(i)).join(''):'')+(frozen?'<p class="center">'+T('Withdrawals are paused. Check your Safe rules.','Les retraits sont suspendus. Consultez vos règles.')+'</p>':controls)
+ ${fail?pill('retry',info,'primary retry'): '<div class="row state '+(k==='protected'?'green':k==='waiting'||k==='many'?'gold':'')+'">'+ico(frozen?'lock':k==='protected'?'check':'clock',16)+(k==='waiting'?'<span id="when"></span>':info)+'</div>'}</div>
+ ${load||fail?'':(wait?Array.from({length:k==='many'?3:1},(_,i)=>request(i)).join(''):'')+(frozen?pill('rules',T('View rules','Voir les règles'),'primary wide'):controls)
  +'<div class="pair section"><h3>'+T('Assets','Actifs')+'</h3><small>'+T('All networks','Tous les réseaux')+'</small></div>'+list()+row('rules',T('Protection','Protection'),'protect')+row('history',T('History','Historique'),'clock')}`
 }
 function tick(){
  const t=Math.ceil((until-Date.now())/1000)
  if(t<=0&&k==='waiting'){k='ready';redraw();return}
+ const label=$('#when')
+ if(label){
+  const mins=Math.ceil(t/60),hours=Math.floor(mins/60)
+  const time=t<60?T('under a minute','moins d’une minute'):(hours?hours+' h ':'')+(mins%60?mins%60+' min':'')
+  const who=hidden?'':format(.10)+' ETH '
+  const str=who+(hidden?T('Ready in ','Disponible dans '):T('ready in ','disponible dans '))+time
+  if(label.textContent!==str)label.textContent=str
+ }
+ if(t<=0&&k==='many'&&!$('.release')){redraw();return}
  const arc=$('.waiting .arc');if(arc)arc.setAttribute('stroke-dashoffset',100*Math.max(t,0)/86400)
  document.querySelectorAll('time').forEach(e=>{const x=t+Number(e.dataset.n)*10800;if(x<=0){e.textContent=T('Ready','Prêt');return}e.textContent=[Math.floor(x/3600),Math.floor(x/60)%60,x%60].map(j=>String(j).padStart(2,'0')).join(':')})
 }
 function paint(){
- const h=k==='home'
+ const h=['home','mainnet'].includes(k)
  const head=h?btn('account',mark+T('Account 1','Compte 1')+ico('drop',14),'acc')+'<div class="right">'+ib('network','site',T('Networks','Réseaux'))+ib('settings','gear',T('Settings','Réglages'))+'</div>':ib('back','back',T('Back','Retour'))+'<h1 class="normal">Safe</h1>'+eye()
  const nav='<nav>'+['Wallet',T('Swap','Échanger'),'Safe',T('Search','Chercher')].map((n,j)=>btn(['home','swap','Safe','find'][j],(j?ico(['','swap','lock','find'][j]):mark)+(j===0?n:''),j===0?'on':'','aria-label="'+n+'"')).join('')+'</nav>'
  ui.innerHTML='<header>'+head+(h?'<span class="pinnedEye">'+eye()+'</span>':'')+'<b class="compact"></b></header><main tabindex="-1">'+(h?home():safe())+'</main>'+(h?nav:audit())
@@ -136,13 +143,14 @@ function paint(){
 }
 let intro=true
 function reset(i){
- k=i;step=true;tab=false;until=Date.now()+8052000;intro=true;historyStack=[]
- total=k==='empty'?0:Number($('#amount').value);if(!total&&!['home','loading','unavailable'].includes(k))k='empty';layout()
+ k=i;step=true;tab=false;until=Date.now()+8040000;intro=true;historyStack=[]
+ total=k==='empty'?0:Number($('#amount').value);if(!total&&!['home','mainnet','loading','unavailable'].includes(k))k='empty';layout()
 }
 function act(id){
  if(id==='back'||id==='Wallet'||id==='home'){reset('home');return}
  if(id==='Safe'){total=Math.round(total*36)/100;k=total?'normal':'empty';intro=true;layout('open');return}
  if(id==='eye'){hidden=!hidden;redraw();return}
+ if(id==='rules'&&k==='frozen'){note(T('Sample freeze ends 12 January 2027. Withdrawals are paused until then.','Fin du gel le 12 janvier 2027. Les retraits sont suspendus jusque-là.'));return}
  if(id==='retry'){reset('normal');return}
  if(id==='dismiss'){step=false;redraw();return}
  if(['tokens','activity'].includes(id)){tab=id==='activity';redraw();return}
@@ -155,7 +163,7 @@ $('#roll').onclick=()=>{if(!$('.number')||k==='empty'||hidden)return
  const keep=$('.number'),next=cash(total)
  if(prev.length!==next.length){layout('',y);last=prev;number();return}
  const temp=document.createElement('template')
- temp.innerHTML=k==='home'?home():safe()
+ temp.innerHTML=['home','mainnet'].includes(k)?home():safe()
  for(const selector of ['.split','.gain','.holding']){
   const nodes=temp.content.querySelectorAll(selector)
   ui.querySelectorAll(selector).forEach((old,j)=>{if(nodes[j])old.replaceWith(nodes[j])})

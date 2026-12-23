@@ -156,3 +156,38 @@ nav .on .mark,.light nav .on .mark{color:white;background:#345eff}
 .scrolled .acc{visibility:hidden}
 header .pinnedEye{display:none}
 .scrolled .pinnedEye{display:flex;position:absolute;left:var(--pad)}
+/* The amount leads. Keep network and visibility controls available. */
+.portfolio{padding-top:12px}
+.portfolio .number{font-size:62px}
+.portfolio .test{font-size:10px;font-weight:500;letter-spacing:1.4px;color:var(--mut);background:var(--wash)}
+.portfolio .eyeline{margin-top:4px;height:42px}
+.portfolio .label{font-size:10px;font-weight:500;letter-spacing:1.7px}
+.portfolio .eyeline button{color:var(--mut)}
+.portfolio .line{height:2px;width:64%;margin:22px 0 16px}
+.portfolio .gain{font-size:13px;font-weight:400}
+.portfolio .gain small{font-size:12px}
+.portfolio .dots{padding:18px 0 12px}
+.portfolio .dots i{width:4px;height:4px}
+.split{margin:12px 0 24px}
+.split button span{font-weight:400}
+.small .portfolio .number{font-size:56px}
+.short .portfolio{padding-top:4px}
+.short .portfolio .eyeline{height:36px;margin:2px 0}
+.short .portfolio .line{margin:14px 0 10px}
+.short .portfolio .dots{padding:10px 0 8px}
+.short .split{margin:8px 0 14px}
+.action button:last-child i{background:var(--fg);color:var(--bg)}
+.jewel.ready .arc{stroke:#e1ebff}
+.light .jewel.ready .arc{stroke:#254ccb}
+.jewel.protected .arc{stroke:var(--good)}
+.light .jewel>svg:first-child stop:nth-child(1){stop-color:#193dbe}
+.light .jewel>svg:first-child stop:nth-child(2){stop-color:#3364fa}
+.light .jewel>svg:first-child stop:nth-child(3){stop-color:#517aff}
+.light .jewel>svg:first-child stop:nth-child(4){stop-color:#264acc}
+.light .jewel>svg:first-child radialGradient stop:last-child{stop-opacity:0}
+.release{box-shadow:0 0 16px #91b6ff45}
+.light .release{box-shadow:0 3px 14px #305be52e}
+.retry{margin:18px 0;min-width:152px}
+.state{line-height:1.4}
+.small .state{font-size:14px}
+.jewel.frozen>svg:first-child{filter:none;opacity:.65}

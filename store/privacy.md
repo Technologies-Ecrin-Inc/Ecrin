@@ -71,5 +71,5 @@ alerts, which Google counts as service providers, not sharing.)
 - **App access:** no login. Everything can be reviewed without an account (see the review notes).
 - **Target audience:** 18 and over.
 - **Financial features:** declare **Cryptocurrency wallet (non-custodial)**. Ecrin doesn't hold users' funds, isn't an
-  exchange, and doesn't offer loans or margin trading. Buying with a card goes to MoonPay, a licensed provider.
+  exchange, and doesn't offer loans or margin trading. Buying with a card isn't available yet.
 - **Government apps, news, health, COVID:** not applicable.

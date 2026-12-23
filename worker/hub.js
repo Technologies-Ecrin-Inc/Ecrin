@@ -156,6 +156,7 @@ export class AlertHub extends DurableObject {
     // network, and what a Safe just released to its own owner (that has its own alert, so it isn't announced twice).
     this.sql.exec(`CREATE TABLE IF NOT EXISTS recv_subs (endpoint TEXT, fam TEXT, addr TEXT, p256dh TEXT, auth TEXT, lang TEXT, quiet INTEGER, created INTEGER, PRIMARY KEY (endpoint, fam, addr));
       CREATE INDEX IF NOT EXISTS recv_subs_addr ON recv_subs (fam, addr);
+      CREATE TABLE IF NOT EXISTS recv_emails (email TEXT, fam TEXT, addr TEXT, token TEXT UNIQUE, confirmed INTEGER, created INTEGER, lang TEXT, quiet INTEGER, tries INTEGER, day INTEGER, n INTEGER, PRIMARY KEY (email, fam, addr));
       CREATE TABLE IF NOT EXISTS recv_bal (net TEXT, addr TEXT, data TEXT, PRIMARY KEY (net, addr));
       CREATE TABLE IF NOT EXISTS recv_out (net TEXT, addr TEXT, asset TEXT, amount TEXT, at INTEGER)`);
     // MoonPay purchases and sales, as MoonPay's signed webhooks report them (kept a week): see buy.js
@@ -245,6 +246,7 @@ export class AlertHub extends DurableObject {
         const m = get(p.lang);
         if (!m) continue;
         const status = await sendPush(p, AlertHub.pushPayload(m.text, m.links, net), keys).catch(() => 0);
+        this.noteSend(p.endpoint.startsWith("fcm:") ? "app" : "web", status);
         // The browser unsubscribed or the subscription expired: forget it.
         if (status === 404 || status === 410) this.forgetDevice(p.endpoint);
       }
@@ -368,6 +370,7 @@ export class AlertHub extends DurableObject {
       if (url.pathname === "/health") return json({ at: Date.now(), watchers: this.sql.exec("SELECT k, v FROM kv WHERE k LIKE 'health:%'").toArray().map((r) => ({ id: r.k.slice(7).replace(/_0x[0-9a-f]+$/i, " (v2)"), ...JSON.parse(r.v) })) });
       if (url.pathname === "/telegram" && request.method === "POST") return tg ? await this.telegram(request) : json({ ok: false }, 503);
       if (url.pathname === "/email" && request.method === "POST") return mail ? await this.subscribeEmail(await request.json()) : json({ error: "Email alerts aren't switched on yet." }, 503);
+      if (url.pathname === "/recvemail" && request.method === "POST") return mail ? await this.recvEmailSubscribe(await request.json()) : json({ error: "Email alerts aren't switched on yet." }, 503);
       if (url.pathname === "/confirm") return this.confirmEmail(url.searchParams.get("t") || "", request);
       if (url.pathname === "/unsub") return await this.unsubscribe(url.searchParams.get("t") || "", request);
       const at = Number(url.searchParams.get("at")) || Math.floor(Date.now() / 1000), net = url.searchParams.get("net") || "";
@@ -472,6 +475,12 @@ export class AlertHub extends DurableObject {
 
   confirmEmail(t, request) {
     const row = this.sql.exec("SELECT email, net, owner, lang, created FROM emails WHERE token = ?", t).toArray()[0];
+    const rv = !row && this.sql.exec("SELECT email, lang, created FROM recv_emails WHERE token = ?", t).toArray()[0];
+    if (rv) {
+      this.sql.exec("UPDATE recv_emails SET confirmed = 1, tries = 0 WHERE email = ? AND created = ?", rv.email, rv.created);
+      return rv.lang === "fr" ? page("Alertes par courriel activées", `<b>${esc(rv.email)}</b> recevra un courriel quand de l'argent arrive dans votre Wallet. Chaque courriel a un lien pour se désabonner.`, "check", "fr")
+        : page("Email alerts are on", `<b>${esc(rv.email)}</b> gets an email when money arrives in your Wallet. Every email has an unsubscribe link.`);
+    }
     if (!row) return wantsFr(request) ? page("Lien expiré", "Ce lien n'est plus valide. Réactivez les alertes par courriel depuis votre Safe dans Ecrin.", "end", "fr") : page("Link expired", "This link isn't valid anymore. Turn on email alerts again from your Safe in Ecrin.", "end");
     this.sql.exec("UPDATE emails SET confirmed = 1 WHERE email = ? AND created = ?", row.email, row.created);
     const all = this.sql.exec("SELECT net, owner FROM emails WHERE email = ? AND created = ?", row.email, row.created).toArray(), fr = row.lang === "fr";
@@ -484,15 +493,15 @@ export class AlertHub extends DurableObject {
    *  every link in a message, and alerts that stop on their own would defeat the point of Ecrin.
    *  Mail apps' one-click unsubscribe (List-Unsubscribe-Post) is a POST too, and works directly. */
   async unsubscribe(t, request) {
-    const who = this.sql.exec("SELECT email, lang FROM emails WHERE token = ?", t).toArray()[0];
+    const who = this.sql.exec("SELECT email, lang FROM emails WHERE token = ? UNION ALL SELECT email, lang FROM recv_emails WHERE token = ?", t, t).toArray()[0];
     const fr = who ? who.lang === "fr" : wantsFr(request), lang = fr ? "fr" : "en";
     const already = () => page(fr ? "Déjà désabonné" : "Already unsubscribed", fr ? "Ecrin n'écrit plus à cette adresse." : "Ecrin doesn't email this address anymore.", "off", lang);
     if (request.method !== "POST") {
       if (!who) return already();
-      return page(fr ? "Arrêter les alertes?" : "Stop email alerts?", fr ? `Ecrin n'écrira plus à <b>${esc(who.email)}</b>. Les retraits qui se préparent dans votre Safe ne vous seront plus signalés par courriel.` : `Ecrin will stop emailing <b>${esc(who.email)}</b>. Withdrawals getting ready in your Safe won't reach you by email anymore.`, "off", lang, fr ? "Me désabonner" : "Unsubscribe");
+      return page(fr ? "Arrêter les alertes?" : "Stop email alerts?", fr ? `Ecrin n'écrira plus à <b>${esc(who.email)}</b>. Ni les retraits qui se préparent dans votre Safe, ni l'argent reçu ne vous seront plus signalés par courriel.` : `Ecrin will stop emailing <b>${esc(who.email)}</b>. Withdrawals getting ready in your Safe and money received won't reach you by email anymore.`, "off", lang, fr ? "Me désabonner" : "Unsubscribe");
     }
     // One link stops every alert to that address: emails cover a wallet on all its networks, so stop them all.
-    const gone = who ? this.sql.exec("DELETE FROM emails WHERE email = ? RETURNING email", who.email).toArray().length : 0;
+    const gone = who ? ["emails", "recv_emails"].reduce((n, tb) => n + this.sql.exec(`DELETE FROM ${tb} WHERE email = ? RETURNING email`, who.email).toArray().length, 0) : 0;
     if (!(request.headers.get("content-type") || "").includes("form") || (await request.clone().text()).includes("List-Unsubscribe")) return json({ ok: true });
     if (!gone) return already();
     return page(fr ? "Vous êtes désabonné" : "You're unsubscribed", fr ? "Ecrin ne vous écrira plus. Vous pouvez réactiver les alertes depuis votre Safe en tout temps." : "Ecrin won't email you anymore. You can turn alerts back on from your Safe any time.", "off", lang);
@@ -520,18 +529,63 @@ export class AlertHub extends DurableObject {
    *  own address), at most every 30 seconds, through the same path as Safe alerts. Says what the push service answered. */
   async pushTest({ endpoint, lang }) {
     endpoint = String(endpoint || "");
-    const row = this.sql.exec("SELECT endpoint, MAX(p256dh) AS p256dh, MAX(auth) AS auth FROM push_subs WHERE endpoint = ? GROUP BY endpoint", endpoint).toArray()[0];
+    const row = this.sql.exec("SELECT endpoint, MAX(p256dh) AS p256dh, MAX(auth) AS auth FROM (SELECT endpoint, p256dh, auth FROM push_subs WHERE endpoint = ? UNION ALL SELECT endpoint, p256dh, auth FROM recv_subs WHERE endpoint = ?) GROUP BY endpoint", endpoint, endpoint).toArray()[0];
     if (!row) return json({ ok: false, why: "notsub" });
     const k = `pushtest:${endpoint.slice(-32)}`;
     if (Date.now() - Number(this.get(k) || 0) < 30_000) return json({ ok: false, why: "wait" });
     this.set(k, Date.now());
     if (endpoint.startsWith("fcm:") && !fcmReady()) return json({ ok: false, why: "noserver" });
-    const fr = lang === "fr", body = fr ? "Alerte de test : les alertes de votre Safe arrivent sur ce téléphone." : "Test alert: your Safe alerts reach this phone.";
+    const fr = lang === "fr", body = fr ? "Alerte de test : les alertes d'Ecrin arrivent sur cet appareil." : "Test alert: Ecrin's alerts reach this device.";
     let status = 0, detail = "";
     try { status = await sendPush(row, { title: "Ecrin", body, url: `${SITE}/wallet/` }, await this.vapid()); } catch (e) { detail = String(e?.message || e).slice(0, 160); }
     if (status === 404 || status === 410) this.forgetDevice(endpoint);
-    const ok = status === 200 || status === 201;
+    const ok = status === 200 || status === 201; this.noteSend(endpoint.startsWith("fcm:") ? "app" : "web", status, detail);
     return json({ ok, status, why: ok ? "sent" : status === 404 || status === 410 ? "expired" : status === 401 || status === 403 ? "auth" : status === 503 ? "noserver" : "fail", detail: ok ? "" : detail || lastPushErr() });
+  }
+
+  /** Whether alerts really leave: counts and the last refusal per route ("app", "web", "email"), never an address. */
+  noteSend(route, status, detail) {
+    const k = `health:push_${route}`, was = JSON.parse(this.get(k) || "{}"), good = status === 200 || status === 201;
+    const why = good ? null : `${status || "no answer"} ${route === "email" ? this.mailErr || "" : route === "app" ? detail || lastPushErr() : detail || ""}`.replace(/\S+@\S+|\S{60,}/g, "…").trim().slice(0, 200);
+    this.set(k, JSON.stringify({ net: `push_${route}`, behind: 0, at: Date.now(), ok: good ? Date.now() : was.ok || 0, err: why, sent: (was.sent || 0) + (good ? 1 : 0), failed: (was.failed || 0) + (good ? 0 : 1) }));
+  }
+  /** "Money received" by email, for these wallets. Double opt-in like Safe alerts: nothing is sent before the click. */
+  async recvEmailSubscribe({ email, wallets, lang, quiet }) {
+    lang = lang === "fr" ? "fr" : "en"; const fr = lang === "fr", now = Date.now();
+    email = String(email || "").trim().toLowerCase();
+    if (!EMAIL.test(email)) return json({ error: "That email address doesn't look right." }, 400);
+    const list = (Array.isArray(wallets) ? wallets : []).slice(0, 6).map((x) => ({ fam: String(x?.fam || ""), addr: x?.fam === "sol" ? String(x?.addr || "") : String(x?.addr || "").toLowerCase() })).filter((x) => goodAddr(x.fam, x.addr));
+    if (!list.length) return json({ error: "That address isn't valid" }, 400);
+    const rows = this.sql.exec("SELECT fam, addr, confirmed, created, tries FROM recv_emails WHERE email = ?", email).toArray();
+    const todo = list.filter((x) => !rows.some((r) => r.confirmed && r.fam === x.fam && r.addr === x.addr));
+    if (!todo.length) return json({ ok: true, already: true });
+    const waiting = rows.filter((r) => !r.confirmed), tries = waiting.reduce((n, r) => n + (r.tries || 0), 0);
+    if (waiting.some((r) => now - r.created < 120_000)) return json({ ok: true, sent: true });
+    if (tries >= 5) return json({ error: "Too many requests right now. Try again later." }, 429); // a stranger can't fill someone's inbox (forgotten after a day)
+    if (rows.length + todo.length > 30) return json({ error: "That address already follows too many wallets." }, 429);
+    if (this.sql.exec("SELECT COUNT(*) AS n FROM recv_emails WHERE confirmed = 0 AND created > ?", now - 3600_000).one().n > 500) return json({ error: "Too many requests right now. Try again later." }, 429);
+    this.sql.exec("DELETE FROM recv_emails WHERE email = ? AND confirmed = 0", email);
+    const t = token();
+    todo.forEach((x, i) => this.sql.exec("INSERT INTO recv_emails (email, fam, addr, token, confirmed, created, lang, quiet, tries, day, n) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, 0, 0)", email, x.fam, x.addr, i ? token() : t, now, lang, quiet ? 1 : 0, i ? 0 : tries + 1));
+    const what = todo.map((x) => `<b>${esc(short(x.addr))}</b>`).join(", ");
+    const ok = await this.mail(email, fr ? "Confirmez vos alertes Ecrin" : "Confirm your Ecrin alerts", emailPage({
+      title: fr ? "Confirmez vos alertes" : "Confirm your alerts", kind: "confirm", help: fr ? "Vous n'avez rien demandé? Ignorez ce courriel." : "Didn't ask for this? Ignore this email.",
+      body: fr ? `Recevoir un courriel quand de l'argent arrive dans votre Wallet : ${what}.` : `Get an email when money arrives in your Wallet: ${what}.`,
+      button: [fr ? "Confirmer les alertes" : "Confirm alerts", `${SITE}/api/alerts/confirm?t=${t}`], lang,
+    }));
+    return ok ? json({ ok: true, sent: true }) : json({ error: "We couldn't send the email. Try again in a minute." }, 502);
+  }
+  /** One arrival, to every confirmed email following this wallet: 20 a day at most each, so nobody's inbox floods. */
+  async recvMail(net, addr, g) {
+    if (!this.env.RESEND_API_KEY) return;
+    const day = Math.floor(Date.now() / 86400_000);
+    for (const e of this.sql.exec("SELECT email, token, lang, quiet, day, n FROM recv_emails WHERE confirmed = 1 AND fam = ? AND addr = ?", RECV[net].fam, addr).toArray()) {
+      const n = e.day === day ? e.n : 0; if (n >= 20) continue;
+      this.sql.exec("UPDATE recv_emails SET day = ?, n = ? WHERE token = ?", day, n + 1, e.token);
+      const { title, body } = receivedText(net, g, e.lang, e.quiet), unsub = `${SITE}/api/alerts/unsub?t=${e.token}`;
+      const ok = await this.mail(e.email, `Ecrin · ${title}`, emailPage({ title, body, icon: "transfer", button: [e.lang === "fr" ? "Ouvrir Ecrin" : "Open Ecrin", `${SITE}/wallet/?net=${net}`], unsub, lang: e.lang }), unsub).catch((x) => { this.mailErr = String(x?.message || x).slice(0, 120); return false; });
+      this.noteSend("email", ok ? 200 : 0);
+    }
   }
 
   forgetDevice(endpoint) { for (const t of ["push_subs", "recv_subs"]) this.sql.exec(`DELETE FROM ${t} WHERE endpoint = ?`, endpoint); }
@@ -563,8 +617,9 @@ export class AlertHub extends DurableObject {
   async tickReceived() {
     this.sql.exec("DELETE FROM recv_out WHERE at < ?", Date.now() - 1200_000);
     // A wallet nobody follows any more is forgotten: turning alerts on again starts from that day's balance
-    this.sql.exec("DELETE FROM recv_bal WHERE addr NOT IN (SELECT addr FROM recv_subs)");
-    const byFam = {}; for (const x of this.sql.exec("SELECT DISTINCT fam, addr FROM recv_subs ORDER BY fam, addr").toArray()) (byFam[x.fam] ||= []).push(x.addr);
+    this.sql.exec("DELETE FROM recv_emails WHERE confirmed = 0 AND created < ?", Date.now() - 86400_000);
+    this.sql.exec("DELETE FROM recv_bal WHERE addr NOT IN (SELECT addr FROM recv_subs UNION SELECT addr FROM recv_emails WHERE confirmed = 1)");
+    const byFam = {}; for (const x of this.sql.exec("SELECT fam, addr FROM recv_subs UNION SELECT fam, addr FROM recv_emails WHERE confirmed = 1 ORDER BY fam, addr").toArray()) (byFam[x.fam] ||= []).push(x.addr);
     const jobs = [], minute = Math.floor(Date.now() / 60_000);
     for (const [net, n] of Object.entries(RECV)) {
       const all = byFam[n.fam] || [], parts = []; for (let i = 0; i < all.length; i += n.batch) parts.push(all.slice(i, i + n.batch));
@@ -584,8 +639,10 @@ export class AlertHub extends DurableObject {
         // saved before sending: a push that fails is not worth announcing the same money twice
         this.sql.exec("INSERT INTO recv_bal (net, addr, data) VALUES (?, ?, ?) ON CONFLICT (net, addr) DO UPDATE SET data = excluded.data", net, addr, JSON.stringify(next));
         for (const id of used) this.sql.exec("DELETE FROM recv_out WHERE rowid = ?", id);
+        for (const g of say) await this.recvMail(net, addr, g);
         for (const g of say) for (const s of this.sql.exec("SELECT endpoint, p256dh, auth, lang, quiet FROM recv_subs WHERE fam = ? AND addr = ?", RECV[net].fam, addr).toArray()) {
           const status = await sendPush(s, { ...receivedText(net, g, s.lang, s.quiet), url: `${SITE}/wallet/?net=${net}` }, keys).catch(() => 0);
+          this.noteSend(s.endpoint.startsWith("fcm:") ? "app" : "web", status);
           if (status === 404 || status === 410) this.forgetDevice(s.endpoint);
         }
       }

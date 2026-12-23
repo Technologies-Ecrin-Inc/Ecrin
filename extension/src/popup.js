@@ -401,7 +401,7 @@ async function home() {
   loadPrices();
   // Phone app shortcuts (long-press the icon): Send, Receive, Freeze.
   const go = !S.wentTo && new URLSearchParams(location.search).get("go"); S.wentTo = true;
-  if (go && ["send", "receive", "safety", "vault"].includes(go)) setTimeout(() => openPanel(go), 400);
+  if (go && ["send", "receive", "safety", "vault"].includes(go)) setTimeout(() => (go === "send" ? actions.panel({ dataset: { p: go } }) : openPanel(go)), 400);
   // a Safe alert's link (a notification's Cancel button, or the link in an email): opened once the wallet is unlocked
   if (globalThis.__ecrinLink) { S.pendingLink = globalThis.__ecrinLink; globalThis.__ecrinLink = null; }
   if (!S.linkRead) { S.linkRead = true; const ql = new URLSearchParams(location.search); if (ql.get("act")) S.pendingLink = location.href; }
@@ -513,6 +513,8 @@ async function pushStart() {
  *  opened on this phone is followed. Called whenever something it depends on changes; it only sends what's new. */
 const recvAddrs = () => [ACCT?.evm && { fam: "evm", addr: ACCT.evm.address.toLowerCase() }, ACCT?.sui && { fam: "sui", addr: suiOf(ACCT).toLowerCase() }, ACCT?.sol && { fam: "sol", addr: ACCT.sol.publicKey.toBase58() }].filter(Boolean);
 const recvWanted = () => S.recvNotify !== false && (S.recvNotify === true || !!S.pushOn);
+/** The "Coins received" switch as it really is: on a phone it's on only when the server follows this wallet. */
+const recvShown = () => (globalThis.ECRIN_WEB && pushPossible() ? Notification.permission === "granted" && recvWanted() : S.recvNotify !== false);
 const recvPost = (body) => fetch("/api/push/received", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 async function recvSync() {
   if (!globalThis.ECRIN_WEB || globalThis.ECRIN_DEMO || !pushPossible() || Notification.permission !== "granted" || !ACCT) return;
@@ -2927,7 +2929,7 @@ function renderPanel(enter = false) {
   queueMicrotask(syncTabbar);
   const el = $("#panel"), P = S.panel;
   if (!P) return;
-  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
+  const body = ({ search: searchView, worth: worthView, nets: netsView, send: sendView, receive: receiveView, protect: moveView, withdraw: moveView, vault: vaultView, assets: assetsView, settings: settingsView, notifs: notifsView, reveal: revealView, phrase: phraseView, numbers: numbersView, backup: backupView, pick: pickView, cosafe: cosafeView, corec: corecView, rescue: rescueView, watch: watchView, testcoins: testcoinsView, tok: tokenView, rules: rulesView, salerts: salertsView, recvmail: recvmailView, all: allView, buy: buyView, currency: currencyView, news: newsView, report: reportHTML, txd: txdView, ptx: ptxView, contacts: contactsView, pkey: pkeyView, perms: permsView, safety: safetyView, xtok: xtokView, nft: xtokView, addTok: addTokView, addrs: addrsView, accts: acctsView, acctEdit: acctEditView, acctNew: acctNewView, acctAdd: acctAddView, sites: sitesView, swap: swapView, bridge: bridgeView, earn: earnView, wc: wcView, payreq: payreqView, alerts: alertsView, bug: bugView, help: helpView, kept: keptView, released: releasedView })[P.p]?.();
   globalThis.__pm?.("p:html");
   if (body == null) { S.panel = null; S.pstack = []; el.classList.remove("in", "sheeted"); document.body.classList.remove("stacked"); el.innerHTML = ""; return; } // an unknown screen never leaves a blank page
   if (enter || P.fresh) P.openedAt = performance.now();
@@ -4069,7 +4071,7 @@ function notifyHere(body, hidden) {
 /** Notifications count as on when the device allows them and at least one kind is on. */
 function notifOn() {
   const perm = !globalThis.ECRIN_WEB || !window.Notification || Notification.permission === "granted";
-  return perm && (S.recvNotify !== false || S.sentNotify !== false || !!S.pushOn);
+  return perm && (recvShown() || S.sentNotify !== false || !!S.pushOn);
 }
 /** Safe alerts: when a withdrawal starts or a rule changes, on this phone, by Telegram or by email. */
 function salertsView() {
@@ -4085,6 +4087,13 @@ function salertsView() {
     <label class="fld al-mail"><span>Email</span><input data-mail type="email" placeholder="you@example.com" autocomplete="email" inputmode="email"/></label>
     <div class="pfoot"><button class="btn xl" data-act="al-mail" data-need="[data-mail]" disabled>Send alerts to this email</button></div>`;
 }
+/** Money received, by email: for the wallet of this account. Ends with the unsubscribe link in every email. */
+function recvmailView() {
+  return `${phead("Coins received by email")}
+    <p class="p-intro">An email when coins, USDC or USDT arrive in this account, on Ethereum networks, Solana and Sui. Every email has a link to stop.</p>
+    <label class="fld al-mail"><span>Email</span><input data-mail type="email" placeholder="you@example.com" autocomplete="email" inputmode="email"/></label>
+    <div class="pfoot"><button class="btn xl" data-act="recv-mail" data-need="[data-mail]" disabled>Send alerts to this email</button></div>`;
+}
 /** Notifications, in one place: one switch for everything, then each kind. */
 function notifsView() {
   const row = (act, ic, label, sub, val, extra = "") => `<button class="srow nf-row" data-act="${act}" ${extra}><span>${ic}<span class="nf-t"><b>${label}</b><small>${sub}</small></span></span><span class="sv">${val}</span></button>`;
@@ -4096,11 +4105,13 @@ function notifsView() {
     <div class="sets nf-all">${row("notifs-all", I.bell, "Notifications", blocked ? "Blocked for Ecrin. Allow them in your device's settings." : "Turn all on or off", S.pushBusy ? `<i class="spin"></i>` : onOff(all))}</div>
     <div class="set-h">What you're told about</div>
     <div class="sets">
-      ${row("tog", I.inbox, "Coins received", "What arrived, on which network", onOff(permOk && S.recvNotify !== false), 'data-k="recvNotify"')}
+      ${row("tog", I.inbox, "Coins received", "What arrived, on which network", onOff(permOk && recvShown()), 'data-k="recvNotify"')}
+      ${row("panel", I.inbox, "Coins received by email", "When money arrives in your Wallet", I.arrow, 'data-p="recvmail"')}
       ${row("tog", I.send, "Coins sent", "When your send is confirmed", onOff(permOk && S.sentNotify !== false), 'data-k="sentNotify"')}
       ${row("panel", I.shield, "Safe alerts", phonePush ? "This phone, Telegram or email" : "By Telegram or email", `${phonePush ? (S.pushOn ? "On" : "Off") : ""} ${I.arrow}`, 'data-p="salerts"')}
       ${row("panel", I.spark, "Price alerts", "The prices you chose", `${pa ? `${pa} on` : "Off"} ${I.arrow}`, 'data-p="alerts"')}
     </div>
+    ${phonePush && (S.pushOn || (permOk && recvWanted())) ? `<div class="sets">${row("push-test", I.send, "Send a test alert", "To this device", S.pushTesting ? `<i class="spin"></i>` : I.arrow)}</div>` : ""}
     <p class="fine pad nf-note">${phonePush ? (recvWanted() ? "Coins received, Safe alerts and price alerts reach you even when Ecrin is closed. Coins sent show while Ecrin is open." : "Safe alerts and price alerts reach you even when Ecrin is closed. Coins received and sent show while Ecrin is open.") : "Coins received and sent show while Ecrin is open or in the background."}</p>`;
 }
 function settingsView() {
@@ -4948,6 +4959,10 @@ const actions = {
   "rc-apply": async (el) => { if (await confirmBio("Apply a rule")) rcRun(el, "applyChange", "Rule applied"); },
   "rc-cancel": (el) => rcRun(el, "cancelChange", "Change cancelled"),
   "al-tg": async () => { try { const r = await alertCall("/api/alerts/start", {}); if (!r.url) throw new Error(r.error || "Alerts aren't available right now."); window.open(r.url, "_blank"); S.alertsOn = true; local.set({ alertsOn: true }); toast("Telegram opened: tap Start in the chat.", "win"); } catch (e) { toast(e.message, "err"); } },
+  "recv-mail": async () => {
+    const email = ($("#panel [data-mail]")?.value || "").trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Enter your email address", "err");
+    try { const r = await fetch(`${globalThis.ECRIN_WEB ? "" : "https://ecrinprotocol.app"}/api/alerts/received-email`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, wallets: recvAddrs(), lang: S.lang, quiet: !!S.hide }) }).then((x) => x.json());
+      if (r.error || !r.ok) throw new Error(r.error || "Alerts aren't available right now. Try again in a minute."); toast(r.already ? "Email alerts are already on." : "Check your inbox to confirm.", "win"); } catch (e) { toast(e.message, "err"); } },
   "al-mail": async () => { const email = ($("#panel [data-mail]")?.value || "").trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Enter your email address", "err"); try { const r = await alertCall("/api/alerts/email", { email }); if (r.error) throw new Error(r.error); S.alertsOn = true; local.set({ alertsOn: true }); toast(r.already ? "Email alerts are already on." : "Check your inbox to confirm.", "win"); } catch (e) { toast(e.message, "err"); } },
   tok: (el) => { S.tkDrawKey = null;
     // a token outside the main coins (in the Safe): its own page, found by its contract
@@ -5024,12 +5039,12 @@ const actions = {
     if (k === "order") S.order = S.order === "name" ? "value" : "name";
     else if (k === "recvNotify" || k === "sentNotify") {
       const blocked = globalThis.ECRIN_WEB && window.Notification && Notification.permission === "denied";
-      S[k] = !(S[k] !== false && !blocked); await local.set({ [k]: S[k] }); renderPanel(); // flips what you see, at once
+      S[k] = k === "recvNotify" ? !recvShown() : !(S[k] !== false && !blocked); await local.set({ [k]: S[k] }); renderPanel(); // flips what you see, at once
       if (S[k] && globalThis.ECRIN_WEB && window.Notification) {
         const perm = Notification.permission === "default" ? await Notification.requestPermission().catch(() => "denied") : Notification.permission;
         if (perm !== "granted") { S[k] = false; toast("Notifications are blocked for Ecrin. Allow them in your phone's settings, then try again.", "err"); }
       }
-      if (k === "recvNotify") { await local.set({ recvNotify: S.recvNotify }); recvSync().catch((e) => toast(e.message, "err")); }
+      if (k === "recvNotify") { await local.set({ recvNotify: S.recvNotify }); recvSync().catch(async (e) => { if (S.recvNotify) { S.recvNotify = false; await local.set({ recvNotify: false }); renderPanel(); } toast(e.message, "err"); }); }
     }
     else if (k === "earlySafe" && !S.earlySafe && !confirm("Turn on the Safe on mainnet?\n\nIt holds real coins and has not been audited yet.")) { renderPanel(); return; }
     else S[k] = !S[k];
@@ -5311,11 +5326,20 @@ const actions = {
     }
     // Testnet, nothing in the wallet yet: Protect starts with getting free test coins, not with a random network's Safe.
     if (p === "protect" && !isMain() && isEmpty(worth()) && !(S.all || []).some((r) => r.v)) { el = { dataset: { p: "testcoins" } }; return actions.panel(el); }
+    // Send opens on a coin you have: this network's own coin, else what's worth most here, else your biggest elsewhere
+    if (p === "send" && !el.dataset.a) {
+      const w = worth(), held = w.items.filter((i) => !i.tok && hasSome(i)).sort((x, y) => (y.usd || 0) - (x.usd || 0));
+      const c = held.find((i) => i.k === S.net && i.a === "native") || held.find((i) => i.k === S.net) || held[0];
+      if (c) { if (c.k !== S.net) await useNet(c.k); el = { dataset: { ...el.dataset, a: c.a } }; }
+      else if (sendToks(true).length) { openPanel("send"); S.panel.picking = true; S.panel.sheetFresh = true; return renderPanel(); }
+      else if (w.ready && S.all?.length && S.all.every((r) => r.ok) && !S.allWait?.size) return toast("You have no coins to send yet. Use Receive to add some.", "info");
+    }
     if (["send", "protect", "withdraw"].includes(p) && !S.panel) {
       // Protect and Withdraw only make sense where a Safe can live (on mainnet: Base, in early access).
       const ok = (k) => p === "send" || canSafe(k), w = worth(), here = ok(S.net) ? w.items.filter((i) => i.k === S.net && (p === "withdraw" ? i.sav : i.chq) > 0) : [];
       const best = w.items.filter((i) => ok(i.k) && (p === "withdraw" ? i.sav : i.chq) > 0).sort((x, y) => (y.usd || 0) - (x.usd || 0))[0];
-      if (!here.length && best && best.k !== S.net) { await useNet(best.k); el = { dataset: { p, a: best.a } }; }
+      if (p === "send") { /* chosen above */ }
+      else if (!here.length && best && best.k !== S.net) { await useNet(best.k); el = { dataset: { p, a: best.a } }; }
       else if (!ok(S.net)) { const k = netKeys().find(canSafe); if (k) await useNet(k); }
     }
     const who = el.dataset.o ? { o: el.dataset.o, as: el.dataset.as } : {};
@@ -7644,17 +7668,21 @@ function corecView() {
     <div class="sets">${item("release", I.send, "Release a waiting withdrawal", "Now, instead of after the wait")}${item("rescue", `<svg viewBox="0 0 24 24"><path d="M12 3.5l7 8.5-7 8.5-7-8.5z"/><path d="M12 9.2l2.3 2.8-2.3 2.8-2.3-2.8z"/></svg>`, "Move everything to a new Safe", "For a lost or stolen phone")}${item("check", I.words, "Check my recovery key", "Type the words to see they match")}</div>
     ${ok}<p class="fine co-fine">If Ecrin ever stops, your Wallet and your recovery key can still move everything, with no wait.</p></div>`;
 }
+/** Enough of a coin to show up as more than zero. */
+const hasSome = (i) => i.chq >= 0.5 / 10 ** i.dec;
+/** The Wallet's other tokens Send can offer (all: likely spam too). */
+const sendToks = (all) => (S.extra || []).filter((t) => !t.nft && netKeys().includes(t.k) && BigInt(t.raw || 0) > 0n && (all || !tokHidden(t)));
 function pickView() {
   const P = S.panel, w = worth(), need = P.back === "withdraw" ? "sav" : P.back === "receive" ? null : "chq";
   // Protect only offers coins on networks where a Safe can live (the Safe program or contract is deployed there).
-  let list = need ? w.items.filter((i) => i[need] > 0 && (P.back !== "protect" || (i.tok ? tokSafeOk(i.k, tokAddrOf(i.a)) : canSafe(i.k)))) : [];
+  let list = need ? w.items.filter((i) => i[need] > 0 && (P.back !== "send" || hasSome(i)) && (P.back !== "protect" || (i.tok ? tokSafeOk(i.k, tokAddrOf(i.a)) : canSafe(i.k)))) : [];
   // Protect: every token the Wallet holds that a Safe can take, likely spam behind "Show all tokens".
   let hiddenTok = 0;
-  if (P.back === "protect") {
+  if (P.back === "protect" || P.back === "send") {
     const have = new Set(list.filter((i) => i.tok).map((i) => `${i.k}:${i.a}`));
     for (const t of S.extra || []) {
       const a = `tok:${String(t.mint).toLowerCase()}`;
-      if (t.nft || have.has(`${t.k}:${a}`) || !(BigInt(t.raw || 0) > 0n) || !tokSafeOk(t.k, t.mint)) continue;
+      if (t.nft || have.has(`${t.k}:${a}`) || !(BigInt(t.raw || 0) > 0n) || (P.back === "send" ? !netKeys().includes(t.k) : !tokSafeOk(t.k, t.mint))) continue;
       if (tokHidden(t) && !P.showAllTok) { hiddenTok++; continue; }
       const px = tokUsd(a, t.k), n = tokAmt(t), m = tokMeta(t.k, t.mint), u = MAIN_UNITS().has(m.sym.toUpperCase()) ? `${m.sym}·${String(t.mint).slice(2, 6).toLowerCase()}` : m.sym;
       list.push({ k: t.k, a, coin: tokKey(t.k, a), unit: u, name: m.name, net: nname(NETS[t.k]), real: !!NETS[t.k].real, chq: n, sav: 0, usd: px != null ? n * px : null, dec: 4, tok: true });

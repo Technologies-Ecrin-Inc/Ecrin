@@ -968,6 +968,12 @@ Object.assign(FR, {
 });
 Object.assign(FR, { "Device & backup": "Appareil et sauvegarde", "Safe rules": "Règles du Safe" });
 Object.assign(FR, {
+  "To this device": "Sur cet appareil",
+  "Coins received by email": "Cryptos reçues, par courriel",
+  "When money arrives in your Wallet": "Quand de l'argent arrive dans votre Wallet",
+  "An email when coins, USDC or USDT arrive in this account, on Ethereum networks, Solana and Sui. Every email has a link to stop.": "Un courriel quand des cryptos, des USDC ou des USDT arrivent dans ce compte, sur les réseaux Ethereum, Solana et Sui. Chaque courriel a un lien pour arrêter.",
+  "That address already follows too many wallets.": "Cette adresse suit déjà trop de portefeuilles.",
+  "You have no coins to send yet. Use Receive to add some.": "Vous n'avez encore rien à envoyer. Utilisez Recevoir pour en ajouter.",
   "Send a test alert": "Envoyer une alerte de test",
   "Test alert sent. It should arrive in a few seconds.": "Alerte de test envoyée. Elle devrait arriver dans quelques secondes.",
   "One test every 30 seconds. Try again in a moment.": "Un test toutes les 30 secondes. Réessayez dans un instant.",

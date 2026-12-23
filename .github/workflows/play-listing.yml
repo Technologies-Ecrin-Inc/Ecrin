@@ -7,7 +7,7 @@ name: play-listing
 on:
   workflow_dispatch:
     inputs:
-      mode: { description: "status, upload (pictures) or french (add the French listings: text and pictures)", type: choice, options: [status, upload, french], default: status }
+      mode: { description: "status, upload (pictures) or french (add the French listings: text and pictures)", type: choice, options: [status, upload, french, no-moonpay], default: status }
 permissions: { contents: read }
 concurrency: play-listing
 jobs:
@@ -45,6 +45,12 @@ jobs:
               for l in ("fr-CA", "fr-FR"):
                   e.listings().update(packageName=pkg, editId=eid, language=l, body={"language": l, "title": title, "shortDescription": short, "fullDescription": full}).execute()
               langs = ["fr-CA", "fr-FR"]
+          elif os.environ["MODE"] == "no-moonpay":
+              full = "\n".join(l for l in en["fullDescription"].split("\n") if "moonpay" not in l.lower())
+              print("Removed:", [l for l in en["fullDescription"].split("\n") if "moonpay" in l.lower()])
+              assert "moonpay" not in (en.get("shortDescription", "") + full).lower()
+              e.listings().update(packageName=pkg, editId=eid, language="en-US", body={"language": "en-US", "title": en["title"], "shortDescription": en["shortDescription"], "fullDescription": full, **({"video": en["video"]} if en.get("video") else {})}).execute()
+              langs = []
           elif os.environ["MODE"] != "upload":
               e.delete(packageName=pkg, editId=eid).execute(); raise SystemExit(0)
           for l in langs:

@@ -26,7 +26,7 @@ No login is needed. To review:
 5. Send, Receive and the network list work the same way on every network.
 
 Swaps run only on mainnet (Settings → Networks → Mainnet) and need real coins, so they can't be tried with test coins.
-Buying with a card opens MoonPay, a licensed third-party provider; the app never handles payments or card data.
+Buying with a card isn't available in this version.
 
 The camera is used only to scan QR codes. Face ID is optional and only unlocks the wallet on the device.
 
@@ -43,8 +43,7 @@ Website: https://ecrinprotocol.app  ·  Privacy: https://ecrinprotocol.app/priva
 
 - **Guideline 3.1.5(i)** (wallets must be published by an organisation): this is why the Apple account must be an
   organisation account (with the D-U-N-S number), not an individual one.
-- **Guideline 3.1.1** (in-app purchases): the app sells nothing. Card purchases of crypto go to MoonPay in the browser,
-  which is allowed for cryptocurrency.
+- **Guideline 3.1.1** (in-app purchases): the app sells nothing, and card purchases of crypto aren't available in this version.
 - **Guideline 4.2** (minimum functionality): the wallet is bundled in the app (no website in a frame), with native
   Face ID and the camera.
 - If a reviewer can't find something, reply in Resolution Center with the steps above. Most first-time wallet reviews

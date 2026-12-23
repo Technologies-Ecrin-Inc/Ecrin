@@ -28,10 +28,14 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Chrome and the App Store get the swap fix with their next version, once the current reviews end.
 - **Dec 23, results:** real swap on 0.30.177 OK (owner); 0.30.177 sent to Google Play production. 0.30.178: "Review swap" stays shut
   unless the wallet can pay the network fee (same check as when sending, approval included). French Play listing sent (fr-CA, fr-FR), no MoonPay.
-- **[P0] Dec 23: phone app gets no alerts, Brave does.** So the watcher and web push work; the fault is on the app's Firebase route.
+- **[P0] Dec 23: phone app gets no alerts, Brave does.** 
   Checked OK: app signed with push permission, Firebase config in the build, server key set, registration accepted from the app.
+  Found (0.30.179): the "Coins received" switch showed On by default on phones while the server wasn't following the wallet. It now shows the
+  truth; a failed registration turns it back off; "Send a test alert" is in Notifications. Delivered/refused counts in /api/alerts/health (push_app,
+  push_web, push_email). NOT proven to be the only cause: Brave's extension notices are local, so they say nothing about the server.
+  Also 0.30.179: money received by email (double opt-in, 20 a day at most); Send lists only coins held, other tokens included.
   Left: the phone's registration, or Apple's push key missing in Firebase. "Send a test alert" on the phone shows which. Then: record every
-  refused push (counts only) in /api/alerts/health, offer the test for "Coins received" too. Email for money received was never built (Safe alerts only).
+  refused push (counts only) in /api/alerts/health, offer the test for "Coins received" too. 
 - Checked Dec 23, 12:50 UTC: App Store 0.30.110 still waiting for review (day 9). Google Play public: 0.30.169. Chrome draft 0.30.172, public
   version not readable from here. Alerts: main networks up to date; Polygon Amoy (test) a little late, as known. In /health, the
   "(v2)" lines stuck on Dec 22 are the contracts replaced that night: harmless, to be cleaned up with the next worker change.

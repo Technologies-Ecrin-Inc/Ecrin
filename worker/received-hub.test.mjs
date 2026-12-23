@@ -9,9 +9,10 @@ let passed = 0, failed = 0; const test = async (n, f) => { try { await f(); pass
 const eq = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`expected ${JSON.stringify(b)}\n  got ${JSON.stringify(a)}`); };
 const W = "0x" + "ab".repeat(20), W2 = "0x" + "cd".repeat(20), DEV = "fcm:" + "a".repeat(150), DEV2 = "fcm:" + "b".repeat(150), sub = (e) => ({ endpoint: e, keys: { p256dh: "fcm", auth: "fcm" } });
 const n = (v) => ethers.AbiCoder.defaultAbiCoder().encode(["uint256"], [v]);
-let bal = {}, sent = [], down = new Set(), gone = new Set(); // bal["arbm:0x…:usdc"] = units
+let bal = {}, mails = [], sent = [], down = new Set(), gone = new Set(); // bal["arbm:0x…:usdc"] = units
 const byRpc = Object.fromEntries(Object.entries(RECV).filter(([, x]) => x.fam === "evm").flatMap(([k, x]) => [[x.rpc, k], [x.rpc2, k]]));
 globalThis.fetch = async (u, init) => { u = String(u?.url || u); const R = (j, s = 200) => new Response(JSON.stringify(j), { status: s });
+  if (u.includes("api.resend.com")) { mails.push(JSON.parse(init.body)); return R({ id: "m" }); }
   if (u.includes("oauth2")) return R({ access_token: "t", expires_in: 3600 });
   if (u.includes("fcm.googleapis")) { const m = JSON.parse(init.body).message; if (gone.has("fcm:" + m.token)) return R({ error: { status: "NOT_FOUND" } }, 404); sent.push(`${m.token[0]}: ${m.notification.title} / ${m.notification.body}`); return R({ name: "x" }); }
   if (/coingecko|coinbase|kraken|binance/i.test(u)) return R({ ethereum: { usd: 3000 }, sui: { usd: 3 }, solana: { usd: 170 } });
@@ -34,5 +35,23 @@ await test("the app was open and showed it: not pushed again", async () => { bal
 await test("a stranger can't silence someone's alerts", async () => { bal[`arbm:${W}:usdc`] = 370e6; await minute(); await put({ sub: { endpoint: "fcm:" + "z".repeat(150) }, seen: [{ net: "arbm", addr: W, asset: "usdc", amount: "10000000" }] }); eq((await minute()).length, 2); });
 await test("turned off, then on a month later: what came meanwhile isn't announced", async () => { await put({ sub: sub(DEV), wallets: [] }); await put({ sub: sub(DEV2), wallets: [] }); bal[`arbm:${W}:usdc`] = 9999e6; await minute(); await put({ sub: sub(DEV), wallets: [evm(W)] }); eq([...await minute(), ...await minute(), ...await minute()], []); });
 await test("a phone that deleted the app is forgotten", async () => { gone.add(DEV); bal[`arbm:${W}:usdc`] = 10999e6; await minute(); await minute(); eq(hub.sql.exec("SELECT COUNT(*) AS n FROM recv_subs").one().n, 0); });
+await test("by email: nothing before the click, then one email per arrival, French and hidden amounts, unsubscribe stops it", async () => {
+  hub.env.RESEND_API_KEY = "k"; const W3 = "0x" + "ef".repeat(20), ask = async (b) => { const r = await hub.recvEmailSubscribe(b); return [r.status, await r.json()]; };
+  eq((await ask({ email: "nope", wallets: [evm(W3)] }))[0], 400); eq((await ask({ email: "a@b.co", wallets: [evm("0x1")] }))[0], 400);
+  mails = []; eq(await ask({ email: "A@b.co", wallets: [evm(W3)], lang: "en" }), [200, { ok: true, sent: true }]); eq([mails.length, mails[0].to[0]], [1, "a@b.co"]);
+  await ask({ email: "a@b.co", wallets: [evm(W3)] }); eq(mails.length, 1); // asked again at once: no second email
+  await minute(); bal[`arbm:${W3}:usdc`] = 100e6; await minute(); await minute(); eq(mails.length, 1);
+  const t = /confirm\?t=([^"&]+)/.exec(mails[0].html)[1], req = (m, u = "https://hub/x") => new Request(u, { method: m });
+  eq((await hub.confirmEmail(t, req("GET"))).status, 200); mails = [];
+  await minute(); eq(mails, []); bal[`arbm:${W3}:usdc`] = 400e6; await minute(); await minute(); eq(mails.map((m) => m.subject), ["Ecrin · 300 USDC received"]);
+  await minute(); eq(mails.length, 1); eq((await ask({ email: "a@b.co", wallets: [evm(W3)] }))[1].already, true);
+  await ask({ email: "c@d.co", wallets: [evm(W3)], lang: "fr", quiet: true }); await hub.confirmEmail(/confirm\?t=([^"&]+)/.exec(mails.at(-1).html)[1], req("GET")); mails = [];
+  bal[`arbm:${W3}:usdc`] = 500e6; await minute(); await minute(); eq(mails.map((m) => m.subject).sort(), ["Ecrin · 100 USDC received", "Ecrin · USDC : de l'argent est arrivé"]);
+  const u = /unsub\?t=([^"&]+)/.exec(mails.find((m) => m.to[0] === "a@b.co").html)[1]; await hub.unsubscribe(u, req("GET")); eq(hub.sql.exec("SELECT COUNT(*) AS n FROM recv_emails").one().n, 2);
+  await hub.unsubscribe(u, req("POST")); mails = []; bal[`arbm:${W3}:usdc`] = 600e6; await minute(); await minute(); eq(mails.map((m) => m.to[0]), ["c@d.co"]);
+  hub.sql.exec("UPDATE recv_emails SET n = 20"); mails = []; bal[`arbm:${W3}:usdc`] = 700e6; await minute(); await minute(); eq(mails, []); // 20 a day at most
+  hub.sql.exec("DELETE FROM recv_emails"); for (let i = 0; i < 8; i++) { await ask({ email: "v@v.co", wallets: [evm("0x" + String(i).repeat(40))] }); hub.sql.exec("UPDATE recv_emails SET created = created - 130000"); } eq(mails.length, 5); hub.sql.exec("DELETE FROM recv_emails"); });
+await test("what was delivered and refused is counted, without any address", async () => { const a = JSON.parse(hub.get("health:push_app")), e = JSON.parse(hub.get("health:push_email")); eq([a.sent > 0, a.failed > 0, e.sent > 0, /@|fcm:|0x|aaaa/.test(JSON.stringify([a, e]))], [true, true, true, false]); });
+await test("test alert works for a phone that only follows coins received", async () => { await put({ sub: sub(DEV2), wallets: [evm(W2)] }); eq((await (await hub.pushTest({ endpoint: DEV2 })).json()).ok, true); eq((await (await hub.pushTest({ endpoint: "fcm:" + "q".repeat(150) })).json()).why, "notsub"); });
 await test("health shows it, without any address", async () => { await put({ sub: sub(DEV2), wallets: [evm(W2)] }); await minute(); const h = hub.get("health:received"); eq([JSON.parse(h).requests, /0x|fcm/.test(h)], [8, false]); });
 console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

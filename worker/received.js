@@ -66,8 +66,8 @@ const usdOf = (net, asset, units, prices) => { const n = RECV[net]; const t = n.
 /**
  * One wallet on one network: the last state, this reading → the next state and what to announce (gains, in units).
  * A gain is held for one more reading before it's announced: that rules out one the chain takes back, and gives the Safe
- * watcher time to report a release to this wallet. Silent: the first reading, a swap (its other coins fell by about
- * as much), a release from the person's own Safe (`outs`: amounts it sent here), and anything under $1.
+ * watcher time to report a release to this wallet. Silent: the first reading,
+ * a release from the person's own Safe (`outs`: amounts it sent here), and anything under $1.
  */
 export function step(net, prev, cur, { prices = {}, outs = [] } = {}) {
   const next = { b: {}, p: {} }, say = [];
@@ -86,9 +86,11 @@ export function step(net, prev, cur, { prices = {}, outs = [] } = {}) {
       }
     }
     if (d[k] > 0n) {
+      // A swap's result is announced too. It used to be guessed from the other coins falling in the same minute, and the
+      // guess silenced real money (Dec 23): a missed alert is worse than an extra one. Only counted now, to learn from it.
       const fell = Object.keys(d).reduce((n, x) => n + (d[x] < 0n ? usdOf(net, x, -d[x], prices) || 0 : 0), 0), gain = usdOf(net, k, d[k], prices);
-      const swap = gain != null && fell > 0 && fell >= gain * 0.5;
-      if (!swap) next.p[k] = String(d[k]); else quiet.push("swap");
+      if (gain != null && fell > 0 && fell >= gain * 0.5) quiet.push(`swaplike ${net} ${k}<${Object.keys(d).filter((x) => d[x] < 0n).join("+")}`);
+      next.p[k] = String(d[k]);
     }
   }
   return { next, say, used, quiet };

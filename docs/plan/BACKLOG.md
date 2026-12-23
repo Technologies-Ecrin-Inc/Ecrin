@@ -36,6 +36,8 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   Also 0.30.179: money received by email (double opt-in, 20 a day at most); Send lists only coins held, other tokens included.
   Dec 23, 18:05 UTC: the phone's first push was accepted by Firebase (17:56:57) but nothing showed; $1.20 USDC on Arbitrum not announced or not shown.
   Fixed on the server: an open app silenced the push even when it showed nothing. /api/alerts/health "received" now counts why it stays silent.
+  Dec 23, 18:09 UTC, second test: the server saw the money and took it for a swap (another coin seemed to fall in the same minute). That guess is
+  removed: every arrival of $1 or more is announced, swaps included. "swaplike" in health says which coins triggered it, to find why.
   Next app version: the app only says "shown" when it really was on Home (branch seen-fix, extension/src/popup.js recvSeen).
   Left: the phone's registration, or Apple's push key missing in Firebase. "Send a test alert" on the phone shows which. Then: record every
   refused push (counts only) in /api/alerts/health, offer the test for "Coins received" too. 

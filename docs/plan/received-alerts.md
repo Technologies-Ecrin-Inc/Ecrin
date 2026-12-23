@@ -13,7 +13,8 @@ mainnets (0.5-2.9 s; 500 too, except Polygon's size limit). Solana: 100 accounts
 - Balances don't say who sent it. Sending and receiving within the same minute shows only the difference.
 - Coins and USDC first; other tokens later, from the known list only (spam tokens must never notify).
 
-**Quiet by design:** no alert for money coming from your own Safe (that has its own alert), for your own swap's result, or
+**Swaps (Dec 23):** a swap's result is announced too; guessing which arrival was a swap silenced real money.
+**Quiet by design:** no alert for money coming from your own Safe (that has its own alert), or
 for dust (under $1, unless the coin has no price). First reading of a wallet never alerts.
 
 **Blocks:** A. watcher + Ethereum-style networks, tests. B. Sui, Solana. C. wallet switch "Money received" under alerts

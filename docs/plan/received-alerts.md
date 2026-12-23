@@ -15,7 +15,7 @@ mainnets (0.5-2.9 s; 500 too, except Polygon's size limit). Solana: 100 accounts
 
 **Swaps (Dec 23):** a swap's result is announced too; guessing which arrival was a swap silenced real money.
 **Quiet by design:** no alert for money coming from your own Safe (that has its own alert), or
-for dust (under $1, unless the coin has no price). First reading of a wallet never alerts.
+for dust (under 10 cents since Dec 23; it was $1, unless the coin has no price). First reading of a wallet never alerts.
 
 **Blocks:** A. watcher + Ethereum-style networks, tests. B. Sui, Solana. C. wallet switch "Money received" under alerts
 (on with This phone), EN/FR, phone test. Tron, Bitcoin and XRP after.

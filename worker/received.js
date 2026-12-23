@@ -67,7 +67,7 @@ const usdOf = (net, asset, units, prices) => { const n = RECV[net]; const t = n.
  * One wallet on one network: the last state, this reading → the next state and what to announce (gains, in units).
  * A gain is held for one more reading before it's announced: that rules out one the chain takes back, and gives the Safe
  * watcher time to report a release to this wallet. Silent: the first reading,
- * a release from the person's own Safe (`outs`: amounts it sent here), and anything under $1.
+ * a release from the person's own Safe (`outs`: amounts it sent here), and anything under 10 cents (scam dust).
  */
 export function step(net, prev, cur, { prices = {}, outs = [] } = {}) {
   const next = { b: {}, p: {} }, say = [];
@@ -82,7 +82,7 @@ export function step(net, prev, cur, { prices = {}, outs = [] } = {}) {
       else if (d[k] !== -held) {
         // the release's network fee, when this wallet paid it, comes off the coin's gain
         const i = outs.findIndex((o, x) => !used.includes(o.id ?? x) && o.asset === k && held * 1000n <= BigInt(o.amount) * 1001n && held * 100n >= BigInt(o.amount) * 97n);
-        if (i >= 0) { used.push(outs[i].id ?? i); quiet.push("known"); } else { const usd = usdOf(net, k, held, prices); if (usd == null || usd >= 1) say.push({ asset: k, amount: String(held) }); else quiet.push("small"); }
+        if (i >= 0) { used.push(outs[i].id ?? i); quiet.push("known"); } else { const usd = usdOf(net, k, held, prices); if (usd == null || usd >= 0.1) say.push({ asset: k, amount: String(held) }); else quiet.push("small"); }
       }
     }
     if (d[k] > 0n) {

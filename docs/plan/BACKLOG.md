@@ -26,6 +26,12 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   sent. (2) money-received alert test (Ecrin closed, a little over $1 of USDC). (3) evening: send Astra the in-app notifications brief.
   Claude: French Play listing after his go; a simpler way to approve with the multisig than the Safe{Wallet} site.
   Chrome and the App Store get the swap fix with their next version, once the current reviews end.
+- **Dec 23, results:** real swap on 0.30.177 OK (owner); 0.30.177 sent to Google Play production. 0.30.178: "Review swap" stays shut
+  unless the wallet can pay the network fee (same check as when sending, approval included). French Play listing sent (fr-CA, fr-FR), no MoonPay.
+- **[P0] Dec 23: phone app gets no alerts, Brave does.** So the watcher and web push work; the fault is on the app's Firebase route.
+  Checked OK: app signed with push permission, Firebase config in the build, server key set, registration accepted from the app.
+  Left: the phone's registration, or Apple's push key missing in Firebase. "Send a test alert" on the phone shows which. Then: record every
+  refused push (counts only) in /api/alerts/health, offer the test for "Coins received" too. Email for money received was never built (Safe alerts only).
 - Checked Dec 23, 12:50 UTC: App Store 0.30.110 still waiting for review (day 9). Google Play public: 0.30.169. Chrome draft 0.30.172, public
   version not readable from here. Alerts: main networks up to date; Polygon Amoy (test) a little late, as known. In /health, the
   "(v2)" lines stuck on Dec 22 are the contracts replaced that night: harmless, to be cleaned up with the next worker change.

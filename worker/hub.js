@@ -539,15 +539,15 @@ export class AlertHub extends DurableObject {
     let status = 0, detail = "";
     try { status = await sendPush(row, { title: "Ecrin", body, url: `${SITE}/wallet/` }, await this.vapid()); } catch (e) { detail = String(e?.message || e).slice(0, 160); }
     if (status === 404 || status === 410) this.forgetDevice(endpoint);
-    const ok = status === 200 || status === 201; this.noteSend(endpoint.startsWith("fcm:") ? "app" : "web", status, detail);
+    const ok = status === 200 || status === 201; this.noteSend(endpoint.startsWith("fcm:") ? "app" : "web", status, detail, "test");
     return json({ ok, status, why: ok ? "sent" : status === 404 || status === 410 ? "expired" : status === 401 || status === 403 ? "auth" : status === 503 ? "noserver" : "fail", detail: ok ? "" : detail || lastPushErr() });
   }
 
   /** Whether alerts really leave: counts and the last refusal per route ("app", "web", "email"), never an address. */
-  noteSend(route, status, detail) {
+  noteSend(route, status, detail, kind = "alert") {
     const k = `health:push_${route}`, was = JSON.parse(this.get(k) || "{}"), good = status === 200 || status === 201;
     const why = good ? null : `${status || "no answer"} ${route === "email" ? this.mailErr || "" : route === "app" ? detail || lastPushErr() : detail || ""}`.replace(/\S+@\S+|\S{60,}/g, "…").trim().slice(0, 200);
-    this.set(k, JSON.stringify({ net: `push_${route}`, behind: 0, at: Date.now(), ok: good ? Date.now() : was.ok || 0, err: why, sent: (was.sent || 0) + (good ? 1 : 0), failed: (was.failed || 0) + (good ? 0 : 1) }));
+    this.set(k, JSON.stringify({ net: `push_${route}`, behind: 0, at: Date.now(), ok: good ? Date.now() : was.ok || 0, err: why, sent: (was.sent || 0) + (good ? 1 : 0), failed: (was.failed || 0) + (good ? 0 : 1), tests: (was.tests || 0) + (kind === "test" ? 1 : 0), last: kind }));
   }
   /** "Money received" by email, for these wallets. Double opt-in like Safe alerts: nothing is sent before the click. */
   async recvEmailSubscribe({ email, wallets, lang, quiet }) {
@@ -592,9 +592,11 @@ export class AlertHub extends DurableObject {
 
   // --- Money received in the Wallet (received.js)
   /** "Money received" on one device: replaces the wallets it follows (its accounts, real-money networks only). None: off. */
-  recvSubscribe({ sub, wallets, lang, quiet, seen }) {
+  recvSubscribe({ sub, wallets, lang, quiet, seen, shown }) {
     // The app was open and already said it: the same money isn't pushed a minute later (matched like a Safe's release)
     if (Array.isArray(seen)) {
+      // Before 0.30.180 the app said "seen" on any screen, even when it showed nothing: only trust it when it says it was shown
+      if (shown !== true) return json({ ok: true });
       const mine = this.sql.exec("SELECT fam, addr FROM recv_subs WHERE endpoint = ?", String(sub?.endpoint || "")).toArray();
       for (const x of seen.slice(0, 10)) { const n = RECV[x?.net], to = mine.find((m) => m.fam === n?.fam && m.addr.toLowerCase() === String(x.addr || "").toLowerCase()); if (to && (x.asset === "nat" || Object.hasOwn(n.toks, x.asset)) && /^\d{1,40}$/.test(x.amount)) this.sql.exec("INSERT INTO recv_out (net, addr, asset, amount, at) VALUES (?, ?, ?, ?, ?)", x.net, to.addr.toLowerCase(), x.asset, x.amount, Date.now()); }
       return json({ ok: true });
@@ -628,16 +630,17 @@ export class AlertHub extends DurableObject {
     }
     if (!jobs.length) return;
     let prices = null; const priceNow = () => (prices ||= handlePrices(new Request("https://hub/api/prices"), this.env).then((r) => r.json()).then((j) => j?.prices || {}).catch(() => ({})));
-    const keys = await this.vapid(), bad = [];
+    const keys = await this.vapid(), bad = [], was = JSON.parse(this.get("health:received") || "{}"), tally = {};
     await Promise.all(jobs.map(async ([net, addrs]) => {
       let cur; try { cur = await readBalances(net, addrs, this.env.SOL_MAINNET_RPC || "https://api.mainnet-beta.solana.com"); } catch (e) { bad.push(`${net}: ${String(e?.message || e).slice(0, 60)}`); return; }
       for (let i = 0; i < addrs.length; i++) {
         const addr = addrs[i], row = this.sql.exec("SELECT data FROM recv_bal WHERE net = ? AND addr = ?", net, addr).toArray()[0], prev = row ? JSON.parse(row.data) : null;
         const same = prev && !Object.keys(prev.p || {}).length && Object.keys(cur[i]).every((k) => cur[i][k] == null || cur[i][k] === prev.b[k]); if (same) continue;
         const outs = this.sql.exec("SELECT rowid AS id, asset, amount FROM recv_out WHERE net = ? AND addr = ?", net, addr.toLowerCase()).toArray();
-        const { next, say, used } = recvStep(net, prev, cur[i], { prices: prev ? await priceNow() : {}, outs });
+        const { next, say, used, quiet } = recvStep(net, prev, cur[i], { prices: prev ? await priceNow() : {}, outs });
         // saved before sending: a push that fails is not worth announcing the same money twice
         this.sql.exec("INSERT INTO recv_bal (net, addr, data) VALUES (?, ?, ?) ON CONFLICT (net, addr) DO UPDATE SET data = excluded.data", net, addr, JSON.stringify(next));
+        for (const r of [...(prev ? [] : ["first"]), ...say.map(() => "announced"), ...quiet]) tally[r] = (tally[r] || 0) + 1;
         for (const id of used) this.sql.exec("DELETE FROM recv_out WHERE rowid = ?", id);
         for (const g of say) await this.recvMail(net, addr, g);
         for (const g of say) for (const s of this.sql.exec("SELECT endpoint, p256dh, auth, lang, quiet FROM recv_subs WHERE fam = ? AND addr = ?", RECV[net].fam, addr).toArray()) {
@@ -647,7 +650,9 @@ export class AlertHub extends DurableObject {
         }
       }
     }));
-    this.set("health:received", JSON.stringify({ net: "received", behind: 0, at: Date.now(), ok: bad.length ? 0 : Date.now(), err: bad.join("; ").slice(0, 300) || null, requests: jobs.length, skipped: 0 }));
+    this.set("health:received", JSON.stringify({ net: "received", behind: 0, at: Date.now(), ok: bad.length ? 0 : Date.now(), err: bad.join("; ").slice(0, 300) || null, requests: jobs.length, skipped: 0, wallets: Object.values(byFam).reduce((n, x) => n + x.length, 0),
+      // since it started: arrivals announced, and why others weren't (known: shown in the app or from the person's own Safe)
+      count: Object.fromEntries([...new Set([...Object.keys(was.count || {}), ...Object.keys(tally)])].map((k) => [k, (was.count?.[k] || 0) + (tally[k] || 0)])), last: Object.keys(tally).length ? { at: Date.now(), ...tally } : was.last || null }));
   }
 
   // --- Price alerts (phone wallet). Only coins Ecrin prices; a device keeps at most 20; each fires once.

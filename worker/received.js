@@ -72,8 +72,9 @@ const usdOf = (net, asset, units, prices) => { const n = RECV[net]; const t = n.
 export function step(net, prev, cur, { prices = {}, outs = [] } = {}) {
   const next = { b: {}, p: {} }, say = [];
   for (const k of Object.keys(cur)) next.b[k] = cur[k] ?? prev?.b?.[k] ?? null; // unread: keep what we knew
-  if (!prev) return { next, say, used: [] };
-  const used = [], d = {}; for (const k of Object.keys(cur)) d[k] = cur[k] == null || prev.b?.[k] == null ? 0n : BigInt(cur[k]) - BigInt(prev.b[k]);
+  if (!prev) return { next, say, used: [], quiet: [] };
+  const used = [], quiet = [], d = {}; // quiet: why a gain wasn't announced
+  for (const k of Object.keys(cur)) d[k] = cur[k] == null || prev.b?.[k] == null ? 0n : BigInt(cur[k]) - BigInt(prev.b[k]);
   for (const k of Object.keys(cur)) {
     const held = BigInt(prev.p?.[k] || 0);
     if (held > 0n) {
@@ -81,16 +82,16 @@ export function step(net, prev, cur, { prices = {}, outs = [] } = {}) {
       else if (d[k] !== -held) {
         // the release's network fee, when this wallet paid it, comes off the coin's gain
         const i = outs.findIndex((o, x) => !used.includes(o.id ?? x) && o.asset === k && held * 1000n <= BigInt(o.amount) * 1001n && held * 100n >= BigInt(o.amount) * 97n);
-        if (i >= 0) used.push(outs[i].id ?? i); else { const usd = usdOf(net, k, held, prices); if (usd == null || usd >= 1) say.push({ asset: k, amount: String(held) }); }
+        if (i >= 0) { used.push(outs[i].id ?? i); quiet.push("known"); } else { const usd = usdOf(net, k, held, prices); if (usd == null || usd >= 1) say.push({ asset: k, amount: String(held) }); else quiet.push("small"); }
       }
     }
     if (d[k] > 0n) {
       const fell = Object.keys(d).reduce((n, x) => n + (d[x] < 0n ? usdOf(net, x, -d[x], prices) || 0 : 0), 0), gain = usdOf(net, k, d[k], prices);
       const swap = gain != null && fell > 0 && fell >= gain * 0.5;
-      if (!swap) next.p[k] = String(d[k]);
+      if (!swap) next.p[k] = String(d[k]); else quiet.push("swap");
     }
   }
-  return { next, say, used };
+  return { next, say, used, quiet };
 }
 /** The notification: "300 USDC received" / "In your Wallet · Arbitrum". quiet (balances hidden in the app): no amount. */
 export function receivedText(net, { asset, amount }, lang, quiet) {

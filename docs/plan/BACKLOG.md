@@ -34,6 +34,9 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   truth; a failed registration turns it back off; "Send a test alert" is in Notifications. Delivered/refused counts in /api/alerts/health (push_app,
   push_web, push_email). NOT proven to be the only cause: Brave's extension notices are local, so they say nothing about the server.
   Also 0.30.179: money received by email (double opt-in, 20 a day at most); Send lists only coins held, other tokens included.
+  Dec 23, 18:05 UTC: the phone's first push was accepted by Firebase (17:56:57) but nothing showed; $1.20 USDC on Arbitrum not announced or not shown.
+  Fixed on the server: an open app silenced the push even when it showed nothing. /api/alerts/health "received" now counts why it stays silent.
+  Next app version: the app only says "shown" when it really was on Home (branch seen-fix, extension/src/popup.js recvSeen).
   Left: the phone's registration, or Apple's push key missing in Firebase. "Send a test alert" on the phone shows which. Then: record every
   refused push (counts only) in /api/alerts/health, offer the test for "Coins received" too. 
 - Checked Dec 23, 12:50 UTC: App Store 0.30.110 still waiting for review (day 9). Google Play public: 0.30.169. Chrome draft 0.30.172, public

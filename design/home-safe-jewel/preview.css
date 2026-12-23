@@ -180,14 +180,13 @@ header .pinnedEye{display:none}
 .jewel.ready .arc{stroke:#e1ebff}
 .light .jewel.ready .arc{stroke:#254ccb}
 .jewel.protected .arc{stroke:var(--good)}
-.light .jewel>svg:first-child stop:nth-child(1){stop-color:#193dbe}
-.light .jewel>svg:first-child stop:nth-child(2){stop-color:#3364fa}
-.light .jewel>svg:first-child stop:nth-child(3){stop-color:#517aff}
-.light .jewel>svg:first-child stop:nth-child(4){stop-color:#264acc}
-.light .jewel>svg:first-child radialGradient stop:last-child{stop-opacity:0}
 .release{box-shadow:0 0 16px #91b6ff45}
 .light .release{box-shadow:0 3px 14px #305be52e}
 .retry{margin:18px 0;min-width:152px}
 .state{line-height:1.4}
 .small .state{font-size:14px}
 .jewel.frozen>svg:first-child{filter:none;opacity:.65}
+.light .jewel #rim stop:nth-child(odd){stop-color:#19399f}
+.light .jewel #rim stop:nth-child(even){stop-color:#487aff}
+.light .jewel #aura stop:first-child{stop-opacity:.18}
+.jewel .arc,.jewel .track{stroke-linejoin:round}

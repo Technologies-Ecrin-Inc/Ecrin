@@ -36,6 +36,6 @@ Review [short French long balance](screens/home-short-fr-light-long.png), [hidde
 
 ### Ecrin cut
 
-The uninterrupted 11-unit rim and solid inner diamond share a 180-unit viewBox. Keep the negative space open at small sizes. No centre seam or looping light. A separate fine perimeter shows time.
+The uninterrupted 9-unit rim, 6-unit inset bevel and 66 × 78 sapphire centre share a 180-unit viewBox. Keep the negative space open at small sizes. Use the two oblique side cuts to leave the centre face uninterrupted. No centre seam or looping light. A separate fine perimeter shows time.
 
 Compare [Testnet](screens/home.png) and [Mainnet](screens/mainnet.png). The badge collapses when absent. The primary is white on navy and dark ink on light as in Backup. Checked 368 layouts across four viewports, English and French, light and dark, including hidden and four numeric presets for both Home variants and the resting Safe.

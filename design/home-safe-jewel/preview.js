@@ -38,15 +38,33 @@ const names={home:['Home','Accueil'],mainnet:['Home · Mainnet','Accueil · Rés
 const GFX={"eth": "<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#627EEA\"></circle><path d=\"M16 4.5v8.6l7.3 3.3z\" fill=\"#fff\" fill-opacity=\".6\"></path><path d=\"M16 4.5L8.7 16.4l7.3-3.3z\" fill=\"#fff\"></path><path d=\"M16 21.9v5.6l7.3-10.1z\" fill=\"#fff\" fill-opacity=\".6\"></path><path d=\"M16 27.5v-5.6l-7.3-4.5z\" fill=\"#fff\"></path><path d=\"M16 20.6l7.3-4.2-7.3-3.3z\" fill=\"#fff\" fill-opacity=\".2\"></path><path d=\"M8.7 16.4l7.3 4.2v-7.5z\" fill=\"#fff\" fill-opacity=\".6\"></path></svg>", "usdc": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#2775CA\"></circle><g fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\"><path stroke-width=\"1.7\" d=\"M12.6 7.4a9.4 9.4 0 0 0 0 17.2M19.4 7.4a9.4 9.4 0 0 1 0 17.2\"></path><path stroke-width=\"1.9\" d=\"M16 8.6v14.8M19.3 12.6c-.4-1.3-1.6-2.1-3.3-2.1-1.9 0-3.3 1-3.3 2.5 0 3.6 6.8 2 6.8 5.9 0 1.6-1.5 2.7-3.5 2.7-1.9 0-3.3-.9-3.7-2.4\"></path></g></svg>", "sol": "<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\"><defs><linearGradient id=\"ecrin-solg\" x1=\"30\" y1=\"300\" x2=\"370\" y2=\"10\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0\" stop-color=\"#9945FF\"></stop><stop offset=\".5\" stop-color=\"#5497D5\"></stop><stop offset=\"1\" stop-color=\"#19FB9B\"></stop></linearGradient></defs><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#000\"></circle><g transform=\"translate(7 8.9) scale(.04526 .04556)\"><path fill=\"url(#ecrin-solg)\" d=\"M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM64.6 3.8C67.1 1.4 70.4 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1z\"></path></g></svg>", "sui": "<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\"><g clip-path=\"url(#SUI__a)\"><path fill=\"#4BA2FF\" d=\"M24 0H0v24h24z\"></path><path fill=\"#fff\" d=\"M15.67 10.674a4.84 4.84 0 0 1 1.021 2.983 4.86 4.86 0 0 1-1.05 3.021l-.056.07-.014-.094a5 5 0 0 0-.047-.23c-.33-1.473-1.393-2.739-3.152-3.764-1.186-.687-1.868-1.515-2.047-2.457a3.6 3.6 0 0 1 .14-1.75c.135-.44.343-.854.617-1.223l.687-.857a.295.295 0 0 1 .461 0zm1.082-.856L12.17 4.082a.215.215 0 0 0-.263-.06.2.2 0 0 0-.075.06l-4.584 5.74-.014.014a6.3 6.3 0 0 0-1.35 3.915C5.883 17.201 8.62 20 12 20s6.117-2.8 6.117-6.249a6.3 6.3 0 0 0-1.35-3.915zm-8.408.837.41-.513.013.094.033.226c.268 1.426 1.214 2.612 2.8 3.53 1.379.804 2.178 1.726 2.409 2.738.094.423.113.837.07 1.2v.023l-.018.01c-.64.32-1.346.485-2.061.484-2.588 0-4.691-2.145-4.691-4.79a4.83 4.83 0 0 1 1.035-3.002\"></path></g><defs><clipPath id=\"SUI__a\"><path fill=\"#fff\" d=\"M0 0h24v24H0z\"></path></clipPath></defs></svg>", "btc": "<svg viewBox=\"0 0 64 64\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"32\" cy=\"32\" r=\"32\" fill=\"#F7931A\"></circle><path d=\"M46.11 27.441c.636-4.258-2.606-6.547-7.039-8.074l1.438-5.768-3.512-.875-1.4 5.616c-.922-.23-1.87-.447-2.812-.662l1.41-5.653-3.509-.875-1.439 5.766c-.764-.174-1.514-.346-2.242-.527l.004-.018-4.842-1.209-.934 3.75s2.605.597 2.55.634c1.422.355 1.68 1.296 1.636 2.042l-1.638 6.571c.098.025.225.061.365.117l-.37-.092-2.297 9.205c-.174.432-.615 1.08-1.609.834.035.051-2.552-.637-2.552-.637l-1.743 4.019 4.57 1.139c.85.213 1.683.436 2.502.646l-1.453 5.835 3.507.875 1.44-5.772c.957.26 1.887.5 2.797.726L27.504 50.8l3.511.875 1.453-5.823c5.987 1.133 10.49.676 12.384-4.739 1.527-4.36-.075-6.875-3.226-8.515 2.294-.531 4.022-2.04 4.483-5.157zM38.087 38.69c-1.086 4.36-8.426 2.004-10.807 1.412l1.928-7.729c2.38.594 10.011 1.77 8.88 6.317zm1.085-11.312c-.99 3.966-7.1 1.951-9.083 1.457l1.748-7.01c1.983.494 8.367 1.416 7.335 5.553z\" fill=\"#fff\"></path></svg>", "base": "<svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#1256fb\"/><path fill=\"white\" d=\"M6 15a10 10 0 1 1 0 2h12v-2z\"/></svg>"}
 const stone=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none" aria-hidden="true">
  <defs>
-  <linearGradient id="sapphire" x1=".18" y1="0" x2=".72" y2="1">
-   <stop stop-color="#f1fbff"/><stop offset=".34" stop-color="#a8ceff"/>
-   <stop offset=".73" stop-color="#6086ff"/><stop offset="1" stop-color="#a7bfff"/>
+  <linearGradient id="rim" x1=".12" y1="0" x2=".84" y2="1">
+   <stop stop-color="#7b99ef"/><stop offset=".23" stop-color="#f8ffff"/>
+   <stop offset=".46" stop-color="#a5c6ff"/><stop offset=".65" stop-color="#567be1"/>
+   <stop offset=".86" stop-color="#dcefff"/><stop offset="1" stop-color="#859aff"/>
   </linearGradient>
-  <radialGradient id="halo"><stop stop-color="#638fff" stop-opacity=".29"/><stop offset="1" stop-color="#638fff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="edge" x1=".9" y1="0" x2=".1" y2="1">
+   <stop stop-color="#ffffff"/><stop offset=".31" stop-color="#638bff"/>
+   <stop offset=".63" stop-color="#d8f0ff"/><stop offset="1" stop-color="#4561c9"/>
+  </linearGradient>
+  <linearGradient id="core" x1=".24" y1="0" x2=".68" y2="1">
+   <stop stop-color="#efffff"/><stop offset=".29" stop-color="#9dcaff"/>
+   <stop offset=".61" stop-color="#487aff"/><stop offset="1" stop-color="#233ed0"/>
+  </linearGradient>
+  <radialGradient id="aura">
+   <stop stop-color="#558bff" stop-opacity=".44"/><stop offset="1" stop-color="#356aff" stop-opacity="0"/>
+  </radialGradient>
  </defs>
- <circle cx="90" cy="90" r="89" fill="url(#halo)"/>
- <path d="M90 15 154 90 90 165 26 90Z" stroke="url(#sapphire)" stroke-width="11" stroke-linejoin="round"/>
- <path d="M90 57 119 90 90 123 61 90Z" fill="url(#sapphire)"/>
+ <circle cx="90" cy="90" r="90" fill="url(#aura)"/>
+ <g stroke-linejoin="round">
+  <path d="M90 15 154 90 90 165 26 90Z" stroke="url(#edge)" stroke-width="9"/>
+  <path d="M90 15 154 90 90 165 26 90Z" stroke="url(#rim)" stroke-width="6"/>
+  <path d="M90 51 123 90 90 129 57 90Z" fill="url(#core)" stroke="url(#edge)" stroke-width="1.5"/>
+ </g>
+ <path d="M90 52 72 80 90 128 58 90Z" fill="#e1ffff" opacity=".32"/>
+ <path d="M90 52 122 90 90 128 108 100Z" fill="#193bab" opacity=".32"/>
+ <path d="M58 90 90 52 72 80Z" fill="white" opacity=".25"/>
+ <path d="M90 52 108 100 122 90Z" fill="#bcdcff" opacity=".3"/>
 </svg>
 `
 let hidden=false,total=3059.93,step=true,tab=false,last,until,selAccount=1

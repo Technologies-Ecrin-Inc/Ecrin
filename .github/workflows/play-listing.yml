@@ -1,12 +1,13 @@
 name: play-listing
 # Google Play store listing pictures, through the Play Developer API (same service account as the releases).
 #   status : read only. The listing languages and how many phone screenshots / feature graphic each has.
+#   french : adds the fr-CA and fr-FR listings from store/listing-fr.md, with their pictures. English is left alone.
 #   upload : replaces the phone screenshots (store/screenshots/android/<en|fr>/*.png, in name order) and the feature
 #            graphic (store/graphics/play-feature-<en|fr>.png) for English and French, then commits the edit.
 on:
   workflow_dispatch:
     inputs:
-      mode: { description: "status or upload", type: choice, options: [status, upload], default: status }
+      mode: { description: "status, upload (pictures) or french (add the French listings: text and pictures)", type: choice, options: [status, upload, french], default: status }
 permissions: { contents: read }
 concurrency: play-listing
 jobs:
@@ -33,7 +34,18 @@ jobs:
               n = len(e.images().list(packageName=pkg, editId=eid, language=l, imageType="phoneScreenshots").execute().get("images", []))
               f = len(e.images().list(packageName=pkg, editId=eid, language=l, imageType="featureGraphic").execute().get("images", []))
               print(f"{l}: {n} phone screenshots, feature graphic {'yes' if f else 'no'}")
-          if os.environ["MODE"] != "upload":
+          en = e.listings().get(packageName=pkg, editId=eid, language="en-US").execute()
+          print("en-US mentions MoonPay:", "moonpay" in (en.get("fullDescription", "") + en.get("shortDescription", "")).lower())
+          if os.environ["MODE"] == "french":
+              import re
+              t = open("store/listing-fr.md", encoding="utf-8").read()
+              title = re.search(r"\| App name \| (.+?) \|", t).group(1); short = re.search(r"\| Short description \| (.+?) \|", t).group(1)
+              full = re.search(r"```\n(.+?)\n```", t, re.S).group(1)
+              assert len(title) <= 30 and len(short) <= 80 and len(full) <= 4000 and "moonpay" not in full.lower()
+              for l in ("fr-CA", "fr-FR"):
+                  e.listings().update(packageName=pkg, editId=eid, language=l, body={"language": l, "title": title, "shortDescription": short, "fullDescription": full}).execute()
+              langs = ["fr-CA", "fr-FR"]
+          elif os.environ["MODE"] != "upload":
               e.delete(packageName=pkg, editId=eid).execute(); raise SystemExit(0)
           for l in langs:
               k = "fr" if l.startswith("fr") else "en" if l.startswith("en") else None

@@ -486,17 +486,22 @@ export function suiEngine({ acct, dev = {}, N = SUI }) {
     /** Bridges (LI.FI) from Sui: LI.FI's transaction runs first on a copy of the chain. Only the coin you chose may
      *  leave this address, at most the amount you chose, plus a little SUI for the network fee. Anything else, and
      *  Ecrin refuses to sign. Returns the digest. */
-    async bridgeSend({ tx, fromToken, fromAmount }) {
+    async bridgeSend({ tx, fromToken, fromAmount }, dry = false) {
       const bytes = Uint8Array.from(atob(String(tx?.sui || "")), (c) => c.charCodeAt(0));
       if (!bytes.length) throw new Error("This bridge sent a Sui transaction Ecrin can't read. Ecrin refused it.");
-      const sim = await gql(`query($t:JSON!){simulateTransaction(transaction:$t){effects{status executionError{message} balanceChanges{nodes{owner{address} amount coinType{repr}}}}}}`, { t: { bcs: { value: b64(bytes) } } });
+      const shortSui = async (why) => { if (!/insufficient ?gas|gas ?balance ?too ?low|balance of gas object|insufficient ?coin ?balance|insufficientbalance/i.test(why)) return; const s = await balance(SUI_COIN).catch(() => null), have = s ? Number(s.total) / 1e9 : 0;
+        throw Object.assign(new Error("Not enough SUI for the network fee. Keep about 0.02 SUI in this Wallet."), { gas: { short: true, need: 0.02, have } }); };
+      const sim = await gql(`query($t:JSON!){simulateTransaction(transaction:$t){effects{status executionError{message} balanceChanges{nodes{owner{address} amount coinType{repr}}}}}}`, { t: { bcs: { value: b64(bytes) } } }).catch(async (x) => { await shortSui(String(x?.message || x)); throw x; });
       const e = sim.simulateTransaction?.effects;
       if (!e) throw new Error("Sui couldn't check this bridge. Try again in a moment.");
+      if (e.status !== "SUCCESS") await shortSui(String(e.executionError?.message || ""));
       if (e.status !== "SUCCESS") throw new Error(`This bridge would fail right now: ${e.executionError?.message || e.status}`);
       const refused = suiBridgeCheck(e.balanceChanges?.nodes || [], me, fromToken, fromAmount);
       if (refused) throw new Error(refused);
-      return execute(bytes);
+      return dry ? { short: false } : execute(bytes);
     },
+    /** Before you confirm: would this swap run short of SUI for its fee? The same simulation, nothing signed. null: couldn't tell. */
+    async bridgeCheck(d) { try { return await this.bridgeSend(d, true); } catch (e) { return e.gas || null; } },
     async listTokens() { return []; },
     async sendToken(t, to, raw) {
       if (!fullSuiAddr(to)) throw new Error(/^0x[0-9a-fA-F]{40}$/.test(String(to).trim()) ? "That's an Ethereum address, not a Sui one. Sui addresses have 64 characters after 0x." : "That isn't a Sui address.");

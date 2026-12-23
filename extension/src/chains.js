@@ -15,6 +15,8 @@ import { BTC, BTC_MAIN, btcEngine } from "./btc.js";
 import { XRP, XRP_MAIN, xrpEngine } from "./xrp.js";
 import { emitSent, viaProxy } from "./netmode.js";
 import { scanTokens } from "./tokenscan.js";
+/** "Not enough for the network fee": carries the numbers, so the form can show them instead of a failed swap. */
+const feeShort = (msg, need, have) => Object.assign(new Error(msg), { gas: { short: true, need, have } });
 
 // When a network's public server is busy or down, try the next one. Only connection problems (refused, timed out,
 // rate limited, 5xx) move on to a backup; an answer from the network, even an error, is final.
@@ -248,7 +250,7 @@ function solEngine({ web3, acct, N, dev }) {
      * you pay leaving than you typed, any other coin leaving, a token account handed to someone else or given a
      * spending permission, or more SOL than the swap plus fees. Returns the signed transaction (base64) if it passes.
      */
-    async swapSign(txB64, { inMint, inRaw, coPayer = false }) {
+    async swapSign(txB64, { inMint, inRaw, coPayer = false, dry = false }) {
       const SOL_MINT = "So11111111111111111111111111111111111111112", FEE_ROOM = 30_000_000n; // 0.03 SOL: network + priority fees and new token accounts
       const tx = web3.VersionedTransaction.deserialize(Uint8Array.from(atob(txB64), (c) => c.charCodeAt(0)));
       const keys = tx.message.staticAccountKeys;
@@ -270,7 +272,7 @@ function solEngine({ web3, acct, N, dev }) {
       const sim = await conn.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed", accounts: { encoding: "base64", addresses: [me.toBase58(), ...pre.map((x) => x.key)] } });
       if (sim.value.err) {
         const why = JSON.stringify(sim.value.err) + " " + (sim.value.logs || []).join(" ");
-        if (/InsufficientFundsForFee|InsufficientFundsForRent|insufficient lamports|AccountNotFound|no record of a prior credit/i.test(why)) throw new Error(`Not enough SOL for the network fee. Keep about 0.005 SOL in this Wallet (you have ${(Number(solPre) / 1e9).toFixed(4)} SOL).`);
+        if (/InsufficientFundsForFee|InsufficientFundsForRent|insufficient lamports|AccountNotFound|no record of a prior credit/i.test(why)) throw feeShort(`Not enough SOL for the network fee. Keep about 0.005 SOL in this Wallet (you have ${(Number(solPre) / 1e9).toFixed(4)} SOL).`, 0.005, Number(solPre) / 1e9);
         if (/insufficient funds/i.test(why)) throw new Error("Not enough of the coin you're sending. Lower the amount and try again.");
         if (/slippage|0x1771|exceeds desired slippage/i.test(why)) throw new Error("The price moved while you were reviewing. Try again.");
         throw new Error("This transaction would fail right now on Solana. Try again in a moment.");
@@ -287,12 +289,18 @@ function solEngine({ web3, acct, N, dev }) {
         const out = p0.amount - u64(d, 64);
         if (out > 0n && (p0.mint !== inMint || out > want)) throw new Error(p0.mint === inMint ? "This swap would take more than you typed. Ecrin refused it." : "This swap would take a coin you didn't choose. Ecrin refused it.");
       });
+      if (dry) return null;
       tx.sign([kp]);
       let s = ""; const b = tx.serialize(); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
       return btoa(s);
     },
     /** Bridges (LI.FI) from Solana: the same dry-run check as swaps (only the coin and amount you chose leave), then
      *  sends it. Returns the signature. */
+    /** Before you confirm: would this swap run short of SOL for its fee? The same dry run, nothing signed. null: couldn't tell. */
+    async bridgeCheck({ tx, fromToken, fromAmount }) {
+      try { await this.swapSign(tx.sol, { inMint: fromToken === "11111111111111111111111111111111" ? "So11111111111111111111111111111111111111112" : fromToken, inRaw: String(fromAmount), dry: true }); return { short: false }; }
+      catch (e) { return e.gas || null; }
+    },
     async bridgeSend({ tx, fromToken, fromAmount }) {
       const signed = await this.swapSign(tx.sol, { inMint: fromToken === "11111111111111111111111111111111" ? "So11111111111111111111111111111111111111112" : fromToken, inRaw: String(fromAmount) });
       const sig = await conn.sendRawTransaction(Uint8Array.from(atob(signed), (c) => c.charCodeAt(0)), { skipPreflight: false, maxRetries: 3 });
@@ -542,9 +550,25 @@ function evmEngine({ ethers, acct, N, dev }) {
      * an ETH bridge sends exactly the amount you chose, a USDC bridge sends no ETH and only approves that contract for
      * that amount (never "unlimited"). Returns the transaction hash once it's on the network.
      */
+    /** Before you confirm: does this address hold the most the fee could cost (approval included), on top of the amount?
+     *  `margin` leaves room for fees moving between this check and sending. null: couldn't tell. */
+    async bridgeCheck({ tx, approval, fromToken, fromAmount }, margin = 115n) {
+      const gas = BigInt(tx?.gasLimit || 0), value = BigInt(tx?.value || 0); if (!gas) return null;
+      const need1 = fromToken !== "0x0000000000000000000000000000000000000000" && approval;
+      const [fd, bal, l1, okd] = await Promise.all([provider.getFeeData(), provider.getBalance(wallet.address), l1Fee(Math.ceil(String(tx.data || "").length / 2) + 140),
+        need1 ? new ethers.Contract(fromToken, ["function allowance(address,address) view returns (uint256)"], provider).allowance(wallet.address, approval) : 0n]);
+      const max = fd.maxFeePerGas ?? fd.gasPrice ?? 0n; if (!max) return null;
+      const ap = need1 && okd < BigInt(fromAmount) ? (Number(E.chainId) === 42161 ? 150_000n : 70_000n) : 0n; // Arbitrum counts Ethereum's posting cost as gas
+      const need = ((gas + ap) * max * margin) / 100n + l1;
+      return { short: bal < value + need, need: Number(need) / 1e18, have: Number(bal) / 1e18 };
+    },
     async bridgeSend({ tx, approval, fromToken, fromAmount }) {
       const ZERO = "0x0000000000000000000000000000000000000000", want = BigInt(fromAmount), to = ethers.getAddress(tx.to), value = BigInt(tx.value || 0);
       let approved = false;
+      const f = (x) => Number(x).toLocaleString("en-US", { maximumSignificantDigits: 3 });
+      const shortErr = (c) => feeShort(`Not enough ${E.unit} on ${E.name} for the network fee: it can take up to ${f(c.need)} ${E.unit} on top of what you swap, and you have ${f(c.have)} ${E.unit}. ${value ? "Lower the amount, or tap Max: it keeps the fee aside." : `Add a little ${E.unit} to this Wallet first.`}`, c.need, c.have);
+      // Checked before the approval too: never pay for an approval the swap can't follow.
+      const c0 = await this.bridgeCheck({ tx, approval, fromToken, fromAmount }, 100n).catch(() => null); if (c0?.short) throw shortErr(c0);
       if (fromToken === ZERO) { if (value !== want) throw new Error("This bridge would send a different amount than you chose. Ecrin refused it."); }
       else {
         if (value !== 0n) throw new Error("This bridge asks for more coins on top of your token. Ecrin refused it.");
@@ -563,8 +587,7 @@ function evmEngine({ ethers, acct, N, dev }) {
       const gasLimit = tx.gasLimit ? BigInt(tx.gasLimit) : await provider.estimateGas({ from: wallet.address, to, data: tx.data, value }).catch(() => null);
       const fd = await provider.getFeeData(), maxFee = fd.maxFeePerGas ?? fd.gasPrice ?? 0n, bal = await provider.getBalance(wallet.address);
       if (gasLimit && maxFee && bal < value + gasLimit * maxFee) {
-        const f = (x) => Number(ethers.formatEther(x)).toLocaleString("en-US", { maximumSignificantDigits: 3 });
-        throw new Error(`Not enough ${E.unit} on ${E.name} for the network fee: it can take up to ${f(gasLimit * maxFee)} ${E.unit} on top of what you swap, and you have ${f(bal)} ${E.unit}. ${value ? "Lower the amount, or tap Max: it keeps the fee aside." : `Add a little ${E.unit} to this Wallet first.`}`);
+        throw shortErr({ need: Number(gasLimit * maxFee) / 1e18, have: Number(bal) / 1e18 });
       }
       let t;
       try { t = await wallet.sendTransaction({ to, data: tx.data, value, ...(gasLimit ? { gasLimit } : {}) }); }

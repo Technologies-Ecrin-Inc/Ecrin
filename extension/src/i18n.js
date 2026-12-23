@@ -1031,3 +1031,4 @@ FR_RE.unshift([/^Swapped and moved to (.+) in one step$/, "Échangé et envoyé 
   [/^(1 .+ ≈ .+) · about (\d+) seconds$/, "$1 · environ $2 s"], [/^(1 .+ ≈ .+) · about (\d+) min(?:utes?)?$/, "$1 · environ $2 min"],
   [/^It arrives at your own address on (.+)\. Ecrin checks the transaction before you sign: only the (.+) you chose can leave\.$/, "Ça arrive à votre propre adresse sur $1. Ecrin vérifie la transaction avant que vous signiez : seuls les $2 choisis peuvent partir."],
   [/^Ecrin checks the transaction before you sign: only the (.+) you chose can leave\.$/, "Ecrin vérifie la transaction avant que vous signiez : seuls les $1 choisis peuvent partir."]);
+Object.assign(FR, { "The network fee went up, so nothing was swapped.": "Les frais de réseau ont augmenté : rien n'a été échangé." });

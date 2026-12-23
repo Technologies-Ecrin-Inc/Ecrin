@@ -5183,7 +5183,7 @@ const actions = {
     actions["br-set"]({ dataset: { k: side, v: id } });
   },
   "br-set": (el) => { const P = S.panel, side = el.dataset.k === "from" ? "fa" : "ta", v = el.dataset.v; P.netPop = null; if (side === "fa") { if (v === P.ta) P.ta = P.fa; if (v !== P.fa) { P.amount = ""; P.pct = null; } } else if (v === P.fa) P.fa = P.ta; P[side] = v; P.pick = null; if (P.dir === "out") { P.refine = 0; P.amount = brFromWant(P); } renderPanel(); bridgeQuoteSoon(0); },
-  "br-pct": (el) => { const P = S.panel, m = brMax(P.fa), v = (m * Number(el.dataset.v)) / 100; P.pct = Number(el.dataset.v); P.dir = "in"; P.want = null; P.amount = v > 0 ? String(Math.floor(v * 1e6) / 1e6) : ""; if (P.fiat) brC2F(P); renderPanel(); bridgeQuoteSoon(0); },
+  "br-pct": (el) => { const P = S.panel, m = brMax(P.fa), v = (m * Number(el.dataset.v)) / 100; P.pct = Number(el.dataset.v); P.dir = "in"; P.want = null; P.amount = v > 0 ? String(Math.floor(v * 1e6) / 1e6) : ""; P.maxed = P.pct === 100 ? P.amount : null; if (P.fiat) brC2F(P); renderPanel(); bridgeQuoteSoon(0); },
   // type in your currency or in the coin; the coin amount stays what's swapped either way
   "br-fx": () => { const P = S.panel; if (!brFiatOk(P.fa)) return; P.fiat = !P.fiat; if (P.fiat) brC2F(P); else if (P.amount && !P.pct) P.amount = trimNum(Number(P.amount), Math.min(brDec(P.fa), 8)); P.kf = P.kf && "in"; renderPanel(); },
   // The coin picker, like MetaMask's: the networks are a filter; each row is one coin on one network, picked in one tap.
@@ -5198,7 +5198,7 @@ const actions = {
   "bx-netpop": (el) => { const P = S.panel; if (!P) return; P.netPop = P.netPop === el.dataset.k ? null : el.dataset.k; renderPanel(); },
   "bx-nets-more": (el) => { const P = S.panel; P.netsOpen = { ...(P.netsOpen || {}), [el.dataset.k]: true }; renderPanel(); },
   "br-flip": () => { const P = S.panel; [P.fa, P.ta] = [P.ta, P.fa]; P.amount = ""; P.famt = ""; P.pct = null; P.quote = null; P.dir = "in"; P.want = null; renderPanel(); },
-  "br-review": () => { const P = S.panel; if (!P.quote || P.quote.key !== brKey(P)) return; P.step = "review"; P.anim = true; renderPanel(); },
+  "br-review": () => { const P = S.panel; if (!P.quote || P.quote.key !== brKey(P) || brGasShort(P.fa, P.amount)) return; P.step = "review"; P.anim = true; renderPanel(); },
   "br-back": () => { S.panel.step = "form"; renderPanel(); },
   "br-go": () => bridgeNow(),
   "br-again": () => { const P = S.panel; Object.assign(P, { step: "form", err: null, sig: null, mo: null, seal: false, sealDone: false, got: null, link: null, late: false, partial: false, refunded: false, quote: null }); renderPanel(); bridgeQuoteSoon(0); },
@@ -6443,7 +6443,7 @@ function swapQuoteSoon(ms = 400) {
   P.quoting = true; patchPanel();
   S.swapT = setTimeout(async () => {
     try {
-      const r = await fetch(`${SWAP.api}?` + new URLSearchParams({ inputMint: P.from.mint, outputMint: P.to.mint, amount: String(raw) }), { cache: "no-store" });
+      const r = await fetch(`${SWAP.api}?` + new URLSearchParams({ inputMint: P.from.mint, outputMint: P.to.mint, amount: String(raw), taker: swapEng().address }), { cache: "no-store" }); // with your address, Jupiter also says whether you can pay for it
       const d = await r.json().catch(() => ({}));
       if (P.qSeq !== mine || S.panel !== P) return;
       if (!r.ok || !d.outAmount) throw new Error((typeof d.error === "string" ? d.error : d.error?.message) || d.errorMessage || "No price for this pair right now");
@@ -6502,7 +6502,8 @@ function swapView() {
   const nf = (v, d) => v.toLocaleString(numLoc(), { maximumFractionDigits: d });
   const bal = (c) => nf(fromRaw(c.raw, c.dec), c.dec > 4 ? 4 : c.dec);
   const chip = (side, c) => `<button class="sx-coin sx-pickb" data-act="swap-pick" data-v="${side}">${swapIc(c)}<b>${esc(c.sym)}</b><small>${esc(c.name)}</small>${I.chev}</button>`;
-  const btn = !SWAP.live ? "Coming soon" : !raw ? "Enter an amount" : over ? `Not enough ${esc(P.from.sym)}` : P.quoting || !q ? (P.qErr ? "No price right now" : "Getting the best price…") : `Review swap`;
+  const short = !!q && !q.transaction && Number(q.errorCode) === 2; // Jupiter: you can't pay its network fee
+  const btn = !SWAP.live ? "Coming soon" : !raw ? "Enter an amount" : over ? `Not enough ${esc(P.from.sym)}` : P.quoting || !q ? (P.qErr ? "No price right now" : "Getting the best price…") : short ? "Not enough SOL for the network fee" : `Review swap`;
   if (P.step === "review" || P.step === "sending") return `${phead("Review swap")}
     <div class="sx sx-rv">
       <div class="tk-info"><div><span>You pay</span><b>${nf(inAmt, 6)} ${esc(P.from.sym)}${inUsd ? ` · ${money(inUsd)}` : ""}</b></div>
@@ -6534,7 +6535,7 @@ function swapView() {
     <div class="sx-kv"><div><span>Ecrin fee</span><b>${feePct(SWAP.feeBps / 1e4)}</b></div><div><span>Network fee</span><b>&lt; 0.001 SOL</b></div><div><span>Price impact</span><b class="${loss >= 10 ? "bad" : ""}">${loss == null ? "—" : loss < 0.1 ? "< 0.1%" : loss.toFixed(2) + "%"}</b></div><div><span>Slippage</span><b>Automatic · Jupiter</b></div></div>
     ${loss >= 4 ? `<div class="sx-warn${loss >= 10 ? " hi" : ""}">${I.warn}<span>${loss >= 10 ? `<b>You'd lose about ${loss.toFixed(0)}%.</b> This coin has very little trading at this size. Try a smaller amount.` : `<b>About ${loss.toFixed(1)}% goes to price impact and fees.</b> A smaller amount usually gets a better rate.`}</span></div>` : ""}
     <div class="sx-note">${I.lock}<span>Swaps use your Wallet on Solana mainnet. Money in your Safe never moves without its delay.</span></div>
-    ${(P.flipped = false, "")}<button class="sx-go" data-act="swap-review" ${SWAP.live && raw && !over && q ? "" : "disabled"}>${btn}</button>
+    ${(P.flipped = false, "")}<button class="sx-go" data-act="swap-review" ${SWAP.live && raw && !over && q && !short ? "" : "disabled"}>${btn}</button>
   </div>`;
 }
 /** Picking a coin: what you hold on mainnet first, then search any Solana token by name. */
@@ -7078,13 +7079,16 @@ const brFee = (id) => {
   const k = brK(id), P = S.panel, q = P?.p === "bridge" && P.quote && brK(P.fa) === k ? P.quote : null, px = brPx(`${k}:native`);
   // Ethereum-style networks want the most the fee could cost set aside (about twice the usual), not the usual fee.
   const fromQuote = q && q.gasUSD > 0 && px ? (q.gasUSD / px) * (NETS[k].fam === "evm" ? 2.6 : 1.3) : 0;
-  return Math.max(fromQuote, fromQuote ? 0 : BR_GAS[k] ?? 0.0002);
+  const seen = P?.p === "bridge" && P.feeSeen?.k === k ? P.feeSeen.need : 0; // what the real check asked for, once it has run
+  return seen || Math.max(fromQuote, fromQuote && k !== "tronm" ? 0 : BR_GAS[k] ?? 0.0002);
 };
 /** The most you can pay: all of a token; for the network's own coin, all but the fee. */
 const brMax = (id) => Math.max(0, brHeld(id) - (brC(id) === "native" ? brFee(id) : 0));
 /** Is the network's own coin short for the fee? (Paying with it: the amount plus the fee. Paying a token: the fee alone.) */
 const brGasShort = (id, amt = 0) => {
-  const k = brK(id); if (!worth().items.some((i) => i.k === k)) return null; // balances on that network not loaded yet
+  const k = brK(id), P = S.panel, c = P?.p === "bridge" && P.fa === id && P.quote?.key === brKey(P) ? P.quote.chk : null;
+  if (c) return c.short ? { need: c.need, have: c.have, unit: NETS[k].unit, net: NETS[k].name, native: brC(id) === "native" } : null; // the real check, on the real transaction
+  if (!worth().items.some((i) => i.k === k)) return null; // balances on that network not loaded yet
   const have = brHeld(`${k}:native`), need = brFee(id), spend = brC(id) === "native" ? Number(amt) || 0 : 0;
   return have < spend + need ? { need, have, unit: NETS[k].unit, net: NETS[k].name, native: brC(id) === "native" } : null;
 };
@@ -7125,13 +7129,19 @@ function bridgeQuoteSoon(ms = 450, quiet = false) {
         d = await r.json().catch(() => ({})); if (!r.ok || !d.toAmount) { const er = new Error(d.code === "BALANCE" || GAS_RE.test(d.error || "") ? gasText(brK(P.fa)) : d.error || "No route right now. Try another amount or coin."); er.gas = d.code === "BALANCE" || GAS_RE.test(d.error || ""); throw er; }
       }
       if (P.qSeq !== mine || S.panel !== P || brKey(P) !== key) return;
-      P.quote = { ...d, key, at: Date.now(), inAmt: Number(P.amount) };
       // You typed what you want to get: nudge what you pay until the quote gives at least that (twice at most).
       const want = Number(P.want), got = fromRaw(d.toAmount, brDec(P.ta));
       if (!quiet && P.dir === "out" && want > 0 && got > 0 && (P.refine || 0) < 2 && (got < want * 0.9995 || got > want * 1.01)) {
         P.refine = (P.refine || 0) + 1; const amt2 = brUp(Number(P.amount) * (want / got) * (got < want ? 1.0008 : 1), P.fa);
-        if (amt2 && amt2 !== P.amount) { P.amount = amt2; P.quoting = false; return bridgeQuoteSoon(0); }
+        if (amt2 && amt2 !== P.amount) { P.quote = { ...d, key, at: Date.now(), inAmt: Number(P.amount) }; P.amount = amt2; P.quoting = false; return bridgeQuoteSoon(0); }
       }
+      // The same fee check the swap makes when it's sent, before "Review swap" can be tapped.
+      const chk = await brCheck(P.fa, d);
+      if (P.qSeq !== mine || S.panel !== P || brKey(P) !== key) return;
+      if (chk?.need) P.feeSeen = { k: brK(P.fa), need: chk.need * 1.03 };
+      P.quote = { ...d, key, at: Date.now(), inAmt: Number(P.amount), chk };
+      // Max of the network's own coin, and the real fee is a little higher than guessed: keep that much aside and ask again, once.
+      if (!quiet && chk?.short && P.maxed === P.amount && brC(P.fa) === "native") { P.maxed = null; const m = Math.min(chk.have, brHeld(P.fa)) - P.feeSeen.need; if (m > 0) { P.amount = trimNum(m, Math.min(brDec(P.fa), 9)); if (P.fiat) brC2F(P); P.quoting = false; return bridgeQuoteSoon(0); } }
     } catch (e) { if (P.qSeq === mine && !quiet) { P.qErr = e.message || "No route right now"; P.qGas = !!e.gas; P.quote = null; } }
     if (P.qSeq === mine && S.panel === P) {
       P.quoting = false; if (P.step !== "sending" && P.step !== "done") renderPanel();
@@ -7139,6 +7149,14 @@ function bridgeQuoteSoon(ms = 450, quiet = false) {
       S.brRe = setTimeout(() => { if (S.panel === P && (P.step === "form" || P.step === "review") && !P.pick && !document.hidden) bridgeQuoteSoon(0, true); }, 25000);
     }
   }, ms);
+}
+/** Would sending this swap run short of the network's own coin? Asks the chain, signs nothing. null when it can't tell. */
+async function brCheck(fa, d) {
+  if (globalThis.ECRIN_DEMO || !d?.tx) return globalThis.__brChk || null;
+  try {
+    const { dev } = await local.get("dev"), e = engine({ web3, ethers, acct: ACCT, net: brK(fa), dev: dev || {} }); if (!e.bridgeCheck) return null;
+    return await Promise.race([e.bridgeCheck({ tx: d.tx, approval: d.approval, fromToken: d.fromToken, fromAmount: d.fromAmount }), new Promise((r) => setTimeout(() => r(null), 6000))]);
+  } catch (err) { console.warn("fee check", err); return null; }
 }
 const brSecs = (s) => (!s ? "" : s < 90 ? `about ${Math.max(5, Math.round(s / 5) * 5)} seconds` : `about ${Math.round(s / 60)} minutes`);
 function bridgeView() {
@@ -7194,7 +7212,7 @@ function bridgeView() {
       </div>
       <p class="br-note">${I.shield}<span>${cross ? `It arrives at your own address on ${esc(NETS[to].name)}. ` : ""}Ecrin checks the transaction before you sign: only the ${esc(P.amount)} ${sym} you chose can leave.</span></p>
     </div>
-    <div class="pfoot">${hold(`Hold to ${cross ? "swap across" : "swap"}`)}<button class="sr-only" data-act="br-go">Confirm swap</button></div>`;
+    <div class="pfoot">${brGasShort(fa, P.amount) ? `<button class="btn primary xl" disabled>Not enough ${esc(NETS[from].unit)} for the network fee</button>` : `${hold(`Hold to ${cross ? "swap across" : "swap"}`)}<button class="sr-only" data-act="br-go">Confirm swap</button>`}</div>`;
 
   // ---- the form: number first. The amount big in the middle, each coin as one button (its network as a badge on the
   // logo and under the name), and on phones the keypad always open under it.
@@ -7490,6 +7508,7 @@ async function followTok(id) {
 }
 async function bridgeNow() {
   const P = S.panel; if (!P?.quote || P.p !== "bridge" || P.step === "sending") return;
+  if (brGasShort(P.fa, P.amount)) { P.step = "form"; return renderPanel(); }
   if (S.upd?.must) return toast("A security update is required before you can swap. Update Ecrin Wallet first.", "err");
   const fa = P.fa, ta = P.ta, from = brK(fa), to = brK(ta), cross = from !== to, coinK = brC(fa), unit = brSym(fa), tunit = brSym(ta), amount = P.amount, raw = toRaw(amount, brDec(fa));
   const usd = brPx(fa) ? Number(amount) * brPx(fa) : null, outN = fromRaw(P.quote.toAmount, brDec(ta));
@@ -7507,7 +7526,7 @@ async function bridgeNow() {
     else {
       // A fresh quote for the transaction itself (prices move), with the same checks.
       const r = await fetch(`${BRIDGE.api}/quote?` + new URLSearchParams({ from, to, fromCoin: coinK, toCoin: brC(ta), amount: String(raw), fromAddress: brAddr(from), toAddress: brAddr(to) }), { cache: "no-store" });
-      d = await r.json().catch(() => ({})); if (!r.ok || !d.tx) throw new Error(d.code === "BALANCE" || GAS_RE.test(d.error || "") ? gasText(from) : d.error || "LI.FI couldn't build this swap. Try again.");
+      d = await r.json().catch(() => ({})); if (!r.ok || !d.tx) { const g = d.code === "BALANCE" || GAS_RE.test(d.error || ""); throw Object.assign(new Error(g ? gasText(from) : d.error || "LI.FI couldn't build this swap. Try again."), g ? { gas: { short: true, need: brFee(fa), have: brHeld(`${from}:native`) } } : {}); }
       if (BigInt(d.fromAmount) !== raw) throw new Error("The swap quote changed the amount. Ecrin refused it.");
       if (d.toAmountMin && P.quote.toAmount && BigInt(d.toAmountMin) < (BigInt(P.quote.toAmount) * 97n) / 100n) throw new Error("The price moved more than 3% since your review. Check the new price and try again.");
       sig = await e.bridgeSend({ tx: d.tx, approval: d.approval, fromToken: d.fromToken, fromAmount: d.fromAmount });
@@ -7539,6 +7558,8 @@ async function bridgeNow() {
   } catch (err) {
     // Once anything reached the network, never say "nothing was swapped" and never offer the same swap again.
     console.warn(err); txEvents.sent = null; P.mo = null; const maybe = gone || !!P.sig;
+    // Fees jumped since the check: back to the form, which says what's missing. Nothing was swapped.
+    if (!maybe && err.gas && P.quote) { P.step = "form"; P.quote = { ...P.quote, key: brKey(P), chk: err.gas }; P.feeSeen = { k: from, need: err.gas.need * 1.15 }; if (here()) { renderPanel(); return toast("The network fee went up, so nothing was swapped.", "warn"); } txPill(null); return toast(err.message, "err"); }
     P.step = maybe ? "unknown" : "declined"; P.err = errText(err, brK(P.fa));
     if (here()) renderPanel(); else { txPill(null); toast(maybe ? "Checking status: this swap may still go through. Don't make it again." : P.err, maybe ? "warn" : "err"); }
     if (maybe) refresh().then(() => { loadActivity(); loadAll(); });

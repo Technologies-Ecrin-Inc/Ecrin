@@ -43,7 +43,8 @@ Object.assign(paths,{
  face:'M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3m0 8v3q0 2-2 2h-3m-8 0H5q-2 0-2-2v-3M8 9v1m8-1v1M9 15q3 3 6 0',
 })
 const names={
- settings:['Settings','Réglages'],saved:['Settings · Checked','Réglages · Vérifiés'],backup:['Recovery phrase','Phrase de récupération'],checked:['Backup checked','Sauvegarde vérifiée'],first:['First backup','Première sauvegarde'],password:['Password','Mot de passe'],wrong:['Wrong password','Mot de passe incorrect'],words:['12 words','12 mots'],written:['Written down','Copie sur papier'],check:['Check paper copy','Vérifier la copie'],mistake:['Wrong word','Mot incorrect'],correct:['Right word','Mot correct'],done:['Backup confirmed','Sauvegarde confirmée'],keypass:['Private key','Clé privée'],keywrong:['Private key · Error','Clé privée · Erreur'],key:['View private key','Voir la clé privée'],copied:['Key copied','Clé copiée'],security:['Security','Sécurité'],accounts:['Accounts & apps','Comptes et applis'],prefs:['Preferences','Préférences'],support:['Help & about','Aide et informations'],remove:['Remove wallet','Retirer le wallet']
+ settings:['Settings','Réglages'],saved:['Settings · Checked','Réglages · Vérifiés'],backup:['Recovery phrase','Phrase de récupération'],checked:['Backup checked','Sauvegarde vérifiée'],first:['First backup','Première sauvegarde'],password:['Password','Mot de passe'],wrong:['Wrong password','Mot de passe incorrect'],words:['12 words','12 mots'],written:['Written down','Copie sur papier'],check:['Check paper copy','Vérifier la copie'],mistake:['Wrong word','Mot incorrect'],correct:['Right word','Mot correct'],done:['Backup confirmed','Sauvegarde confirmée'],keypass:['Private key','Clé privée'],keywrong:['Private key · Error','Clé privée · Erreur'],key:['View private key','Voir la clé privée'],copied:['Key copied','Clé copiée'],security:['Security','Sécurité'],accounts:['Accounts & apps','Comptes et applis'],prefs:['Preferences','Préférences'],support:['Help & about','Aide et informations'],remove:['Remove wallet','Retirer le wallet'],
+ typedCheck:['Type a word','Saisir un mot'],typedWrong:['Typed · Incorrect','Saisie · Erreur'],typedRight:['Typed · Correct','Saisie · Correct'],second:['Two correct','Deux mots corrects'],
 }
 const menu={
 security:[
@@ -76,13 +77,21 @@ const demoKey='DEMO_ONLY_NOT_A_KEY__XR7V-ZP24-MOCK-ALPHA_58KV-T9WR_0Q2J-B93Z_ECR
 const targets=[2,6,10]
 let checked=false,keyboard=false,typed=false,fail=false,wrote=false,step=0,choice=-1,first=false,copied=false,copyTimer,unlocked=''
 const crest=(i,cls='')=>'<div class="crest '+cls+'">'+ico(i,34)+'</div>'
-const intro=(icon,h,p,cls='')=>'<div class="intro center">'+(icon?crest(icon,cls):'')+'<h2>'+h+'</h2><p>'+p+'</p></div>'
+const intro=(icon,h,p,cls='')=>'<div class="intro center">'+(icon==='gem'?mark(checked&&!gate()?3:0):icon?crest(icon,cls):'')+'<h2>'+h+'</h2><p>'+p+'</p></div>'
 const warn=s=>'<div class="warning">'+ico('alert',18)+'<span>'+s+'</span></div>'
 const summary=rows=>'<div class="group summary">'+rows.map(([a,b])=>'<div class="pair"><p>'+a+'</p><b>'+b+'</b></div>').join('')+'</div>'
 const hint=()=>checked?T('Paper copy checked','Copie papier vérifiée'):T('Paper copy not checked','Copie papier non vérifiée')
+const toggles={bio:true,sounds:true,haptics:true,nft:false,small:false,crash:false,notifications:true,alerts:false,early:false}
+function optionRow([id,en,f,ic]){
+ const label=T(en,f)
+ if(Object.hasOwn(toggles,id))return btn(id,(ic?ico(ic,19):'')+'<span class="grow">'+label+'</span><i class="toggle"></i>','item','role="switch" aria-checked="'+toggles[id]+'"')
+ const value={backup:hint(),auto:'15 min',switch:T('Account 1','Compte 1'),currency:'USD',numbers:T('1,234.56','1 234,56'),language:T('English','Français'),theme:light?T('Light','Clair'):T('Dark','Sombre'),sort:T('Value','Valeur'),net:T('All networks','Tous les réseaux'),wc:'0',sites:'0',contacts:'2',perms:'0',audits:T('Not audited','Non audité'),safety:'24 h',report:T('December','Décembre')}
+ if(id==='backup')return row(id,label,ic,hint())
+ return row(id,label,ic,'',(value[id]?'<small class="value">'+value[id]+'</small>':'')+ico('next',16))
+}
 function settings(){
  const card=checked?'':btn('backup','<i></i><span class="grow">'+T('Recovery phrase','Phrase de récupération')+'<small>'+hint()+'</small></span>'+ico('next',18),'attn')
- const r=([id,en,f,ic])=>row(id,T(en,f),ic,({backup:hint(),auto:'15 min',switch:T('Account 1','Compte 1'),currency:'USD',sort:T('Value','Valeur'),wc:'WalletConnect'})[id])
+ const r=optionRow
  if(menu[k]){
   const collection=menu[k]
   const groups=k==='prefs'?[collection.slice(0,4),collection.slice(4,8),collection.slice(8,11),collection.slice(11)]:k==='accounts'?[collection.slice(0,3),collection.slice(3,6),collection.slice(6)]:k==='security'?[collection.slice(0,5),collection.slice(5)]:[collection.slice(0,3),collection.slice(3)]
@@ -93,27 +102,41 @@ function settings(){
 const keyState=()=>['keypass','keywrong','key','copied'].includes(k)
 const gate=()=>['password','wrong','keypass','keywrong'].includes(k)
 const onPaper=()=>['words','written'].includes(k)
-const quiz=()=>['check','mistake','correct'].includes(k)
+const later=(i=k)=>['typedCheck','typedWrong','typedRight'].includes(i)
+const quiz=()=>later()||['check','mistake','correct','second'].includes(k)
+let entry=''
+function mark(n){
+ const path='d="M90 15 154 90 90 165 26 90Z" pathLength="3" fill="none" stroke="currentColor" stroke-width="10" stroke-linejoin="round"'
+ return '<svg viewBox="0 0 180 180" class="mark" aria-hidden="true"><path '+path+' opacity=".22"/><path '+path+' class="ink" stroke-dasharray="3" stroke-dashoffset="'+(3-n)+'"/><path d="M90 57 119 90 90 123 61 90Z" fill="currentColor"/></svg>'
+}
+function draw(n){
+ if(!reduce())$('.ink').animate([{strokeDashoffset:String(4-n)},{strokeDashoffset:String(3-n)}],{duration:360,easing:'cubic-bezier(.2,.75,.2,1)'})
+}
 const demo=()=>T('Preview only · Tap the field to use the sample password. Never enter a real one.','Aperçu · Touchez le champ pour utiliser le mot de passe fictif. Ne saisissez rien de réel.')
 function gatePage(){
- const purpose=keyState()?T('View your private key','Voir votre clé privée'):target==='check'?T('Check your paper copy','Vérifier la copie papier'):T('View your 12 words','Voir vos 12 mots')
+ const purpose=keyState()?T('View your private key','Voir votre clé privée'):(later(target)||['check','correct','mistake','second'].includes(target))?T('Check your paper copy','Vérifier la copie papier'):T('View your 12 words','Voir vos 12 mots')
  const sub=T('Enter your password for Account 1.','Entrez le mot de passe du compte 1.')
- return '<div class="gate">'+intro(keyState()?'key':'lock',purpose,sub)+btn('type',ico('lock',18)+(typed?'••••••••••':title('password')),'field '+(typed?'full ':'')+(fail?'error':''),'aria-label="'+title('password')+'"')+'<div class="feedback bad" role="status">'+(fail?T('Incorrect password. Try again.','Mot de passe incorrect. Réessayez.'):'')+'</div></div>'
+ return '<div class="gate">'+intro(keyState()?'key':'gem',purpose,sub)+btn('type',ico('lock',18)+(typed?'••••••••••':title('password')),'field '+(typed?'full ':'')+(fail?'error':''),'aria-label="'+title('password')+'"')+'<div class="feedback bad" role="status">'+(fail?T('Incorrect password. Try again.','Mot de passe incorrect. Réessayez.'):'')+'</div></div>'
 }
 function keys(){
- return '<div class="keybed" aria-hidden="true">'+['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].map(s=>'<div class="row">'+[...s].map(l=>'<span>'+l+'</span>').join('')+'</div>').join('')+'<div class="row"><span>123</span><span class="space">'+T('space','espace')+'</span><span class="return">'+T('return','retour')+'</span></div></div>'
+ return '<div class="keybed" aria-hidden="true">'+(fr?['AZERTYUIOP','QSDFGHJKLM','WXCVBN']:['QWERTYUIOP','ASDFGHJKL','ZXCVBNM']).map(s=>'<div class="row">'+[...s].map(l=>'<span>'+l+'</span>').join('')+'</div>').join('')+'<div class="row"><span>123</span><span class="space">'+T('space','espace')+'</span><span class="return">'+T('return','retour')+'</span></div></div>'
 }
 const copyButton=(key)=>btn('copy',ico(copied?'check':'copy',17)+(copied?T('Copied','Copié'):key?T('Copy private key','Copier la clé privée'):T('Copy the words','Copier les mots')),'copy '+(copied?'done':''),'aria-live="polite"')
 function paper(){
  return '<p>'+T('Write these words on paper in numbered order.','Notez ces mots sur papier dans l’ordre indiqué.')+'</p><ol class="paper">'+samples.map((s,j)=>'<li><small>'+String(j+1).padStart(2,'0')+'</small>'+s+'</li>').join('')+'</ol>'+warn(T('Keep your words private. Ecrin will never ask for them.','Gardez vos mots secrets. Ecrin ne vous les demandera jamais.'))+copyButton(false)
 }
 function secret(){
- return '<div class="keypage">'+intro('key','Ethereum',T('For Account 1 only','Pour le compte 1 uniquement'))+'<div class="group keybox"><span class="label">'+T('Sample key','Clé fictive')+'</span><code class="code">'+demoKey.match(/.{1,23}/g).map(s=>'<span>'+s+'</span>').join('')+'</code>'+copyButton(true)+'</div>'+warn(T('Anyone with this key can use this account. Never share it.','Toute personne ayant cette clé peut utiliser ce compte. Ne la partagez jamais.'))+'</div>'
+ return '<div class="keypage">'+intro('key','Ethereum',T('For Account 1 only','Pour le compte 1 uniquement'))+'<div class="group keybox"><span class="label">'+T('Sample key','Clé fictive')+'</span><code class="code">'+demoKey.match(/.{1,23}/g).map(s=>'<span>'+s+'</span>').join('')+'</code>'+copyButton(true)+'</div>'+warn(T('Anyone with this key can use this account. Never paste it on a website.','Toute personne ayant cette clé peut utiliser ce compte. Ne la collez jamais sur un site web.'))+'</div>'
 }
 function check(){
  const ix=targets[step],correct=choice===ix
- const options=[[4,2,11],[6,9,1],[5,8,10]][step]
- return '<div class="stepbar">'+targets.map((v,i)=>'<i class="'+(i<step?'complete':i===step?'selected':'')+'"></i>').join('')+'</div>'+intro('',T('Word ','Mot ')+(ix+1),T('Which word is in this position on your paper?','Quel mot est à cette place sur votre feuille ?'))+'<div class="stack">'+options.map(j=>btn('choose'+j,samples[j]+(choice===j?ico(correct?'check':'x'):'<i class="optionmark"></i>'),'choice '+(choice===j?correct?'right':'wrong':''),correct?'disabled':'')).join('')+'</div><div role="status" class="feedback '+(correct?'green':'bad')+'">'+(choice===-1?'':correct?T('Correct.','Correct.'):T('Check your paper and try again.','Relisez votre feuille et réessayez.'))+'</div>'
+ const options=[[4,2,11,8,1,7],[3,9,1,6,8,0],[5,8,3,7,10,1]][step]
+ const progress=Math.min(2,step+Number(correct))
+ const introText=later()?T('Type this word from your paper copy.','Saisissez ce mot de votre copie papier.'):T('Which word is in this position on your paper?','Quel mot est à cette place sur votre feuille ?')
+ const label=T('Word ','Mot ')+(ix+1)
+ const field='<input id="answer" class="field '+(choice===-2?'error':'')+'" aria-label="'+label+'" aria-describedby="result" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="12" '+(correct?'readonly':'')+'>'
+ const grid='<div class="choices">'+options.map(j=>btn('choose'+j,samples[j]+(choice===j?ico(correct?'check':'x'):'<i class="optionmark"></i>'),'choice '+(choice===j?correct?'right':'wrong':''),correct?'disabled':'')).join('')+'</div>'
+ return '<div class="challenge"><div class="intro center">'+mark(progress)+'<small>'+T('Check ','Étape ')+(step+1)+T(' of 3',' sur 3')+'</small><h2>'+label+'</h2><p>'+introText+'</p></div>'+(later()?field:grid)+'<div id="result" role="status" class="feedback '+(correct?'green':'bad')+'">'+(choice===-1?'':correct?T('Correct.','Correct.'):T('Check your paper and try again.','Relisez votre feuille et réessayez.'))+'</div></div>'
 }
 let target='',openedFrom='backup'
 function body(){
@@ -123,14 +146,15 @@ function body(){
  if((k==='key'||k==='copied')&&unlocked==='key')return secret()
  if(quiz()&&unlocked==='phrase')return check()
  if(k==='remove')return intro('alert',T('Remove this wallet?','Retirer ce wallet ?'),T('This removes access on this device. Make sure you have a checked paper copy before continuing.','Vous perdrez l’accès sur cet appareil. Vérifiez votre copie papier avant de continuer.'))+summary([[T('Account','Compte'),T('Account 1','Compte 1')],[T('Backup','Sauvegarde'),checked?T('Checked','Vérifiée'):T('Not checked','Non vérifiée')]])
- if(k==='done')return intro('shield',T('Backup confirmed','Sauvegarde confirmée'),T('Your paper copy matches. Keep it somewhere private, away from this phone.','Votre copie papier est exacte. Gardez-la en lieu sûr, loin de ce téléphone.'),'good')+summary([[T('Backup','Sauvegarde'),'<span class="green">'+T('Checked','Vérifiée')+'</span>'],[T('Method','Méthode'),T('Paper copy','Copie papier')]])
- return intro(checked?'shield':'pages',first?T('Make a paper backup','Préparez une copie papier'):hint(),checked?T('Keep your paper copy somewhere private. You can check it again whenever you need to.','Gardez votre copie papier en lieu sûr. Vous pouvez la vérifier à nouveau à tout moment.'):T('Your 12 words let you restore this wallet on another device. Have paper and a pen ready.','Vos 12 mots permettent de retrouver ce wallet sur un autre appareil. Préparez du papier et un stylo.'),checked?'good':'')+
+ if(k==='done')return intro('gem',T('Backup confirmed','Sauvegarde confirmée'),T('Your paper copy matches. Keep it somewhere private, away from this phone.','Votre copie papier est exacte. Gardez-la en lieu sûr, loin de ce téléphone.'),'good')+summary([[T('Backup','Sauvegarde'),'<span class="green">'+T('Checked','Vérifiée')+'</span>'],[T('Method','Méthode'),T('Paper copy','Copie papier')]])
+ return intro('gem',first?T('Make a paper backup','Préparez une copie papier'):hint(),checked?T('Keep your paper copy somewhere private. You can check it again whenever you need to.','Gardez votre copie papier en lieu sûr. Vous pouvez la vérifier à nouveau à tout moment.'):T('Your 12 words let you restore this wallet on another device. Have paper and a pen ready.','Vos 12 mots permettent de retrouver ce wallet sur un autre appareil. Préparez du papier et un stylo.'),checked?'good':'')+
  summary([[T('Account','Compte'),T('Account 1','Compte 1')],[T('Recovery phrase','Phrase de récupération'),T('12 words','12 mots')]])+
  (!first?'<div class="section">'+row(checked?'reveal':'verify',checked?T('View my 12 words','Voir mes 12 mots'):T('I already have a paper copy','J’ai déjà une copie papier'),checked?'pages':'check')+'</div>':'')
 }
 function footer(){
  if(gate())return btn('unlock',T('Continue','Continuer'),'pill primary',typed&&!fail?'':'disabled')
  if(onPaper())return btn('wrote','<span class="square '+(wrote?'checked':'')+'">'+(wrote?ico('check',16):'')+'</span>'+T('I wrote it down','J’ai noté les 12 mots'),'checkline','aria-pressed="'+wrote+'"')+btn('verify',T('Check my paper copy','Vérifier ma copie papier'),'pill primary',wrote?'':'disabled')
+ if(later()&&choice!==targets[step])return btn('submit',T('Check word','Vérifier le mot'),'pill primary',entry?'':'disabled')
  if(quiz())return btn('continue',step===2?T('Finish','Terminer'):T('Continue','Continuer'),'pill primary',choice===targets[step]?'':'disabled')
  if(k==='key'||k==='copied'||k==='done')return pill('finish',T('Done','Terminé'))
  if(k==='remove')return pill('back',T('Keep my wallet','Garder mon wallet'))+btn('stop',T('Review removal','Vérifier le retrait du wallet'),'secondary')
@@ -138,18 +162,33 @@ function footer(){
  return ''
 }
 function paint(){
- F.classList.toggle('typing',keyboard&&gate())
+ F.classList.toggle('typing',keyboard&&(gate()||later()))
  const heading=keyState()?noun():onPaper()||gate()||['checked','first','backup'].includes(k)?phrase():quiz()||k==='done'?T('Check backup','Vérifier la copie'):k==='saved'?title('settings'):title(k)
  const start=k==='settings'||k==='saved'
  let feet=footer()
- ui.innerHTML='<header>'+(start?'<span style="width:44px"></span>':ib('back','back',T('Back','Retour')))+'<h1>'+heading+'</h1><span style="width:44px"></span></header><main tabindex="-1">'+body()+'</main>'+(feet?'<div class="foot securityFoot">'+feet+'</div>':'')+audit()+(keyboard&&gate()?keys():'')
- $('#keys').hidden=!gate();$('#keys').textContent=keyboard?T('Hide keyboard','Masquer le clavier'):T('Keyboard','Clavier')
- note(gate()?demo():T('Design preview · Invented examples · Copy feedback is simulated','Aperçu · Exemples fictifs · Copie simulée'))
+ ui.innerHTML='<header>'+(start?'<span style="width:44px"></span>':ib('back','back',T('Back','Retour')))+'<h1>'+heading+'</h1><span style="width:44px"></span></header><main tabindex="-1">'+body()+'</main>'+(feet?'<div class="foot securityFoot">'+feet+'</div>':'')+audit()+(keyboard&&(gate()||later())?keys():'')
+ $('#keys').hidden=!gate()&&!later();$('#keys').textContent=keyboard?T('Hide keyboard','Masquer le clavier'):T('Keyboard','Clavier')
+ if($('#answer')){
+  const input=$('#answer')
+  input.value=entry
+  input.onpaste=e=>e.preventDefault()
+  input.oninput=()=>{
+   entry=input.value.replace(/[^a-z]/gi,'').toLowerCase()
+   input.value=entry
+   choice=-1;input.classList.remove('error');$('#result').textContent=''
+   $('[data-id="submit"]').disabled=!entry
+  }
+  input.onkeydown=e=>{if(e.key==='Enter'&&entry&&!input.readOnly)act('submit')}
+ }
+ note(later()?T('Preview · Use invented words only. Never enter a real recovery word.','Aperçu · Utilisez uniquement des mots fictifs.'):gate()?demo():T('Design preview · Invented examples · Copy feedback is simulated','Aperçu · Exemples fictifs · Copie simulée'))
 }
 function reset(i){
- clearTimeout(copyTimer);historyStack=[];unlocked='';step=0;target='';first=i==='first';wrote=false;checked=['saved','checked','done'].includes(i)
+ clearTimeout(copyTimer);historyStack=[];entry='';unlocked='';step=i==='second'||i==='typedWrong'||i==='typedRight'?1:0;target='';first=i==='first';wrote=false;checked=['saved','checked','done'].includes(i)
  fail=['wrong','keywrong'].includes(i);typed=fail;keyboard=false;choice=i==='mistake'?4:i==='correct'?2:-1;copied=false
- if(['words','written','key','copied','check','mistake','correct'].includes(i)){target=i;i=['key','copied'].includes(i)?'keypass':'password'}
+ if(i==='second'||i==='typedRight')choice=6
+ if(i==='typedWrong')choice=-2
+ if(later(i))entry=i==='typedWrong'?'orensa':i==='typedRight'?'orenza':'brin'
+ if(later(i)||i==='second'||['words','written','key','copied','check','mistake','correct'].includes(i)){target=i;i=['key','copied'].includes(i)?'keypass':'password'}
  k=i;keyboard=gate()&&device.selectedIndex===3
  layout()
 }
@@ -158,31 +197,46 @@ function act(id){
   if(onPaper()||gate()||quiz()||['key','copied','done'].includes(k)){
    const to=keyState()?'security':checked?'checked':'backup';reset(to);return
   }
+  if(!historyStack.length){reset(checked?'saved':'settings');return}
   back();return
  }
  if(id==='type'){typed=true;fail=false;keyboard=true;redraw();return}
  if(id==='unlock'&&gate()&&typed&&!fail){
   const key=keyState()
   unlocked=key?'key':'phrase';copied=target==='copied';wrote=target==='written'
-  typed=false;keyboard=false;k=target||(key?'key':'words');target='';layout('open');return
+  typed=false;keyboard=false;k=target||(key?'key':'words');target='';keyboard=later()&&choice!==targets[step];layout('open');return
  }
  if(id==='reveal'||id==='keypass'){
   target='';unlocked='';typed=fail=false;keyboard=device.selectedIndex===3
   enter(id==='reveal'?'password':'keypass');return
  }
  if(id==='wrote'){wrote=!wrote;redraw();return}
- if(id==='verify'){
+ if(id==='verify'){entry=''
   if(onPaper()&&!wrote)return
   step=0;choice=-1
-  if(unlocked!=='phrase'){target='check';fail=typed=false;keyboard=device.selectedIndex===3;enter('password');return}
-  k='check';layout('open');return
+  if(unlocked!=='phrase'){target=checked?'typedCheck':'check';fail=typed=false;keyboard=device.selectedIndex===3;enter('password');return}
+  k=checked?'typedCheck':'check';keyboard=later();layout('open');return
  }
- if(id.startsWith('choose')&&quiz()){
-  choice=Number(id.slice(6));redraw();return
+ if(Object.hasOwn(toggles,id)){
+  toggles[id]=!toggles[id]
+  $('[data-id="'+id+'"]').setAttribute('aria-checked',toggles[id]);return
+ }
+ if(id==='submit'&&later()&&entry&&choice!==targets[step]){
+  const ok=entry===samples[targets[step]]
+  choice=ok?targets[step]:-2
+  keyboard=!ok;redraw()
+  if(ok&&step<2)draw(step+1)
+  if(!ok){$('#answer').focus();$('#answer').select()}
+  return
+ }
+ if(id.startsWith('choose')&&quiz()&&!later()&&choice!==targets[step]){
+  choice=Number(id.slice(6));redraw();if(choice===targets[step]&&step<2)draw(step+1);return
  }
  if(id==='continue'&&choice===targets[step]){
-  if(step===2){checked=true;unlocked='';k='done'}else{step++;choice=-1;k='check'}
-  layout('open');return
+  entry=''
+  if(step===2){checked=true;unlocked='';k='done';keyboard=false}
+  else{step++;choice=-1;k=later()?'typedCheck':'check';keyboard=later()}
+  layout('open');if(k==='done')draw(3);return
  }
  if(id==='copy'&&unlocked){
   clearTimeout(copyTimer);copied=true;redraw()

@@ -176,3 +176,18 @@ p{font-size:15px;line-height:1.48;color:var(--mut)}
 #frame .settings .danger{max-width:100%}
 #frame .choice.right:disabled{color:var(--good)}
 #frame .securityFoot{padding-bottom:4px}
+.mark{width:104px;height:104px;color:#dfebff}
+.light .mark{color:#274fd6}
+.typing .mark{width:64px;height:64px}
+.short:not(.typing) .mark{width:80px;height:80px}
+.challenge .intro{gap:8px}
+.challenge small{font-variant-numeric:tabular-nums;font-size:14px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.challenge .feedback{text-align:center}
+.challenge .field{font:500 18px Plex,sans-serif;color:var(--fg)}
+.settings .value{font-size:14px;text-align:right;font-weight:400}
+.toggle{background:#8493b57a;width:44px;height:26px;flex:none;border-radius:15px;padding:3px;transition:background 150ms ease-out}
+.toggle:before{content:"";display:block;background:white;width:20px;height:20px;border-radius:50%;transition:transform 150ms ease-out}
+[aria-checked=true] .toggle{background:#3562fb}
+[aria-checked=true] .toggle:before{transform:translateX(18px)}
+@media(prefers-reduced-motion:reduce){.toggle,.toggle:before{transition:none}}

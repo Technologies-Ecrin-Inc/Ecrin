@@ -336,7 +336,6 @@ button:focus-visible{outline:2px solid var(--sub)}
 
 .tray .protect:focus-visible,.solid:focus-visible{outline:2px solid var(--bg);outline-offset:1px}
 
-#frame button:hover:not(:disabled){text-decoration:underline;text-underline-offset:4px}
 
 @media(hover:none){#frame button:hover:not(:disabled){text-decoration:none}
 }
@@ -471,3 +470,119 @@ button:active{transform:none;background-image:linear-gradient(#7b9af02e,#7b9af02
 #frame .pill{overflow-wrap:anywhere}
 
 #frame .range button{max-width:100%;overflow-wrap:anywhere}
+
+/* A common surface for quick actions and long controls. */
+#frame{
+ --surface-top:#202b44;--surface-base:#151f36;--rim:#eef4ff29;
+ --edge-low:#d9e6ff0a;--wash-press:#0002;--ring:#b2cdff;
+ --press:85ms;--return:150ms;--ease:cubic-bezier(.2,.75,.2,1)
+}
+
+#frame.light{
+ --surface-top:#f3f6fd;--surface-base:#e9eef8;--rim:#ffffffeb;
+ --edge-low:#11295513;--wash-press:#0516360c;--ring:#153bb1
+}
+
+#frame .pill,#frame .actions i{
+ position:relative;isolation:isolate;border:0;
+ background:linear-gradient(180deg,var(--surface-top),var(--surface-base));
+ box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 var(--edge-low);
+ transition:transform var(--return) ease-out
+}
+
+#frame .pill{
+ min-height:50px;border-radius:100px;padding:12px 18px;
+ font-size:1em;font-weight:500;letter-spacing:-.018em;gap:8px
+}
+
+#frame .pill span{min-width:0}
+
+#frame .pill svg{stroke-width:1.6}
+
+#frame .double{gap:12px}
+
+#frame .pill.protect,#frame .actions .protectIcon i{
+ background:linear-gradient(180deg,#3c61ef 0%,#3159eb 52%,#284ed8 100%);
+ box-shadow:inset 0 1px 0 #ffffff50,inset 0 -1px 0 #0f32a35c,0 3px 10px #183ccc1a;
+ color:white
+}
+
+#frame .pill.solid{background:var(--fg);color:var(--bg);box-shadow:none}
+
+#frame .request .cancel{
+ background:linear-gradient(180deg,#e2edff0f,#e2edff05);
+ box-shadow:inset 0 0 0 1px #c3d5fb66;color:var(--fg)
+}
+
+#frame.light .request .cancel{background:#ffffff94;box-shadow:inset 0 0 0 1px #263c6b47}
+
+#frame .request .double .cancel{background:none;box-shadow:inset 0 0 0 1px var(--edge)}
+
+#frame .request .pill{min-height:46px}
+
+#frame .request .cancel svg{width:17px;height:17px}
+
+#frame .actions i{width:50px;height:50px}
+
+#frame .actions button{font-weight:500;letter-spacing:-.012em;gap:9px}
+
+#frame .actions button:active{transform:none}
+
+#frame .pill:before,#frame .actions i:before{
+ content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:transparent;transition:background-color var(--return) ease-out
+}
+
+@media(hover:hover){
+ #frame .pill:not(:disabled):hover:before,#frame .actions button:hover i:before{background:#839bea14}
+
+}
+
+#frame .pill:not(:disabled):active,#frame .actions button:active i{transform:scale(.98);transition-duration:var(--press)}
+
+#frame .pill:not(:disabled):active:before,#frame .actions button:active i:before{background:var(--wash-press);transition-duration:var(--press)}
+
+#frame .pill:disabled{transform:none;color:var(--sub);background:var(--wash);box-shadow:none}
+
+#frame .pill:focus-visible,#frame .actions button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+
+#frame .actions button:focus-visible{border-radius:16px}
+
+#frame .tray{border:0;padding-block:12px;background:var(--bg)}
+
+#frame .delay{gap:7px;font-size:.94em}
+
+#frame .delay svg{width:16px;color:var(--sub)}
+
+#frame .request{padding:16px;border:1px solid var(--hair);background:linear-gradient(155deg,var(--wash),transparent),var(--wash)}
+
+#frame .shortnote{font-size:.8125em}
+
+#frame .pad{margin-top:12px}
+
+#frame.short .request{padding:12px}
+
+#frame.short .actions i,#frame.large .actions i{height:44px;width:44px}
+
+#frame.short .pill,#frame.large .pill{padding:10px;min-height:46px}
+
+#frame.large .double .pill{gap:6px;font-size:.9em}
+
+#frame.large .actions button{gap:6px}
+
+#frame.short.large .request{margin-bottom:8px}
+
+#frame.short.large .pad{margin-top:8px}
+
+@media(prefers-reduced-motion:reduce){
+ #frame .pill:not(:disabled):active,#frame .actions button:active i{transform:none}
+
+}
+
+#frame .pill:not(:disabled):active,#frame .actions button:active i{transition-timing-function:ease-out}
+
+#frame .pill.protect:not(:disabled):hover:before,#frame .actions .protectIcon:hover i:before{background:#ffffff06}
+
+#frame .pill.protect:not(:disabled):active:before,#frame .actions .protectIcon:active i:before{background:#0012471c}
+
+#frame .shortnote{font-size:.8125em}

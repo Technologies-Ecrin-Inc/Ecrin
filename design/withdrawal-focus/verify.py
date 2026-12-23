@@ -33,6 +33,14 @@ if(e.tagName==='BUTTON'&&(r.width<43.99||r.height<43.99))errors.add('target '+e.
 if(e.scrollWidth>e.clientWidth+1&&e.clientWidth)errors.add('overflow '+e.tagName+e.className)
 if(r.left<F.getBoundingClientRect().left-1||r.right>F.getBoundingClientRect().right+1)errors.add('outside '+e.className)
 }
+if(['pending','ready','safe'].includes(i)){
+ const row=$('.pad').getBoundingClientRect()
+ if(row.bottom>$('main').getBoundingClientRect().bottom)errors.add('actions cut off')
+}
+for(let button of ui.querySelectorAll('.pill')){
+ const t=button.querySelector('span')
+ if(t&&t.scrollWidth>t.clientWidth+1)errors.add('label clipped '+button.dataset.to)
+}
 if(i==='pending'){let c=$('.cancel').getBoundingClientRect();if(c.bottom>$('main').getBoundingClientRect().bottom+1)errors.add('cancel scroll '+Math.round(c.bottom-$('main').getBoundingClientRect().bottom))}
 if(errors.size)issues.push([index,lang,theme,big,i,[...errors]])}return [n,issues]}""")
 assert not r[1],r[1][:8]

@@ -9,7 +9,14 @@ const T=(a,b)=>fr?b:a,mask=a=>hidden?'••••':a,format=(x,n=2)=>Number(x).
 const names={pending:['Withdrawal in progress','Retrait en cours'],reminder:['Home · Withdrawal','Accueil · Retrait'],home:['Home','Accueil'],safe:['Safe','Safe'],activity:['Activity','Activité'],coin:['Ethereum','Ethereum'],protect:['Protect','Protéger'],withdraw:['Withdraw','Retirer'],send:['Send','Envoyer'],receive:['Receive','Recevoir'],swap:['Swap','Échanger'],cancel:['Cancel withdrawal','Annuler le retrait']}
 const name=i=>names[i]?.[+fr]||i
 function btn(to,text=name(to),cls='',aria=''){return `<button data-to="${to}" class="${cls}" ${aria?'aria-label="'+aria+'"':''}>${text}</button>`}
-const pill=(id,cls='',text=name(id))=>btn(id,text,'pill '+cls)
+// Short labels share an optical centre. Long decisions stay text only.
+paths.protect='M12 2.4c2.6 1.8 5.35 2.7 8 3.2v5.45c0 4.65-3 8.1-8 10.55-5-2.45-8-5.9-8-10.55V5.6c2.65-.5 5.4-1.4 8-3.2Z M9 11.5l3-3.6 3 3.6-3 3.6Z'
+paths.withdraw='M12 3v12m-4.5-4.5L12 15l4.5-4.5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'
+paths.undo='M8.25 4.5 3.5 9.25 8.25 14M4 9.25h10.5a5.65 5.65 0 0 1 0 11.3H11'
+const pill=(id,cls='',text=name(id))=>{
+ const glyph=({protect:'protect',protected:'protect',withdraw:'withdraw',cancel:'undo'})[id.split(':')[0]]
+ return btn(id,(glyph?ico(glyph,19):'')+'<span>'+text+'</span>','pill '+cls)
+}
 const icon=(id,key,a)=>btn(id,ico(key),'',a)
 const row=(a,b,cls='')=>`<div class="pair ${cls}">${a}${b}</div>`
 const audit=()=>`<div class="audit">${T('Early access · Not audited','Accès anticipé · Non audité')}</div>`
@@ -53,7 +60,7 @@ function tick(){
 function request(r,i){
  const cancel=pill('cancel:'+i,'cancel',r.ready?T('Cancel','Annuler'):name('cancel'))
  return `<section class="request"><div class="asset">${logo(r.coin)}<div><b class="${quantity(r).length>17?'fine':''}">${exact(quantity(r))}</b><small>${who(r)} · Ethereum</small></div></div>
- ${r.ready?`<div class="time"><b class="mint">${name('ready')}</b>${msg(T('It stays in your Safe until you release it.','Les fonds restent dans le Safe tant que vous ne les libérez pas.'))}</div>${buttons(cancel+pill('release:'+i,'solid',name('release')))}`:
+ ${r.ready?`<div class="time"><b class="mint">${name('ready')}</b>${msg(T('It stays in your Safe until you release it.','Les fonds restent dans le Safe.'))}</div>${buttons(cancel+pill('release:'+i,'solid',name('release')))}`:
  row('<small>'+T('Ready to release in','Libérable dans')+'</small>','<b>'+timer(r)+'</b>','time')+`<div class="bar"><i data-until="${r.until}"></i></div>`+cancel}</section>`
 }
 function safePage(){

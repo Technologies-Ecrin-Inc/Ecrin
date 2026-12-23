@@ -50,9 +50,22 @@ Use a stable request identifier across Safe, Home and Activity. The preview uses
 
 Send, Receive and Swap show context only. The study stops before their forms. Secondary shortcuts outside the brief display a preview notice. Rates and fees are examples. The study does not model settlement, actual gas deductions, native keyboards or biometrics. Presets are independent rather than a persistent ledger.
 
+### Button details
+
+![Action controls in both themes](Buttons.png)
+
+| Control | Finish | Placement |
+|---|---|---|
+| Protect | Small diamond inside a shield. Blue runs from #3C61EF through #3159EB to #284ED8. | Match the Home action, Safe, Ethereum and Protect review. |
+| Withdraw | Down arrow into a tray. A narrow highlight defines the top edge. | Same width and height as Protect. |
+| Cancel | Return arrow and a single fine outline. | Full width while waiting. Pair it with Release when eligible. |
+| Confirmation | Plain high-contrast fill and a single verb or short phrase. | Fixed above the bottom inset. |
+
+Pills use 50 px minimum height, 46 px in compact layouts and requests. Separate paired actions by 12 px. Use a 19 px icon with an 8 px gap and a 16 px medium label. The smaller return arrow is 17 px. Press scales to 98% and returns without bounce. The focus ring sits 2 px outside the control. Disabled buttons keep their position and lose the highlight. No animated reflections or backdrop filters.
+
 ### Interaction and accessibility
 
-The [system sheet](System.pdf) gives exact sizes, colours, durations and curves. Use the same #3159EB for Protect in both themes. Keep the bottom inset outside scrolling content. The withdrawal button retains an outline while waiting. Use a separate full-width confirmation on the following view.
+The [system sheet](System.pdf) gives exact sizes, colours, durations and curves. Use the same blue for Protect in both themes. Keep the bottom inset outside scrolling content. The withdrawal button retains an outline while waiting. Use a separate full-width confirmation on the following view.
 
 Press and return use 85 and 150 ms ease-out. Open and Back take 240 and 200 ms with cubic-bezier(.2,.75,.2,1). Cancel the previous animation on new input. Keep the diamond still during ordinary navigation. A change can trigger a single 360 ms settle on that same curve. A clock tick never triggers motion. Reduced motion uses static feedback and 0 ms transitions. Never announce every tick to a screen reader. Announce eligibility once.
 
@@ -62,4 +75,4 @@ Run `python design/withdrawal-focus/verify.py` with Python Playwright and Chromi
 
 31 presets × 3 sizes × 2 languages × 2 themes × 2 text scales = 744 layouts. Phones are 375 × 667, 390 × 844 and 430 × 932. Text scale changes the base from 16 to 21 px. The [small French screen](screens/pending-small-fr-light-large-text.png) combines the shortest height, larger text and light theme. The 74 screenshots are selected examples.
 
-Secondary text contrast against the base is 12.61 to 1 dark and 8.56 to 1 light. Against the top gradient endpoints it is 6.20 and 6.18 to 1 respectively. White on Protect is 5.59 to 1. These are calculated colour pairs, not native-device accessibility certification. Check VoiceOver, TalkBack, actual text scaling, keyboard insets, live fee changes and interrupted gestures in the app before shipping.
+Secondary text contrast against the base is 12.61 to 1 dark and 8.56 to 1 light. Against the top gradient endpoints it is 6.20 and 6.18 to 1 respectively. White on the lightest Protect stop is 5.06 to 1 and 5.59 to 1 at the centre. These are calculated colour pairs, not native-device accessibility certification. Check VoiceOver, TalkBack, actual text scaling, keyboard insets, live fee changes and interrupted gestures in the app before shipping.

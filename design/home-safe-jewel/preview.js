@@ -38,41 +38,17 @@ const names={home:['Home','Accueil'],normal:['Safe · At rest','Safe · Au repos
 const GFX={"eth": "<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#627EEA\"></circle><path d=\"M16 4.5v8.6l7.3 3.3z\" fill=\"#fff\" fill-opacity=\".6\"></path><path d=\"M16 4.5L8.7 16.4l7.3-3.3z\" fill=\"#fff\"></path><path d=\"M16 21.9v5.6l7.3-10.1z\" fill=\"#fff\" fill-opacity=\".6\"></path><path d=\"M16 27.5v-5.6l-7.3-4.5z\" fill=\"#fff\"></path><path d=\"M16 20.6l7.3-4.2-7.3-3.3z\" fill=\"#fff\" fill-opacity=\".2\"></path><path d=\"M8.7 16.4l7.3 4.2v-7.5z\" fill=\"#fff\" fill-opacity=\".6\"></path></svg>", "usdc": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#2775CA\"></circle><g fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\"><path stroke-width=\"1.7\" d=\"M12.6 7.4a9.4 9.4 0 0 0 0 17.2M19.4 7.4a9.4 9.4 0 0 1 0 17.2\"></path><path stroke-width=\"1.9\" d=\"M16 8.6v14.8M19.3 12.6c-.4-1.3-1.6-2.1-3.3-2.1-1.9 0-3.3 1-3.3 2.5 0 3.6 6.8 2 6.8 5.9 0 1.6-1.5 2.7-3.5 2.7-1.9 0-3.3-.9-3.7-2.4\"></path></g></svg>", "sol": "<svg viewBox=\"0 0 32 32\" xmlns=\"http://www.w3.org/2000/svg\"><defs><linearGradient id=\"ecrin-solg\" x1=\"30\" y1=\"300\" x2=\"370\" y2=\"10\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0\" stop-color=\"#9945FF\"></stop><stop offset=\".5\" stop-color=\"#5497D5\"></stop><stop offset=\"1\" stop-color=\"#19FB9B\"></stop></linearGradient></defs><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#000\"></circle><g transform=\"translate(7 8.9) scale(.04526 .04556)\"><path fill=\"url(#ecrin-solg)\" d=\"M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM64.6 3.8C67.1 1.4 70.4 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1zM333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1z\"></path></g></svg>", "sui": "<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\"><g clip-path=\"url(#SUI__a)\"><path fill=\"#4BA2FF\" d=\"M24 0H0v24h24z\"></path><path fill=\"#fff\" d=\"M15.67 10.674a4.84 4.84 0 0 1 1.021 2.983 4.86 4.86 0 0 1-1.05 3.021l-.056.07-.014-.094a5 5 0 0 0-.047-.23c-.33-1.473-1.393-2.739-3.152-3.764-1.186-.687-1.868-1.515-2.047-2.457a3.6 3.6 0 0 1 .14-1.75c.135-.44.343-.854.617-1.223l.687-.857a.295.295 0 0 1 .461 0zm1.082-.856L12.17 4.082a.215.215 0 0 0-.263-.06.2.2 0 0 0-.075.06l-4.584 5.74-.014.014a6.3 6.3 0 0 0-1.35 3.915C5.883 17.201 8.62 20 12 20s6.117-2.8 6.117-6.249a6.3 6.3 0 0 0-1.35-3.915zm-8.408.837.41-.513.013.094.033.226c.268 1.426 1.214 2.612 2.8 3.53 1.379.804 2.178 1.726 2.409 2.738.094.423.113.837.07 1.2v.023l-.018.01c-.64.32-1.346.485-2.061.484-2.588 0-4.691-2.145-4.691-4.79a4.83 4.83 0 0 1 1.035-3.002\"></path></g><defs><clipPath id=\"SUI__a\"><path fill=\"#fff\" d=\"M0 0h24v24H0z\"></path></clipPath></defs></svg>", "btc": "<svg viewBox=\"0 0 64 64\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"32\" cy=\"32\" r=\"32\" fill=\"#F7931A\"></circle><path d=\"M46.11 27.441c.636-4.258-2.606-6.547-7.039-8.074l1.438-5.768-3.512-.875-1.4 5.616c-.922-.23-1.87-.447-2.812-.662l1.41-5.653-3.509-.875-1.439 5.766c-.764-.174-1.514-.346-2.242-.527l.004-.018-4.842-1.209-.934 3.75s2.605.597 2.55.634c1.422.355 1.68 1.296 1.636 2.042l-1.638 6.571c.098.025.225.061.365.117l-.37-.092-2.297 9.205c-.174.432-.615 1.08-1.609.834.035.051-2.552-.637-2.552-.637l-1.743 4.019 4.57 1.139c.85.213 1.683.436 2.502.646l-1.453 5.835 3.507.875 1.44-5.772c.957.26 1.887.5 2.797.726L27.504 50.8l3.511.875 1.453-5.823c5.987 1.133 10.49.676 12.384-4.739 1.527-4.36-.075-6.875-3.226-8.515 2.294-.531 4.022-2.04 4.483-5.157zM38.087 38.69c-1.086 4.36-8.426 2.004-10.807 1.412l1.928-7.729c2.38.594 10.011 1.77 8.88 6.317zm1.085-11.312c-.99 3.966-7.1 1.951-9.083 1.457l1.748-7.01c1.983.494 8.367 1.416 7.335 5.553z\" fill=\"#fff\"></path></svg>", "base": "<svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"#1256fb\"/><path fill=\"white\" d=\"M6 15a10 10 0 1 1 0 2h12v-2z\"/></svg>"}
 const stone=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none" aria-hidden="true">
 <defs>
- <linearGradient id="stone" x1="0" y1="0" x2=".88" y2="1">
-  <stop stop-color="#f4fdff"/><stop offset=".22" stop-color="#99d6ff"/><stop offset=".45" stop-color="#406fff"/><stop offset=".75" stop-color="#142ecd"/><stop offset="1" stop-color="#7b8fff"/>
- </linearGradient>
- <linearGradient id="table" x1=".2" y1="0" x2=".8" y2="1">
-  <stop stop-color="#beecff"/><stop offset=".38" stop-color="#6097ff"/><stop offset=".8" stop-color="#2d4cf6"/><stop offset="1" stop-color="#768cff"/>
- </linearGradient>
- <linearGradient id="fire" x2="1" y2=".35"><stop stop-color="#a5ecff"/><stop offset=".44" stop-color="#547cff"/><stop offset=".8" stop-color="#ccc3ff"/><stop offset="1" stop-color="white"/></linearGradient>
- <radialGradient id="light"><stop stop-color="#bbdbff"/><stop offset="1" stop-color="#729fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="rim" x1=".12" y1=".12" x2=".88" y2=".9"><stop stop-color="#527edc"/><stop offset=".18" stop-color="#e9f5ff"/><stop offset=".4" stop-color="#81a9ff"/><stop offset=".75" stop-color="#456bdb"/><stop offset=".91" stop-color="#dfedff"/><stop offset="1" stop-color="#8eb5ff"/></linearGradient>
+<linearGradient id="face" x2=".26" y2="1"><stop stop-color="#6195ff"/><stop offset="1" stop-color="#1836ae"/></linearGradient>
+<radialGradient id="air"><stop stop-color="#477dff" stop-opacity=".25"/><stop offset="1" stop-color="#376eff" stop-opacity="0"/></radialGradient>
 </defs>
-<circle cx="90" cy="90" r="89" fill="url(#light)" opacity=".27"/>
+<circle cx="90" cy="90" r="89" fill="url(#air)"/>
 <g stroke-linejoin="round">
- <path d="M90 16 152 90 90 164 28 90Z" fill="url(#stone)" stroke="#d7eeff" stroke-width="1.6"/>
- <path d="M90 16 88 37 49 90 40 77Z" fill="#e2f8ff"/>
- <path d="M90 16 112 63 88 37Z" fill="#fff"/>
- <path d="M90 16 140 85 112 63Z" fill="#5c90ff"/>
- <path d="M90 16 152 90 140 85Z" fill="#d1f4ff"/>
- <path d="M40 77 28 90 49 90Z" fill="#8edbff"/>
- <path d="M28 90 49 90 79 135Z" fill="#3048de"/>
- <path d="M28 90 90 164 79 135Z" fill="url(#fire)"/>
- <path d="M90 164 79 135 113 114Z" fill="#102a9c"/>
- <path d="M90 164 113 114 140 85Z" fill="#5f85ff"/>
- <path d="M152 90 90 164 140 85Z" fill="#203dcd"/>
- <path d="M152 90 129 105 140 85Z" fill="#eceaff"/>
- <path d="M49 90 88 37 112 63 140 85 113 114 79 135Z" fill="url(#stone)"/>
- <path d="M49 90 88 37 66 88Z" fill="#81b4ff"/>
- <path d="M49 90 66 88 79 135Z" fill="#b5dfff"/>
- <path d="M88 37 112 63 90 56Z" fill="#4275e9"/>
- <path d="M112 63 140 85 116 90Z" fill="url(#fire)"/>
- <path d="M116 90 140 85 113 114 90 124Z" fill="#132ab3"/>
- <path d="M90 124 113 114 79 135Z" fill="#b5bdff"/>
- <path d="M90 56 116 90 90 124 64 90Z" fill="url(#table)" stroke="#dcf6ff" stroke-opacity=".8"/>
- <path d="M90 56 116 90 112 63Z" fill="#ecf8ff"/>
- <path d="M90 56 64 90 88 37Z" fill="#d5f3ff"/>
- <path d="M64 90 90 124 79 135Z" fill="#274cea"/>
- <path d="M90 16 152 90 90 164 28 90ZM88 37 140 85 79 135 49 90Z" stroke="#fff" stroke-opacity=".55" stroke-width=".8"/>
+<path d="M90 9 158 90 90 171 22 90Z" stroke="url(#rim)" stroke-width="1.6"/>
+<path d="M90 14 153 90 90 166 27 90Z" stroke="url(#rim)" stroke-width=".7" opacity=".45"/>
+<path d="M90 56 118 90 90 124 62 90Z" fill="url(#face)" stroke="url(#rim)" stroke-width="1.2"/>
+<path d="M90 56 62 90 90 82 118 90Z" fill="#c8e0ff" opacity=".26"/>
+<path d="M90 82V124L118 90Z" fill="#0d2786" opacity=".24"/>
 </g>
 </svg>
 `

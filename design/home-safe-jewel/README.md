@@ -33,3 +33,7 @@ The [faceted SVG](jewel.svg) has no filters, embedded images, scripts or perpetu
 Opening digits rise 0.32 em over 340 ms with 16 ms stagger. Updates roll only changed positions over 200 ms. Both use cubic-bezier(.2,.75,.2,1). Match digits from the decimal separator and keep fixed advances. Never count through fabricated values. Interrupt on new data and stop while hidden. Press 85 ms, return 150 ms ease-out. Reduced motion sets the final value immediately and uses static press feedback. Sample data only. No wallet operations.
 
 Review [short French long balance](screens/home-short-fr-light-long.png), [hidden](screens/home-short-hidden.png) and [large light](screens/home-430-light-six.png). The standalone preview uses CSS viewports 360 × 640, 360 × 780, 393 × 852 and 430 × 932. The keyboard study belongs to the companion security PR.
+
+### Minimal cut
+
+Use the Ecrin silhouette with an open centre and a small blue stone. The 1.6 px outer stroke, translucent 0.7 px inner edge and restrained centre facets all scale in the same 180-unit viewBox. The gold countdown remains independent of the stone. The hero never rotates or sparkles on a loop. Checked 288 rendered combinations including both languages and themes, all four widths/heights, five balance presets on Home and at rest, and the remaining states with their representative data.

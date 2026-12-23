@@ -21,8 +21,16 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 - Apple review: check every morning; answer the same day.
 
 ## Dated
+- **Wed Dec 23 (light day, about 20 min for the owner):** (1) **[P0]** one small real swap on 0.30.177, then his go to send it to Google Play
+  production: builds before 0.30.177 (public 0.30.169 included) can offer the same swap again when the answer is lost after it was
+  sent. (2) money-received alert test (Ecrin closed, a little over $1 of USDC). (3) evening: send Astra the in-app notifications brief.
+  Claude: French Play listing after his go; a simpler way to approve with the multisig than the Safe{Wallet} site.
+  Chrome and the App Store get the swap fix with their next version, once the current reviews end.
+- Checked Dec 23, 12:50 UTC: App Store 0.30.110 still waiting for review (day 9). Google Play public: 0.30.169. Chrome draft 0.30.172, public
+  version not readable from here. Alerts: main networks up to date; Polygon Amoy (test) a little late, as known. In /health, the
+  "(v2)" lines stuck on Dec 22 are the contracts replaced that night: harmless, to be cleaned up with the next worker change.
 - Thursday's plan and the on/off ramp comparison: docs/plan/dec-24.md. Astra's in-app notification brief: docs/design/astra-in-app-notifications.md
-  (owner sends it Dec 22, around 10 PM).
+  (owner sends it Dec 23, around 10 PM).
 - Tue Dec 22 (owner, 2 h 30): Apple expedite request (sent Dec 21, evening), reply to the guardian-report researcher (done), 10 USDC (done), Chrome pictures (done),
   0.30.171 phone check (done), received-money alert (later, owner); evening: guardian test on a new Sepolia Safe, emails in real inboxes, pick the 3 signers.
   Claude, after the owner's go: received alerts for USDT and USDC on BNB, Polygon Amoy address, multisig plan and on/off ramp
@@ -79,7 +87,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
 0b. **[P2] Any token in the Safe**: shipped in 0.30.129 (Dec 18). Phone test on Testnet: add a test token, Protect
    with Max, withdraw, cancel, check Safe and History. On a new device, Safe tokens appear once the token is in the
    Wallet or added by address (the background scan of past deposits is slow on long chains).
-1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still WAITING_FOR_REVIEW Dec 22, day 8; owner sent the expedited request Dec 21, evening; owner can request an expedited review). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
+1. **[P1] App Store review of 0.30.110** (waiting for review since Dec 14; still WAITING_FOR_REVIEW Dec 23, day 9; owner sent the expedited request Dec 21, evening; owner can request an expedited review). Check status daily; answer Apple the same day; after approval upload new screenshots and submit the latest store build.
 5. **[P1] Chrome Web Store**: 0.30.172 and the light pictures submitted for review Dec 22 (owner). Before that: 0.30.169 submitted for review Dec 21 (evening, owner's go); 0.30.159 was submitted Dec 20. Pictures by hand (owner).
 
 ## Next
@@ -118,7 +126,7 @@ Inside a level, first what unblocks others (a store review, an Astra hand-off), 
   content ~180 ms, exit ~220 ms; haptics; green only for confirmed success, amber attention, red danger. Chime and a
   notification centre (bell) are new features, decided separately.
 6. **[P1] Ethereum mainnet roles**: owner funds the deployer (about 0.0006 ETH), then move the brake and fee roles (owner approves first).
-7. **[P1] Multisig**: 2 of 3, created on Base Dec 22 (`0x1Eca8d2EFCcAEacB7de14f625d5C77Cbfcc29295`, same address planned on
+7. **[P1] Multisig**: 2 of 3, created on Base Dec 22; first test transaction signed, not executed yet (Dec 23) (`0x1Eca8d2EFCcAEacB7de14f625d5C77Cbfcc29295`, same address planned on
    every network); it holds no role yet. Next, with the owner: a little ETH on Base for the signer that sends, two empty test
    transactions so that all 3 signers approve at least once, then (his go) propose the brake on Base and accept it. Then the
    other networks, Ethereum last (deployer needs a top-up there only, about 0.001 ETH; checked Dec 22).
